@@ -33,6 +33,40 @@ All notable changes to this project are documented here. The format is based on
 - **Sensitivity curves were one synthetic pattern for every model.** They are
   now computed from each arm's own errors at the real task severities.
 
+- **The `separated` flag could not fire at 12 or more arms.** The bootstrap
+  p-value has a floor of 2/(n+1) and Holm multiplies it by the family size.
+  With a fixed 10,000 resamples and one family over every pair and cost
+  profile, 12 arms gave 264 comparisons and a best attainable adjusted p of
+  0.0528, so nothing was flagged, the chance floor against the rule oracle
+  included. Now: (a) the family is split by arm role, fixed before data is
+  seen (`models`: any comparison involving a model arm; `reference_controls`:
+  reference arms against each other), with Holm within each; (b) the resample
+  count scales with the largest family so the best attainable adjusted p is
+  at most alpha/5 (`required_resamples`), capped at 100,000; (c) if the cap
+  still leaves the flag out of reach, `separated` is `null` with a reason.
+  Identical arms are not dropped from a family on the strength of their
+  observed zero difference. `intervals.json` gains `families`,
+  `min_attainable_p_holm`, `kind`, `family`, `measurement` and the unadjusted
+  `loss_ci_excludes_zero`. Family-wise error is controlled per family, not
+  across both.
+- **`intervals.json` had no stub marker and flagged gold-keyed rows.** A stub
+  run now writes `banner`, `stub_note`, `stub_model_arms` and `runner` into
+  the file; every comparison involving a stub model arm has
+  `measurement: false`, no family, a `null` adjusted p and a `null`
+  `separated`. `report.md` shows them as "n/a (stub arm, not a measurement)".
+- **P(error) / `None` outside the main path.** `features.extract` named the
+  field `confidence` and mapped `None` to 0.0: it is now `p_error`, `None`
+  when absent (NaN in `feature_matrix`), with `p_error_mean/max/std` over the
+  events that have an estimate and a `p_error_missing_count`. This also makes
+  the calibration pipeline's "events with no estimate are excluded from the
+  fit" true (the 0.0 default had defeated it). `ReplayLab` now escalates a
+  HIGH/CRITICAL event with no estimate, as `PolicyEngine` does. The LangGraph
+  adapter no longer defaults a missing `calibrated_p` to 0.0 and records the
+  P(error) it was given instead of `response.confidence`. Both adapters treat
+  a NaN or out-of-range value as no estimate. `DriftMonitor` no longer enters
+  a missing estimate as 0.5; it reports `calibrated_p_missing` instead.
+  Breaking: the feature keys `confidence*` are renamed `p_error*`.
+
 ### Added
 
 - `lossbench.runners.floors`: `modal_constant`, `blind_enumerator`,

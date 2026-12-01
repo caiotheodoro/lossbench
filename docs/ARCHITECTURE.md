@@ -42,7 +42,7 @@ flowchart TB
         REC[Recorder<br/>OTel spans / proxy / CLI wrap]
         LEDGER[(Audit ledger<br/>Postgres/DuckDB, hash-chained)]
         FEAT[Risk features]
-        CAL[Calibration<br/>netcal + MAPIE]
+        CAL[Calibration<br/>scipy + scikit-learn]
         POLICY[Policy engine<br/>Rego/JSON bundles]
         DECIDE{Decision point<br/>allow/route/verify/<br/>abstain/escalate/deny}
         HITL[Review service<br/>LangGraph interrupt / Temporal]
@@ -200,6 +200,22 @@ the field is `None` and `observed_outcome["confidence_source"]` is
 `"fallback"`; nothing is derived from whether the answer was right. `None`
 means unknown, not zero: the policy engine escalates HIGH and CRITICAL cases
 with unknown risk, and ECE is reported as not measured.
+
+The same rule holds outside the harness, through one helper
+(`schema.p_error_or_none`: a finite number in `[0, 1]`, otherwise `None`):
+
+- `features.extract` publishes the field as `p_error` (it was named
+  `confidence`); a missing estimate is `None` in the feature dicts, NaN in
+  `feature_matrix`, counted in `p_error_missing_count`, and left out of the
+  mean / max / std.
+- `ReplayLab` applies the engine's unknown-risk rule: a HIGH or CRITICAL
+  event with no estimate is escalated at any threshold, a LOW or MEDIUM one
+  is not.
+- The LangGraph and dsh adapters omit `calibrated_p` when the caller gives no
+  usable value, and record `None`. The LangGraph adapter records the P(error)
+  it sent to the engine, not `DecisionResponse.confidence`.
+- `DriftMonitor` runs KS and realized ECE over events that carry an estimate
+  and reports the change in the share that do not as `calibrated_p_missing`.
 
 ## 6. Cost model flow
 
