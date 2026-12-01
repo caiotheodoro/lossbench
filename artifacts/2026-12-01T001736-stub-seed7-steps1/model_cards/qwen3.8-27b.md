@@ -2,7 +2,7 @@
 
 This card is **not** a LossBench result. The runner is gold-keyed by task id, so every model scores perfectly by construction. Set LOSSBENCH_API_KEY for real inference.
 
-# deepseek-v4-flash — LossBench finance-v1
+# qwen3.8-27b — LossBench finance-v1
 
 | Metric | Value |
 |---|---|
@@ -13,7 +13,7 @@ This card is **not** a LossBench result. The runner is gold-keyed by task id, so
 | total cost | 0.0000 |
 
 Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
-settlement), seed 777, verifier-as-oracle. Severity costs are
+settlement), seed 7, max_steps 1, verifier-as-oracle. Severity costs are
 pluggable inputs; see the severity-cost registry.
 
 Run: `uv run python -m scripts.full_run`

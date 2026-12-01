@@ -1,0 +1,149 @@
+# LossBench Report
+
+## Metadata
+
+- cost_model: reconciliation
+
+- generated_at: 2026-12-01T00:17:54.040947+00:00
+
+- suite: finance-v1
+
+## Losses
+
+| Model | Loss |
+| --- | --- |
+| deepseek-v4-flash | 0.0000 |
+| nemotron-3.5-lightning | 0.0000 |
+| qwen3.8-27b | 0.0000 |
+| reconforge-1.7b | 0.0000 |
+| rule_oracle | 0.0000 |
+| blind_enumerator | 7728.0000 |
+| modal_constant | 7728.0000 |
+
+## Cost Sensitivity: blind_enumerator
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 7728.0000 |
+| 2.0000 | 15168.0000 |
+| 5.0000 | 37488.0000 |
+| 10.0000 | 74688.0000 |
+| 100.0000 | 744288.0000 |
+
+## Cost Sensitivity: deepseek-v4-flash
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 0.0000 |
+| 2.0000 | 0.0000 |
+| 5.0000 | 0.0000 |
+| 10.0000 | 0.0000 |
+| 100.0000 | 0.0000 |
+
+## Cost Sensitivity: modal_constant
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 7728.0000 |
+| 2.0000 | 15168.0000 |
+| 5.0000 | 37488.0000 |
+| 10.0000 | 74688.0000 |
+| 100.0000 | 744288.0000 |
+
+## Cost Sensitivity: nemotron-3.5-lightning
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 0.0000 |
+| 2.0000 | 0.0000 |
+| 5.0000 | 0.0000 |
+| 10.0000 | 0.0000 |
+| 100.0000 | 0.0000 |
+
+## Cost Sensitivity: qwen3.8-27b
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 0.0000 |
+| 2.0000 | 0.0000 |
+| 5.0000 | 0.0000 |
+| 10.0000 | 0.0000 |
+| 100.0000 | 0.0000 |
+
+## Cost Sensitivity: reconforge-1.7b
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 0.0000 |
+| 2.0000 | 0.0000 |
+| 5.0000 | 0.0000 |
+| 10.0000 | 0.0000 |
+| 100.0000 | 0.0000 |
+
+## Cost Sensitivity: rule_oracle
+
+| ratio | loss |
+| --- | --- |
+| 1.0000 | 0.0000 |
+| 2.0000 | 0.0000 |
+| 5.0000 | 0.0000 |
+| 10.0000 | 0.0000 |
+| 100.0000 | 0.0000 |
+
+## Calibration
+
+| Model | ECE | n |
+| --- | --- | --- |
+| blind_enumerator | 0.0400 | 900 |
+| deepseek-v4-flash | not measured (no stated confidence) | 900 |
+| modal_constant | 0.0400 | 900 |
+| nemotron-3.5-lightning | not measured (no stated confidence) | 900 |
+| qwen3.8-27b | not measured (no stated confidence) | 900 |
+| reconforge-1.7b | not measured (no stated confidence) | 900 |
+| rule_oracle | 0.0000 | 900 |
+
+## Floors and ceiling
+
+| Arm | pass@1 | Loss | ECE |
+| --- | --- | --- | --- |
+| modal_constant | 0.2533 | 7728.0000 | 0.0400 |
+| blind_enumerator | 0.2533 | 7728.0000 | 0.0400 |
+| rule_oracle | 1.0000 | 0.0000 | 0.0000 |
+
+## Paired intervals (reconciliation; task bootstrap, 84 comparisons, Holm-adjusted)
+
+| A | B | loss A-B | 95% CI | err-rate A-B | 95% CI | p (Holm) | separated | rank-disagreement share |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| modal_constant | blind_enumerator | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| modal_constant | rule_oracle | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| modal_constant | reconforge-1.7b | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| modal_constant | qwen3.8-27b | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| modal_constant | nemotron-3.5-lightning | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| modal_constant | deepseek-v4-flash | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| blind_enumerator | rule_oracle | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| blind_enumerator | reconforge-1.7b | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| blind_enumerator | qwen3.8-27b | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| blind_enumerator | nemotron-3.5-lightning | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| blind_enumerator | deepseek-v4-flash | 7728.0000 | [6233.3700, 9352.8300] | 0.7467 | [0.7000, 0.7900] | 0.0168 | yes | 0.0000 |
+| rule_oracle | reconforge-1.7b | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| rule_oracle | qwen3.8-27b | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| rule_oracle | nemotron-3.5-lightning | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| rule_oracle | deepseek-v4-flash | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| reconforge-1.7b | qwen3.8-27b | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| reconforge-1.7b | nemotron-3.5-lightning | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| reconforge-1.7b | deepseek-v4-flash | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| qwen3.8-27b | nemotron-3.5-lightning | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| qwen3.8-27b | deepseek-v4-flash | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+| nemotron-3.5-lightning | deepseek-v4-flash | 0.0000 | [0.0000, 0.0000] | 0.0000 | [0.0000, 0.0000] | 1.0000 | no | 0.0000 |
+
+## Honest Limits
+
+1. synthetic data only; severity costs are contested, sourced inputs
+
+2. STUB RUN: the runner is gold-keyed by task id, so every model scores perfectly by construction. These are not model results. Set LOSSBENCH_API_KEY for real inference.
+
+3. floor and ceiling arms (modal_constant, blind_enumerator, rule_oracle) are key-free reference points, not models; an interval between two of them shows the instrument can separate arms, it is not evidence for H1
+
+4. intervals resample tasks within one generated suite (one suite seed); they do not cover variation across suite seeds or across model samples
+
+5. the reconciliation prompt does not state every rule its verifier applies (amount tolerance, value-date rule); see docs/CLAIMS.md
