@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T00:17:54.040947+00:00",
+  "generated_at": "2026-12-01T03:01:46.676300+00:00",
   "suite": "finance-v1",
   "cost_model": "reconciliation",
   "runner": "stub",
@@ -23,7 +23,7 @@
       "severity_weighted_loss": 0,
       "ece": null,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.04944586110569718
+      "mean_duration_ms": 0.05307397109491932
     },
     {
       "model_id": "qwen3.8-27b",
@@ -38,7 +38,7 @@
       "severity_weighted_loss": 0,
       "ece": null,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.04953112994068457
+      "mean_duration_ms": 0.08508191560799282
     },
     {
       "model_id": "nemotron-3.5-lightning",
@@ -53,7 +53,7 @@
       "severity_weighted_loss": 0,
       "ece": null,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.050387905563790504
+      "mean_duration_ms": 0.049972678841893665
     },
     {
       "model_id": "deepseek-v4-flash",
@@ -68,7 +68,7 @@
       "severity_weighted_loss": 0,
       "ece": null,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.13731831999393762
+      "mean_duration_ms": 0.12933186557347653
     }
   ],
   "floors": [
@@ -85,7 +85,7 @@
       "severity_weighted_loss": 7728.0,
       "ece": 0.04,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.04487227334215681
+      "mean_duration_ms": 0.07247482774497864
     },
     {
       "model_id": "blind_enumerator",
@@ -100,7 +100,7 @@
       "severity_weighted_loss": 7728.0,
       "ece": 0.04,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.04821631332864248
+      "mean_duration_ms": 0.07487146560177077
     },
     {
       "model_id": "rule_oracle",
@@ -115,7 +115,7 @@
       "severity_weighted_loss": 0,
       "ece": 0.0,
       "total_cost": 0.0,
-      "mean_duration_ms": 0.0583594644659671
+      "mean_duration_ms": 0.08055602001453128
     }
   ],
   "floors_note": "Key-free reference arms scored on the same suite: modal_constant and blind_enumerator never read the input (chance floor); rule_oracle applies the published domain rules to the prompt's INPUT block (ceiling). They are measurements even in a stub run.",

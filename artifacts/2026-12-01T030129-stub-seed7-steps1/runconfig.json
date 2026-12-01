@@ -1,5 +1,5 @@
 {
-  "run_id": "2026-12-01T001736-stub-seed7-steps1",
+  "run_id": "2026-12-01T030129-stub-seed7-steps1",
   "seed": 7,
   "runner": "stub",
   "model_ids": [
@@ -20,10 +20,10 @@
   "n_tasks": 300,
   "cost_model": "reconciliation",
   "bootstrap": {
-    "n_resamples": 10000,
+    "min_n_resamples": 10000,
     "seed": 20260828
   },
-  "git_revision": "bb7e3ff1eda62b538c0da6bc4b3bd822f934283b",
+  "git_revision": "2486bb46b3b365af6bbc8cd6ca9cdbf5ee249e65",
   "git_dirty": false,
   "uv_lock_sha256": "4ae6f788eb8fbf5c7ae5eb23d8274a5c70aafed50b0e36a3a4c4b75abf307718"
 }
