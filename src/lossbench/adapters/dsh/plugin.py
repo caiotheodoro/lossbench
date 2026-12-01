@@ -17,7 +17,13 @@ from typing import Any
 
 from lossbench.policy import PolicyEngine
 from lossbench.record import TrajectoryRecorder
-from lossbench.schema import DecisionEvent, DecisionKind, DecisionRequest, Severity
+from lossbench.schema import (
+    DecisionEvent,
+    DecisionKind,
+    DecisionRequest,
+    Severity,
+    p_error_or_none,
+)
 
 _HARNESS_ID = "dsh-plugin"
 _HARNESS_REVISION = "0.1.0"
@@ -270,12 +276,7 @@ class DshPluginBridge:
         fingerprint = self._fingerprint(source)
         trajectory_id = metadata.get("trajectory_id") or fingerprint
         generated_id = event_id or uuid.uuid4().hex
-        calibrated = metadata.get("calibrated_p")
-        calibrated_probability = (
-            float(calibrated)
-            if isinstance(calibrated, (int, float)) and not isinstance(calibrated, bool)
-            else None
-        )
+        calibrated_probability = p_error_or_none(metadata.get("calibrated_p"))
         event = DecisionEvent(
             event_id=generated_id,
             tenant_id=metadata.get("tenant_id") or "default",
@@ -333,13 +334,25 @@ class DshPluginBridge:
         return metadata
 
     def _risk_features(self, metadata: dict[str, Any]) -> dict[str, float]:
-        return {
+        """Numeric metadata as risk features.
+
+        ``calibrated_p`` is P(error): it is kept only when it is a usable
+        probability. A missing, NaN or out-of-range value is dropped, so the
+        engine sees unknown risk (HIGH/CRITICAL escalate) and the recorded
+        event carries None; it is never defaulted to 0.0.
+        """
+        features = {
             key: float(value)
             for key, value in metadata.items()
             if key not in _METADATA_KEYS
+            and key != "calibrated_p"
             and isinstance(value, (int, float))
             and not isinstance(value, bool)
         }
+        p_error = p_error_or_none(metadata.get("calibrated_p"))
+        if p_error is not None:
+            features["calibrated_p"] = p_error
+        return features
 
     def _available_models(self, metadata: dict[str, Any]) -> list[str]:
         models = metadata.get("available_models", [])

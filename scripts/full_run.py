@@ -38,6 +38,7 @@ import itertools
 import json
 import os
 import subprocess
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -49,8 +50,15 @@ from lossbench.ledger import AuditLedger
 from lossbench.metrics.bootstrap import (
     DEFAULT_RESAMPLES,
     DEFAULT_SEED,
+    MAX_RESAMPLES,
+    RESOLUTION_FACTOR,
+    flag_can_fire,
     holm_adjust,
+    min_attainable_holm_p,
+    p_value_floor,
     paired_task_bootstrap,
+    required_resamples,
+    resample_indices,
 )
 from lossbench.metrics.calibration import ece
 from lossbench.metrics.loss import severity_weighted_loss
@@ -199,35 +207,169 @@ def _row(arm_id: str, summary: dict, loss: float, calibration: dict, max_steps: 
     }
 
 
-def _paired_intervals(arms: dict, trials: int) -> dict:
+STUB_BANNER = "STUB PIPELINE SMOKE OUTPUT"
+_STUB_INTERVALS_NOTE = (
+    "Model arms in this run are the gold-keyed stub (answers looked up by "
+    "task id), not models. A comparison that involves one is arithmetic on "
+    "the answer key, not a measurement: it is listed with measurement=false, "
+    "belongs to no multiplicity family, and its 'separated' flag is null. "
+    "Only reference_vs_reference comparisons are measurements here."
+)
+
+
+def _kind(a: str, b: str, reference_arms: set[str]) -> str:
+    n_ref = (a in reference_arms) + (b in reference_arms)
+    return ("model_vs_model", "model_vs_reference", "reference_vs_reference")[n_ref]
+
+
+def _paired_intervals(
+    arms: dict,
+    trials: int,
+    reference_arms: Sequence[str] = FLOOR_ARMS,
+    use_stub: bool = False,
+    alpha: float = 0.05,
+) -> dict:
     """Paired task-bootstrap for every pair of arms under every cost profile.
 
     ``arms`` maps arm id -> (tasks, results). All arms were scored on the
-    same tasks in the same order, so the comparison is paired. Holm
-    correction is applied across the whole family (pairs x profiles) to the
-    loss-difference p-values; ``separated`` uses the adjusted value.
+    same tasks in the same order, so the comparison is paired.
+
+    Multiplicity. Comparisons are split into families by the ROLE of the two
+    arms, which is fixed before any data is seen (never by the observed
+    difference, which would be selecting hypotheses on the data):
+
+    * ``models``: every comparison that involves a model arm (model vs model,
+      model vs reference), under every cost profile. This is the family any
+      claim about models belongs to.
+    * ``reference_controls``: the key-free reference arms against each other.
+      These are instrument controls, not hypotheses about models, so they do
+      not dilute the model family and are adjusted on their own.
+
+    Holm step-down is applied within each family to the loss-difference
+    p-values. Family-wise error is controlled at ``alpha`` per family, not
+    across the two together.
+
+    Resolution. The bootstrap p-value has a floor of 2/(n_resamples+1), so
+    the resample count is scaled with the largest family
+    (``required_resamples``). If a family is still too large for
+    "adjusted p < alpha" to be reachable, its ``separated`` flags are None:
+    a flag that cannot fire is not reported as "not separated".
+
+    Stub runs. A stub model arm is gold-keyed; comparisons involving one are
+    kept for pipeline coverage but marked ``measurement: false``, placed in
+    no family, and never flagged.
     """
     arm_ids = list(arms)
+    references = set(reference_arms)
+    stub_arms = [a for a in arm_ids if a not in references] if use_stub else []
     strata = [t.domain for t in arms[arm_ids[0]][0]] if arm_ids else []
+    profiles = list_cost_profiles()
+    pairs = list(itertools.combinations(arm_ids, 2))
+
+    def family_of(a: str, b: str) -> str | None:
+        if a in stub_arms or b in stub_arms:
+            return None
+        return (
+            "reference_controls"
+            if _kind(a, b, references) == "reference_vs_reference"
+            else "models"
+        )
+
+    family_sizes: dict[str, int] = {}
+    for a, b in pairs:
+        family = family_of(a, b)
+        if family is not None:
+            family_sizes[family] = family_sizes.get(family, 0) + len(profiles)
+    n_resamples = required_resamples(max(family_sizes.values(), default=0), alpha)
+    indices = resample_indices(strata, n_resamples, DEFAULT_SEED) if pairs else None
+
     comparisons = []
-    for profile_id in list_cost_profiles():
+    for profile_id in profiles:
         per = {a: _per_task(arms[a][0], arms[a][1], trials, profile_id) for a in arm_ids}
-        for a, b in itertools.combinations(arm_ids, 2):
-            stats = paired_task_bootstrap(per[a][0], per[b][0], per[a][1], per[b][1], strata)
-            comparisons.append({"cost_model": profile_id, "arm_a": a, "arm_b": b, **stats})
-    adjusted = holm_adjust([c["loss_diff_p"] for c in comparisons])
-    for comparison, p_adj in zip(comparisons, adjusted, strict=True):
-        comparison["loss_diff_p_holm"] = p_adj
-        comparison["separated"] = p_adj < comparison["alpha"]
-    return {
+        for a, b in pairs:
+            stats = paired_task_bootstrap(
+                per[a][0], per[b][0], per[a][1], per[b][1], strata,
+                n_resamples=n_resamples, alpha=alpha, indices=indices,
+            )
+            lo, hi = stats["loss_diff_ci"]
+            family = family_of(a, b)
+            comparisons.append(
+                {
+                    "cost_model": profile_id,
+                    "arm_a": a,
+                    "arm_b": b,
+                    "kind": _kind(a, b, references),
+                    "family": family,
+                    "measurement": family is not None,
+                    **stats,
+                    # Descriptive and unadjusted: the percentile interval
+                    # excludes zero. Not a multiplicity-controlled claim.
+                    "loss_ci_excludes_zero": bool(lo > 0.0 or hi < 0.0),
+                    "loss_diff_p_holm": None,
+                    "separated": None,
+                    "separated_note": (
+                        "stub arm: not a measurement" if family is None else None
+                    ),
+                }
+            )
+
+    families = {}
+    for family, size in sorted(family_sizes.items()):
+        members = [c for c in comparisons if c["family"] == family]
+        can_fire = flag_can_fire(size, n_resamples, alpha)
+        adjusted = holm_adjust([c["loss_diff_p"] for c in members])
+        for comparison, p_adj in zip(members, adjusted, strict=True):
+            comparison["loss_diff_p_holm"] = p_adj
+            if can_fire:
+                comparison["separated"] = p_adj < alpha
+            else:
+                comparison["separated_note"] = (
+                    "flag withheld: the family is too large for an adjusted "
+                    "p below alpha to be reachable at this resample count"
+                )
+        families[family] = {
+            "n_comparisons": size,
+            "alpha": alpha,
+            "min_attainable_p_holm": min_attainable_holm_p(size, n_resamples),
+            "flag_can_fire": can_fire,
+            "n_separated": sum(c["separated"] is True for c in members),
+        }
+
+    doc = {
+        "runner": "stub" if use_stub else "openai_compat",
         "unit": "task (trials clustered within task; resampling stratified by domain)",
         "statistic": "arm_a minus arm_b; total severity-weighted loss and mean error rate",
-        "n_resamples": DEFAULT_RESAMPLES,
+        "n_resamples": n_resamples,
+        "n_resamples_rule": (
+            f"max({DEFAULT_RESAMPLES}, smallest n with m * 2/(n+1) <= alpha/"
+            f"{RESOLUTION_FACTOR} for the largest family m), capped at {MAX_RESAMPLES}"
+        ),
+        "p_value_floor": p_value_floor(n_resamples),
         "bootstrap_seed": DEFAULT_SEED,
         "n_comparisons": len(comparisons),
-        "multiplicity": "Holm step-down over all pairs x cost profiles, on loss_diff_p",
+        "n_measurements": sum(c["measurement"] for c in comparisons),
+        "reference_arms": [a for a in arm_ids if a in references],
+        "multiplicity": (
+            "Holm step-down on loss_diff_p within each family; families are "
+            "fixed by arm role (models: any comparison involving a model arm; "
+            "reference_controls: reference arms against each other), x cost "
+            "profiles. Error is controlled at alpha per family, not jointly. "
+            "'separated' is null when the comparison is not a measurement or "
+            "the flag cannot fire."
+        ),
+        "families": families,
         "comparisons": comparisons,
     }
+    if use_stub:
+        # Same marker the leaderboard, certificate and model cards carry, so
+        # this file cannot be read on its own as a set of model results.
+        doc = {
+            "banner": STUB_BANNER,
+            "stub_note": _STUB_INTERVALS_NOTE,
+            "stub_model_arms": stub_arms,
+            **doc,
+        }
+    return doc
 
 
 def _certificate(args, use_stub: bool) -> dict:
@@ -371,6 +513,32 @@ def _honest_limits(use_stub: bool, max_steps: int) -> list[str]:
     return limits
 
 
+def _fmt_separated(comparison: dict) -> str:
+    if not comparison["measurement"]:
+        return "n/a (stub arm, not a measurement)"
+    if comparison["separated"] is None:
+        return "withheld (flag cannot fire)"
+    return "yes" if comparison["separated"] else "no"
+
+
+def _interval_notes(intervals: dict) -> list[str]:
+    """Limit lines for the interval table: stub marking and the families."""
+    notes = []
+    if intervals.get("banner"):
+        notes.append(f"paired intervals, {intervals['banner']}: {intervals['stub_note']}")
+    for name, fam in intervals["families"].items():
+        notes.append(
+            f"paired intervals, family `{name}`: Holm over "
+            f"{fam['n_comparisons']} comparisons across all cost "
+            f"profiles; best attainable Holm-adjusted p "
+            f"{fam['min_attainable_p_holm']:.4f} against alpha {fam['alpha']}; "
+            f"{fam['n_separated']} separated."
+        )
+    if not intervals["families"]:
+        notes.append("paired intervals: no comparison in this run is a measurement")
+    return notes
+
+
 def _fmt_ci(ci: list[float]) -> str:
     return f"[{ci[0]:.4f}, {ci[1]:.4f}]"
 
@@ -446,7 +614,9 @@ def main() -> None:
         "metric_mode": metric_mode,
         "n_tasks": args.n_tasks,
         "cost_model": args.cost_model,
-        "bootstrap": {"n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
+        # n_resamples is a minimum: it scales with the comparison family so
+        # the Holm flag stays reachable; intervals.json records the count used.
+        "bootstrap": {"min_n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
         **_provenance(),
     }
     (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
@@ -528,7 +698,7 @@ def main() -> None:
         }
         for arm_id, (tasks, results) in arms.items()
     }
-    intervals = _paired_intervals(arms, args.trials)
+    intervals = _paired_intervals(arms, args.trials, FLOOR_ARMS, use_stub)
     pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
     floor_section = {
         "id": "floors",
@@ -551,11 +721,11 @@ def main() -> None:
         "id": "paired-intervals",
         "heading": (
             f"Paired intervals ({args.cost_model}; task bootstrap, "
-            f"{intervals['n_comparisons']} comparisons, Holm-adjusted)"
+            f"{intervals['n_resamples']} resamples, Holm-adjusted within family)"
         ),
         "header": (
             "A", "B", "loss A-B", "95% CI", "err-rate A-B", "95% CI",
-            "p (Holm)", "separated", "rank-disagreement share",
+            "family", "p (Holm)", "separated", "rank-disagreement share",
         ),
         "rows": [
             (
@@ -565,8 +735,9 @@ def main() -> None:
                 _fmt_ci(c["loss_diff_ci"]),
                 f"{c['error_rate_diff']:.4f}",
                 _fmt_ci(c["error_rate_diff_ci"]),
-                f"{c['loss_diff_p_holm']:.4f}",
-                "yes" if c["separated"] else "no",
+                c["family"] or "none (stub arm)",
+                "n/a" if c["loss_diff_p_holm"] is None else f"{c['loss_diff_p_holm']:.4f}",
+                _fmt_separated(c),
                 f"{c['rank_disagreement_share']:.4f}",
             )
             for c in intervals["comparisons"]
@@ -578,7 +749,7 @@ def main() -> None:
         severities=[],
         model_error_patterns=patterns,
         ece_results=ece_results,
-        honest_limits=_honest_limits(use_stub, args.max_steps),
+        honest_limits=_honest_limits(use_stub, args.max_steps) + _interval_notes(intervals),
         suite="finance-v1",
         cost_model=args.cost_model,
         extra_sections=[floor_section, interval_section],
@@ -618,7 +789,7 @@ def main() -> None:
         # is a pipeline smoke artifact, never a result. The leaderboard Space
         # renders this banner as a loud warning (see issue #2); the publish
         # gate stays closed until a real run replaces it (issue #23).
-        leaderboard_doc["banner"] = "STUB PIPELINE SMOKE OUTPUT"
+        leaderboard_doc["banner"] = STUB_BANNER
         leaderboard_doc["partial_note"] = "Stub pipeline smoke output, not a real run."
     elif budget_abort_msg is not None:
         leaderboard_doc["banner"] = "PARTIAL RUN — BUDGET-ABORTED"

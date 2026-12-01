@@ -22,7 +22,7 @@ from typing import Any
 
 from lossbench.policy.engine import PolicyEngine
 from lossbench.record.recorder import TrajectoryRecorder
-from lossbench.schema import DecisionKind, DecisionRequest, DecisionResponse
+from lossbench.schema import DecisionKind, DecisionRequest, DecisionResponse, p_error_or_none
 
 _MODEL_ACTION = "model_call"
 
@@ -161,6 +161,7 @@ class LossGuardMiddleware:
         model/tools metadata. Messages are never persisted raw — only their
         SHA-256 hash travels into trajectory_state.
         """
+        p_error = p_error_or_none(params.get("calibrated_p"))
         messages = params.get("messages") or []
         last_text = ""
         if messages:
@@ -179,9 +180,12 @@ class LossGuardMiddleware:
                 "tools": params.get("tools", []),
                 "args": dict(args or {}),
             },
-            risk_features={
-                "calibrated_p": params.get("calibrated_p", 0.0),
-            },
+            # calibrated_p is P(error). When the caller supplies no usable
+            # value the key is omitted, so the engine sees unknown risk
+            # (and escalates HIGH/CRITICAL) instead of a made-up 0.0.
+            risk_features=(
+                {} if p_error is None else {"calibrated_p": p_error}
+            ),
             available_models=list(params.get("available_models", [])),
             policy_ref=params.get("policy_ref", ""),
         )
@@ -210,7 +214,10 @@ class LossGuardMiddleware:
             cost_model_id="",
             observed_outcome={"severity": severity_raw},
             expected_loss=response.expected_loss,
-            calibrated_probability=response.confidence,
+            # P(error) as given to the engine. ``response.confidence`` is a
+            # different quantity (and the engine never sets it), so it must
+            # not be stored in a field every consumer reads as P(error).
+            calibrated_probability=request.risk_features.get("calibrated_p"),
             risk_features=dict(request.risk_features),
         )
         self.recorder.record_decision(event)

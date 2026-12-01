@@ -14,7 +14,14 @@ from dataclasses import dataclass, field
 
 from lossbench.ledger.store import AuditLedger
 from lossbench.metrics.loss import severity_weighted_loss
-from lossbench.schema import CostProfile, DecisionEvent, DecisionKind, PolicyBundle, Severity
+from lossbench.schema import (
+    CostProfile,
+    DecisionEvent,
+    DecisionKind,
+    PolicyBundle,
+    Severity,
+    p_error_or_none,
+)
 
 
 @dataclass
@@ -50,9 +57,22 @@ def _is_error(event: DecisionEvent) -> bool:
     return outcome.get("error") is True
 
 
+_UNKNOWN_RISK_ESCALATES = (Severity.HIGH, Severity.CRITICAL)
+
+
 def _escalated(event: DecisionEvent, threshold: float) -> bool:
-    p = event.calibrated_probability
-    return p is not None and p >= threshold
+    """Whether the replayed policy sends this event to review.
+
+    ``calibrated_probability`` is P(error). With no estimate the risk is
+    unknown, and the rule is the policy engine's (``PolicyEngine.decide``,
+    step 2b): a HIGH or CRITICAL case is escalated whatever the threshold,
+    a LOW or MEDIUM case proceeds. The replay used to never escalate a
+    missing estimate, so it priced a policy the engine does not run.
+    """
+    p = p_error_or_none(event.calibrated_probability)
+    if p is None:
+        return _severity(event) in _UNKNOWN_RISK_ESCALATES
+    return p >= threshold
 
 
 def _loss(events: Sequence[DecisionEvent], threshold: float, profile: CostProfile) -> float:

@@ -31,7 +31,7 @@ class PipelineResult:
     """Output of one calibration-pipeline run over a batch of decision events."""
 
     method: CalibrationMethod
-    calibrated: list[float]
+    calibrated: list[float | None]
     threshold: float
     report: dict
     n_labeled: int
@@ -76,9 +76,10 @@ def run_calibration_pipeline(
     A decision is labeled when ``label_fn`` is given and returns True, or when
     ``observed_outcome`` contains the ``error`` key; unlabeled events never
     enter a fit, and events with no calibrated probability are excluded from
-    the fit as well (a missing p is unknown risk, not p=0). The raw
-    confidence signal is the ``confidence`` feature from
-    ``extract_risk_features``. The calibrator is fit on a random half of the
+    the fit as well (a missing p is unknown risk, not p=0). The raw signal
+    is the ``p_error`` feature from ``extract_risk_features`` (P(error);
+    the local names below say "confidence" for historical reasons). An event
+    with no estimate stays None in ``calibrated``. The calibrator is fit on a random half of the
     labeled subset and evaluated on BOTH the fit half and the held-out half:
     the report's ``calibrated_ece`` is the HELD-OUT ECE (never in-sample —
     isotonic collapses to 0 in-sample while leaving real error held-out), and
@@ -88,7 +89,7 @@ def run_calibration_pipeline(
     event from ``observed_outcome["severity"]``, defaulting to LOW. The
     report covers the labeled subset only.
     """
-    confidences = [extract_risk_features(event)["confidence"] for event in events]
+    confidences = [extract_risk_features(event)["p_error"] for event in events]
     marks = [_label_of(event, label_fn) for event in events]
     is_labeled = [marked for marked, _ in marks]
     correct = [label for _, label in marks]

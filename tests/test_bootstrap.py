@@ -15,7 +15,17 @@ import pytest
 
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
-from lossbench.metrics.bootstrap import holm_adjust, paired_task_bootstrap, resample_indices
+from lossbench.metrics.bootstrap import (
+    DEFAULT_RESAMPLES,
+    RESOLUTION_FACTOR,
+    flag_can_fire,
+    holm_adjust,
+    min_attainable_holm_p,
+    p_value_floor,
+    paired_task_bootstrap,
+    required_resamples,
+    resample_indices,
+)
 from lossbench.schema import Severity
 
 N_LOW_ERRORS = 17  # arm A: more errors, cheap ones
@@ -132,3 +142,45 @@ def test_holm_adjustment():
     # one of 84 comparisons at p=0.001 no longer clears 0.05
     adjusted = holm_adjust([0.001] + [0.9] * 83)
     assert adjusted[0] == pytest.approx(0.084)
+
+
+def test_p_value_floor_is_reached_and_matches_the_formula():
+    """A difference no resample ever reverses sits exactly on the floor."""
+    out = paired_task_bootstrap([1.0] * 30, [0.0] * 30, [1.0] * 30, [0.0] * 30, ["d"] * 30)
+    assert out["loss_diff_p"] == pytest.approx(p_value_floor(DEFAULT_RESAMPLES))
+    assert p_value_floor(DEFAULT_RESAMPLES) == pytest.approx(2 / 10001)
+
+
+def test_resamples_scale_with_the_family_so_the_flag_can_fire():
+    # 84 and 264 are the family sizes the fixed count was measured at.
+    assert min_attainable_holm_p(84, DEFAULT_RESAMPLES) == pytest.approx(0.0168, abs=1e-4)
+    assert not flag_can_fire(264, DEFAULT_RESAMPLES)
+    for family in (1, 12, 84, 252, 264, 480):
+        n = required_resamples(family)
+        assert n >= DEFAULT_RESAMPLES
+        assert min_attainable_holm_p(family, n) <= 0.05 / RESOLUTION_FACTOR + 1e-12
+        assert flag_can_fire(family, n)
+    assert required_resamples(12) == DEFAULT_RESAMPLES  # small families are unchanged
+    assert required_resamples(0) == DEFAULT_RESAMPLES
+    assert not flag_can_fire(0, DEFAULT_RESAMPLES)
+    # An explicit cap can put the flag out of reach; the helper says so.
+    capped = required_resamples(10_000, maximum=20_000)
+    assert capped == 20_000 and not flag_can_fire(10_000, capped)
+
+
+def test_precomputed_indices_give_the_same_answer():
+    tasks = _suite()
+    errors_a, errors_b = _constructed_pair(tasks)
+    strata = [t.domain for t in tasks]
+    idx = resample_indices(strata, 6000, 11)
+    direct = paired_task_bootstrap(
+        errors_a, errors_b, errors_a, errors_b, strata, n_resamples=6000, seed=11
+    )
+    shared = paired_task_bootstrap(
+        errors_a, errors_b, errors_a, errors_b, strata, n_resamples=6000, seed=11, indices=idx
+    )
+    assert direct == shared
+    with pytest.raises(ValueError):
+        paired_task_bootstrap(
+            errors_a, errors_b, errors_a, errors_b, strata, n_resamples=5000, indices=idx
+        )

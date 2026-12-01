@@ -1,14 +1,22 @@
-"""Pure, deterministic feature extraction from DecisionEvent records."""
+"""Pure, deterministic feature extraction from DecisionEvent records.
+
+The probability feature is ``p_error``: ``calibrated_probability`` is
+P(error) everywhere in lossbench (see ``schema.DecisionEvent``). It used to
+be published here under the name ``confidence`` with a missing value mapped
+to 0.0, which named the quantity as its own complement and turned "no
+estimate" into "certainly right". A missing estimate is now None in the
+feature dicts and NaN in the numeric matrix, and is never counted as zero.
+"""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
 
-from lossbench.schema import DecisionEvent, DecisionKind
+from lossbench.schema import DecisionEvent, DecisionKind, p_error_or_none
 
 RISK_FEATURES = (
-    "confidence",
+    "p_error",
     "input_length_tokens",
     "latency_ms",
     "tool_calls_so_far",
@@ -18,9 +26,10 @@ RISK_FEATURES = (
 )
 
 _AGGREGATE_KEYS = (
-    "confidence_mean",
-    "confidence_max",
-    "confidence_std",
+    "p_error_mean",
+    "p_error_max",
+    "p_error_std",
+    "p_error_missing_count",
     "escalation_count",
     "abstain_count",
     "deny_count",
@@ -30,16 +39,17 @@ _AGGREGATE_KEYS = (
 )
 
 
-def extract_risk_features(event: DecisionEvent) -> dict[str, float]:
+def extract_risk_features(event: DecisionEvent) -> dict[str, float | None]:
     """Feature vector for one decision event. Keys exactly as in RISK_FEATURES.
-    confidence = calibrated_probability (0.0 when None);
+    p_error = calibrated_probability, i.e. P(error); None when the event
+    carries no usable estimate (never 0.0);
     verifier_disagreement = 1.0 when the observed_outcome contains a
     "verifier_disagreed": true marker else 0.0; agreement_across_samples comes
     from token_usage key "agreement" if present else 1.0; input_length_tokens
     from token_usage "prompt_tokens" (0 when absent)."""
     outcome = event.observed_outcome or {}
     return {
-        "confidence": event.calibrated_probability or 0.0,
+        "p_error": p_error_or_none(event.calibrated_probability),
         "input_length_tokens": float(event.token_usage.get("prompt_tokens", 0)),
         "latency_ms": float(event.latency_ms),
         "tool_calls_so_far": float(event.risk_features.get("tool_calls_so_far", 0.0)),
@@ -49,18 +59,20 @@ def extract_risk_features(event: DecisionEvent) -> dict[str, float]:
     }
 
 
-def extract_trajectory_features(events: Sequence[DecisionEvent]) -> dict[str, float]:
-    """Aggregates over a trajectory: mean/max/std of per-event confidence,
-    count of ESCALATE/ABSTAIN/DENY decisions, total model cost, total
-    latency, mean input_length_tokens."""
+def extract_trajectory_features(events: Sequence[DecisionEvent]) -> dict[str, float | None]:
+    """Aggregates over a trajectory: mean/max/std of per-event P(error) over
+    the events that carry an estimate (None when none does), the number of
+    events without one, count of ESCALATE/ABSTAIN/DENY decisions, total model
+    cost, total latency, mean input_length_tokens."""
     per_event = [extract_risk_features(event) for event in events]
-    confidences = [feats["confidence"] for feats in per_event]
+    p_errors = [feats["p_error"] for feats in per_event if feats["p_error"] is not None]
     input_lengths = [feats["input_length_tokens"] for feats in per_event]
     n = len(events)
     return {
-        "confidence_mean": sum(confidences) / n if n else 0.0,
-        "confidence_max": max(confidences) if n else 0.0,
-        "confidence_std": _std(confidences),
+        "p_error_mean": sum(p_errors) / len(p_errors) if p_errors else None,
+        "p_error_max": max(p_errors) if p_errors else None,
+        "p_error_std": _std(p_errors) if p_errors else None,
+        "p_error_missing_count": float(n - len(p_errors)),
         "escalation_count": float(
             sum(1 for event in events if event.decision == DecisionKind.ESCALATE)
         ),
@@ -78,14 +90,20 @@ def extract_trajectory_features(events: Sequence[DecisionEvent]) -> dict[str, fl
 
 def feature_matrix(events: Sequence[DecisionEvent]) -> tuple[list[str], list[list[float]]]:
     """Returns (columns, rows) where columns = RISK_FEATURES + aggregate keys
-    merged; rows aligned per event. Used by the calibrate pipeline."""
+    merged; rows aligned per event. A missing P(error) (per event or in the
+    aggregates) is NaN: the matrix stays numeric and the gap stays visible."""
     aggregate = extract_trajectory_features(events)
     columns = list(RISK_FEATURES) + list(_AGGREGATE_KEYS)
     rows = [
-        [feats[key] for key in RISK_FEATURES] + [aggregate[key] for key in _AGGREGATE_KEYS]
+        [_numeric(feats[key]) for key in RISK_FEATURES]
+        + [_numeric(aggregate[key]) for key in _AGGREGATE_KEYS]
         for feats in (extract_risk_features(event) for event in events)
     ]
     return columns, rows
+
+
+def _numeric(value: float | None) -> float:
+    return math.nan if value is None else float(value)
 
 
 def _std(values: Sequence[float]) -> float:

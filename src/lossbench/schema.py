@@ -9,11 +9,28 @@ commit and a notification to all dependents.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+
+def p_error_or_none(value: Any) -> float | None:
+    """Normalise a P(error) input: a finite number in [0, 1], else None.
+
+    The one rule every producer and consumer of ``calibrated_probability`` /
+    ``risk_features["calibrated_p"]`` shares: a missing, non-numeric, boolean,
+    NaN or out-of-range value is "no estimate" (None). It is never replaced
+    by 0.0 (which reads as "certainly right") or by 0.5.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if math.isnan(number) or not 0.0 <= number <= 1.0:
+        return None
+    return number
 
 
 class DecisionKind(StrEnum):
