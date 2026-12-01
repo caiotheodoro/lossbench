@@ -2,9 +2,10 @@
 
 Checks, for the single run directory under artifacts/:
 
-1. ``runconfig.git_revision`` resolves in this repository and is an ancestor
-   of HEAD (skipped with a notice when the history is shallow or absent, e.g.
-   a tarball), and the run was not made from a dirty tree.
+1. ``runconfig.git_revision`` is recorded and the run was not made from a
+   dirty tree. If the revision is not in this history (a squash-merge
+   discards it) that is a warning for a regenerable stub artifact and a
+   failure for a real-inference artifact, which cannot be re-derived.
 2. Re-running full_run with the recorded seed / n_tasks / trials / max_steps /
    cost model reproduces report.md, intervals.json, the contamination
    certificate and the leaderboard, modulo runtime metadata.
@@ -34,23 +35,27 @@ def _git(*argv: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(REPO), *argv], capture_output=True, text=True)
 
 
-def revision_status(runconfig: dict) -> tuple[bool, str]:
-    """(ok, message) for the recorded revision. Unverifiable is not a failure."""
+def revision_status(runconfig: dict) -> tuple[str, str]:
+    """("ok" | "unresolved" | "bad", message) for the recorded revision.
+
+    "unresolved" means the SHA is well-formed but is not in this history.
+    That is what a squash-merge of the branch that generated the artifact
+    leaves behind, so it is binding only when the artifact cannot be
+    regenerated (a real-inference run); for a stub artifact the byte-level
+    regeneration check is the stronger evidence that HEAD produces it.
+    """
     revision = runconfig.get("git_revision")
     if not revision or revision == "unknown":
-        return False, "runconfig records no git_revision"
+        return "bad", "runconfig records no git_revision"
     if runconfig.get("git_dirty"):
-        return False, f"artifact was generated from a dirty tree at {revision}"
+        return "bad", f"artifact was generated from a dirty tree at {revision}"
     if _git("rev-parse", "--git-dir").returncode != 0:
-        return True, "not a git checkout; revision not verifiable here (skipped)"
+        return "ok", "not a git checkout; revision not verifiable here (skipped)"
     if _git("cat-file", "-e", f"{revision}^{{commit}}").returncode != 0:
-        shallow = _git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-        if shallow:
-            return True, f"shallow clone; {revision} not verifiable here (skipped)"
-        return False, f"git_revision {revision} does not resolve in this repository"
+        return "unresolved", f"git_revision {revision} does not resolve in this repository"
     if _git("merge-base", "--is-ancestor", revision, "HEAD").returncode != 0:
-        return False, f"git_revision {revision} is not an ancestor of HEAD"
-    return True, f"git_revision {revision} resolves and is an ancestor of HEAD"
+        return "unresolved", f"git_revision {revision} is not an ancestor of HEAD"
+    return "ok", f"git_revision {revision} resolves and is an ancestor of HEAD"
 
 
 def main() -> int:
@@ -59,11 +64,19 @@ def main() -> int:
     args = parser.parse_args()
     committed = committed_run_dir()
     runconfig = json.loads((committed / "runconfig.json").read_text())
-    ok, message = revision_status(runconfig)
+    status, message = revision_status(runconfig)
     print(message)
+    if status == "bad":
+        return 1
     if runconfig.get("runner") != "stub":
         print("committed artifact is a real-inference run; regeneration needs a key (skipped)")
-        return 0 if ok else 1
+        return 0 if status == "ok" else 1
+    if status == "unresolved":
+        print(
+            "WARNING: recorded revision is not in this history (expected after a "
+            "squash-merge). The regeneration check below is binding; regenerate "
+            "the artifact to refresh the recorded revision."
+        )
     subprocess.run(
         [
             sys.executable, "-m", "scripts.full_run",
@@ -79,7 +92,7 @@ def main() -> int:
         cwd=REPO,
     )
     same = compare(committed, _run_dir(args.regenerate_into))
-    return 0 if ok and same else 1
+    return 0 if same else 1
 
 
 if __name__ == "__main__":
