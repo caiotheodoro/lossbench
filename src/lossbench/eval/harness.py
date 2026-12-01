@@ -124,8 +124,17 @@ class EvalHarness:
         self,
         runner: ModelRunner,
         cache: ResponseCache | None = None,
-        max_steps: int = 8,
+        max_steps: int = 1,
     ) -> None:
+        # Single-shot by default. A corrective retry tells the model that the
+        # verifier rejected its previous answer, which is an oracle side
+        # channel: an input-blind label enumerator passes 0.907 at
+        # max_steps=8 and 0.253 (the modal-constant floor) at max_steps=1 on
+        # the seed-7 suite (tests/test_benchmark_validity.py). max_steps > 1
+        # remains available as an explicit retry-assisted mode whose pass
+        # rate must never be reported as pass@1.
+        if max_steps < 1:
+            raise ValueError("max_steps must be >= 1")
         self.runner = runner
         self.cache = cache
         self.max_steps = max_steps
@@ -251,9 +260,19 @@ class EvalHarness:
         is_final: bool,
     ) -> DecisionEvent:
         timestamp = _EPOCH + timedelta(seconds=(abs(seed) % (1 << 24)) * 60 + step)
-        confidence = _confidence(outcome, matched)
+        confidence = _confidence(outcome)
+        # One field, one meaning: ``calibrated_probability`` (and
+        # ``risk_features["calibrated_p"]``) is P(error), which is what
+        # ReplayLab, PolicyEngine, the calibration pipeline, the drift monitor
+        # and TPS all read. The model reports P(correct), so it is inverted
+        # here, exactly once. When the model gave no usable confidence the
+        # risk is unknown: it is stored as None, never as a number derived
+        # from correctness (that would hand every consumer the answer key).
+        p_error = None if confidence is None else 1.0 - confidence
         enriched = dict(outcome)
         enriched.setdefault("severity", task.severity.value)
+        enriched["confidence"] = confidence
+        enriched["confidence_source"] = "model" if confidence is not None else "fallback"
         if is_final:
             enriched["error"] = not matched
         return DecisionEvent(
@@ -268,8 +287,8 @@ class EvalHarness:
             model_id=result.model_id,
             decision=DecisionKind.ALLOW if is_final else DecisionKind.VERIFY,
             observed_outcome=enriched,
-            risk_features={"calibrated_p": confidence},
-            calibrated_probability=confidence,
+            risk_features={} if p_error is None else {"calibrated_p": p_error},
+            calibrated_probability=p_error,
             policy_id=task.policy_id,
             cost_model_id=task.cost_model_ref,
             token_usage=dict(result.token_usage),
@@ -278,19 +297,20 @@ class EvalHarness:
         )
 
 
-def _confidence(outcome: dict[str, Any], matched: bool) -> float:
-    """The model's own calibrated probability, when it gave a usable one.
+def _confidence(outcome: dict[str, Any]) -> float | None:
+    """The model's own stated P(correct), or None when it gave no usable one.
 
-    Falls back to a correctness-derived stand-in so older runners and
-    unparseable answers still produce an event, but that fallback is not a
-    calibration measurement and ECE computed over it is meaningless.
+    There is deliberately no correctness-derived stand-in. An earlier
+    revision returned 0.9 for a right answer and 0.1 for a wrong one, which
+    made ECE a constant (0.1 for every arm) and, once inverted to P(error),
+    would have been a perfect risk oracle built from the gold label.
     """
     raw = outcome.get("confidence")
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        return 0.9 if matched else 0.1
+        return None
     value = float(raw)
     if value != value or not 0.0 <= value <= 1.0:  # NaN or out of range
-        return 0.9 if matched else 0.1
+        return None
     return value
 
 

@@ -124,7 +124,8 @@ def test_full_run_produces_artifacts(tmp_path):
     assert len(run_dirs) == 1, run_dirs
     run_dir = run_dirs[0]
     assert run_dir.name.startswith("2")
-    assert "-stub-seed7-steps" in run_dir.name
+    # single-shot is the scored default; the run id says so
+    assert run_dir.name.endswith("-stub-seed7-steps1")
 
     leaderboard = json.loads((run_dir / "leaderboard.json").read_text())
     assert leaderboard["runner"] == "stub"
@@ -134,14 +135,66 @@ def test_full_run_produces_artifacts(tmp_path):
         assert row["severity_weighted_loss"] == 0.0
         assert "ece" in row
 
+    # The stub models stated no confidence, so their ECE is "not measured",
+    # never the constant 0.1 the old correctness-derived fallback produced.
+    assert all(row["ece"] is None for row in leaderboard["models"])
+    # The run shape is recorded in the leaderboard itself.
+    assert leaderboard["seed"] == 7
+    assert leaderboard["n_tasks"] == 90
+    assert leaderboard["trials"] == 3
+    assert leaderboard["max_steps"] == 1
+    assert leaderboard["metric_mode"] == "single_shot"
+    # Floors and ceiling ride along in every run and are real measurements.
+    floors = {row["model_id"]: row for row in leaderboard["floors"]}
+    assert set(floors) == {"modal_constant", "blind_enumerator", "rule_oracle"}
+    assert floors["rule_oracle"]["pass_at_1"] == 1.0
+    assert floors["rule_oracle"]["severity_weighted_loss"] == 0.0
+    assert 0.1 < floors["modal_constant"]["pass_at_1"] < 0.45
+    assert floors["blind_enumerator"]["pass_at_1"] == floors["modal_constant"]["pass_at_1"]
+    assert floors["modal_constant"]["severity_weighted_loss"] > 0.0
+    assert floors["modal_constant"]["ece"] is not None
+
     report = (run_dir / "report.md").read_text()
     assert "| Model | Loss |" in report
+    assert "## Floors and ceiling" in report
+    assert "## Paired intervals" in report
+    assert "synthetic per-model error patterns" not in report
+
+    # Sensitivity curves come from each arm's real errors: arms with
+    # different error vectors must not share a table.
+    def curve(arm: str) -> str:
+        return report.split(f"## Cost Sensitivity: {arm}\n")[1].split("\n## ")[0]
+
+    assert curve("modal_constant") != curve("rule_oracle")
+    assert curve("modal_constant") == curve("blind_enumerator")  # same errors at 1 step
+
+    intervals = json.loads((run_dir / "intervals.json").read_text())
+    # 7 arms -> 21 pairs, under each of the 4 cost profiles
+    assert intervals["n_comparisons"] == 84 == len(intervals["comparisons"])
+    by_pair = {
+        (c["cost_model"], c["arm_a"], c["arm_b"]): c for c in intervals["comparisons"]
+    }
+    floor_vs_ceiling = by_pair[("reconciliation", "modal_constant", "rule_oracle")]
+    assert floor_vs_ceiling["loss_diff_ci"][0] > 0
+    assert floor_vs_ceiling["separated"] is True
+    null = by_pair[("reconciliation", "modal_constant", "blind_enumerator")]
+    assert null["loss_diff"] == 0.0 and null["loss_diff_ci"] == [0.0, 0.0]
+    assert null["separated"] is False
 
     cert = json.loads((run_dir / "contamination_certificate.json").read_text())
     assert cert["valid"] is True
     assert cert["runner"] == "stub"
+    assert cert["clean"] == 1.0
+    assert cert["content_overlap"] == 0.0
+    assert 0.0 <= cert["template_twin_rate"] <= 1.0
 
     runconfig = json.loads((run_dir / "runconfig.json").read_text())
+    # The certificate is about the suite this run scored, not a fixed seed.
+    assert cert["eval_seed"] == runconfig["seed"] == 7
+    assert cert["eval_tasks"] == runconfig["n_tasks"] == 90
+    assert len(runconfig["git_revision"]) == 40 or runconfig["git_revision"] == "unknown"
+    assert "git_dirty" in runconfig and "uv_lock_sha256" in runconfig
+    assert "note" not in runconfig  # no reference to a tag that does not exist
     assert runconfig["runner"] == "stub"
     assert runconfig["seed"] == 7
     assert runconfig["model_ids"] == leaderboard_model_ids(leaderboard)
@@ -156,3 +209,56 @@ def test_full_run_produces_artifacts(tmp_path):
 
 def leaderboard_model_ids(leaderboard: dict) -> list[str]:
     return [row["model_id"] for row in leaderboard["models"]]
+
+
+def test_full_run_retry_mode_and_train_seed_are_flagged(tmp_path):
+    """Two negative controls in one run.
+
+    --max-steps 4: rows carry retry_assisted_pass and NO pass@1, and the
+    input-blind enumerator visibly out-scores the modal constant (the leak).
+    --seed 101: the scored suite IS the train seed, so the certificate must
+    come back invalid. (It used to compare 101 vs 777 whatever was scored,
+    so it could not fail.)
+    """
+    result = subprocess.run(
+        [
+            sys.executable, "-m", "scripts.full_run",
+            "--out", str(tmp_path / "artifacts"),
+            "--seed", "101",
+            "--n-tasks", "60",
+            "--trials", "1",
+            "--max-steps", "4",
+            "--models", "only-model",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stderr
+    (run_dir,) = [p for p in (tmp_path / "artifacts").iterdir() if p.is_dir()]
+    assert run_dir.name.endswith("-stub-seed101-steps4")
+
+    leaderboard = json.loads((run_dir / "leaderboard.json").read_text())
+    assert leaderboard["metric_mode"] == "retry_assisted"
+    assert leaderboard["max_steps"] == 4
+    for row in leaderboard["models"] + leaderboard["floors"]:
+        assert row["pass_at_1"] is None
+        assert row["retry_assisted_pass"] is not None
+    floors = {row["model_id"]: row for row in leaderboard["floors"]}
+    assert (
+        floors["blind_enumerator"]["retry_assisted_pass"]
+        > floors["modal_constant"]["retry_assisted_pass"] + 0.2
+    )
+    report = (run_dir / "report.md").read_text()
+    assert "RETRY-ASSISTED RUN (max_steps=4)" in report
+    assert "retry-assisted pass" in report
+    card = (run_dir / "model_cards" / "only-model.md").read_text()
+    assert "| pass@1 |" not in card
+    assert "seed 101" in card
+
+    cert = json.loads((run_dir / "contamination_certificate.json").read_text())
+    assert cert["eval_seed"] == cert["train_seed"] == 101
+    assert cert["valid"] is False
+    assert cert["clean"] == 0.0
+    assert cert["content_overlap"] == 1.0

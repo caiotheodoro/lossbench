@@ -22,7 +22,18 @@ _CRITICAL = Severity.CRITICAL.value
 
 
 def _severities_for(model: dict[str, Any], n: int) -> list[Severity]:
-    """Derive per-task severities from a model's severity mix, deterministically."""
+    """Per-item severities for a model's error pattern.
+
+    When the model entry carries an explicit ``severities`` list (the real
+    severities of the items its ``errors`` refer to) that list is used as is,
+    so curves computed from a run reflect the run. Otherwise severities are
+    derived deterministically from ``severities_mix`` (synthetic patterns).
+    """
+    explicit = model.get("severities")
+    if explicit is not None:
+        if len(explicit) != n:
+            raise ValueError(f"explicit severities length {len(explicit)} != {n}")
+        return [Severity(getattr(s, "value", s)) for s in explicit]
     mix = model.get("severities_mix") or {sev.value: 1.0 for sev in Severity}
     total = sum(mix.values())
     out: list[Severity] = []
@@ -51,6 +62,8 @@ def cost_sensitivity_curves(
     curves: dict[str, list[dict[str, float]]] = {}
     for model_id, model in models.items():
         errors = model["errors"]
+        if model.get("severities") is not None:
+            n = len(model["severities"])
         if len(errors) != n:
             raise ValueError(
                 f"model '{model_id}' error pattern length {len(errors)} != {n}"

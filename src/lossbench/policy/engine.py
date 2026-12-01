@@ -32,11 +32,15 @@ class PolicyEngine:
         approve a CRITICAL case at low p); 4) ROUTE via bayes_route over
         request.available_models using bundle.model_tiers as model_cost
         (fall back to the first available model when tiers are empty);
-        5) ALLOW otherwise. requires_human is True iff ESCALATE.
+        5) ALLOW otherwise. calibrated_p is P(error). When it is absent the
+        risk is unknown: HIGH and CRITICAL cases are escalated (step 2b,
+        fail-safe) and LOW/MEDIUM cases proceed as if p = 0. requires_human is True iff ESCALATE.
         expected_loss = calibrated_p * cost_profile.cost(severity) where
         severity comes from request.trajectory_state['severity'] or LOW.
         """
-        calibrated_p = request.risk_features.get("calibrated_p", 0.0)
+        raw_p = request.risk_features.get("calibrated_p")
+        risk_unknown = raw_p is None
+        calibrated_p = 0.0 if risk_unknown else raw_p
         severity = self._severity(request)
         k = self.cost_profile.cost(severity)
         expected_loss = calibrated_p * k
@@ -54,6 +58,20 @@ class PolicyEngine:
                 request,
                 expected_loss=expected_loss,
                 rationale=f"denied: tool '{tool}' is not on the allowlist",
+            )
+        if risk_unknown and severity in (Severity.HIGH, Severity.CRITICAL):
+            # Fail-safe: an absent P(error) is unknown risk, not zero risk.
+            # Treating it as 0.0 would auto-approve exactly the cases the
+            # controller knows least about, at the severities that cost most.
+            return self._respond(
+                DecisionKind.ESCALATE,
+                request,
+                requires_human=True,
+                expected_loss=None,
+                rationale=(
+                    "escalated: no calibrated_p supplied for a "
+                    f"{severity.value} case (unknown risk is not zero risk)"
+                ),
             )
         bayes_guard = expected_loss > self.cost_profile.escalate_cost
         if calibrated_p >= self.bundle.escalation_threshold or bayes_guard:

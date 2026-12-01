@@ -1,6 +1,11 @@
 """Determinism gate: two full runs from the same seed must agree byte-for-byte
 on report.md and the contamination certificate, and modulo generated_at on the
-leaderboard. Exit 0 when identical, 1 otherwise.
+leaderboard and intervals. Exit 0 when identical, 1 otherwise.
+
+Usage: python -m scripts.check_determinism <out_dir_a> <out_dir_b>
+The two directories are the --out roots of two full_run invocations. They are
+arguments (not fixed /tmp paths) so concurrent checkouts on one machine cannot
+compare each other's runs.
 """
 
 from __future__ import annotations
@@ -25,8 +30,13 @@ def _run_dir(root: Path) -> Path:
         )
     return dirs[0]
 
-A = _run_dir(Path("/tmp/lb-golden-a"))
-B = _run_dir(Path("/tmp/lb-golden-b"))
+
+def _strip_runtime(doc: dict) -> dict:
+    doc.pop("generated_at", None)
+    for key in ("models", "floors"):
+        for row in doc.get(key, []):
+            row.pop("mean_duration_ms", None)
+    return doc
 
 
 def _normalized(text: str) -> str:
@@ -36,30 +46,32 @@ def _normalized(text: str) -> str:
     )
 
 
-def main() -> int:
+def compare(a_dir: Path, b_dir: Path) -> bool:
     ok = True
-    for name in ("report.md", "contamination_certificate.json"):
-        a = _normalized((A / name).read_text())
-        b = _normalized((B / name).read_text())
+    for name in ("report.md", "contamination_certificate.json", "intervals.json"):
+        a = _normalized((a_dir / name).read_text())
+        b = _normalized((b_dir / name).read_text())
         if a != b:
             print(f"determinism violation in {name}")
             ok = False
         else:
             print(f"{name}: byte-identical (modulo generated_at)")
-    la = json.loads((A / "leaderboard.json").read_text())
-    lb = json.loads((B / "leaderboard.json").read_text())
-    la.pop("generated_at", None)
-    lb.pop("generated_at", None)
-    for row in la.get("models", []):
-        row.pop("mean_duration_ms", None)
-    for row in lb.get("models", []):
-        row.pop("mean_duration_ms", None)
+    la = _strip_runtime(json.loads((a_dir / "leaderboard.json").read_text()))
+    lb = _strip_runtime(json.loads((b_dir / "leaderboard.json").read_text()))
     if la != lb:
         print("leaderboard differs beyond generated_at")
         ok = False
     else:
         print("leaderboard: identical modulo runtime metadata")
-    return 0 if ok else 1
+    return ok
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 2:
+        print(__doc__)
+        return 2
+    return 0 if compare(_run_dir(Path(args[0])), _run_dir(Path(args[1]))) else 1
 
 
 if __name__ == "__main__":

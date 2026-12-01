@@ -53,6 +53,27 @@ def _suite(seed: int, per_domain: int):
     return tasks
 
 
+def _require_single_shot(data: dict) -> None:
+    """Refuse to publish a leaderboard whose retry setting is unknown or > 1.
+
+    The card labels the pass column pass@1 and calls the run single-shot. A
+    run with corrective retries leaks the verifier's verdict (an input-blind
+    enumerator passes ~0.9 at 8 steps), so it must not be published under
+    that label, and a leaderboard that does not record ``max_steps`` must not
+    be assumed to be single-shot.
+    """
+    if "max_steps" not in data:
+        raise ValueError(
+            "leaderboard.json does not record max_steps; refusing to describe it "
+            "as single-shot. Regenerate it with scripts/full_run.py."
+        )
+    if data["max_steps"] != 1:
+        raise ValueError(
+            f"leaderboard.json was produced with max_steps={data['max_steps']} "
+            "(retry-assisted); it has no pass@1 and is not publishable as one."
+        )
+
+
 def _results_table(leaderboard: Path) -> tuple[str, str]:
     """Render the results table and its provenance line from a real run.
 
@@ -70,6 +91,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             "perfectly by construction.",
             "",
         )
+    _require_single_shot(data)
     rows = sorted(data["models"], key=lambda r: r["severity_weighted_loss"])
     # Only render columns every row actually carries. A run that was stopped
     # before the summary was written has no ECE or parse rate, and printing
@@ -107,14 +129,15 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
     if data.get("n_tasks"):
         shape = (
             f" {data['n_tasks']} tasks x {data.get('trials', 1)} trials, "
-            f"single-shot ({data.get('max_steps', 1)} step, no corrective retry)"
+            f"single-shot ({data['max_steps']} step, no corrective retry)"
             + (f", via {data['endpoint']}" if data.get("endpoint") else "")
             + "."
         )
     partial = f"\n\n**{data['partial_note']}**" if data.get("partial") else ""
     note = (
         f"\nRanked by expected loss under the `{data['cost_model']}` cost model, "
-        f"lower is better. Seed {EVAL_SEED}, generated {data['generated_at']}, "
+        f"lower is better. Seed {data.get('seed', 'not recorded')}, "
+        f"generated {data['generated_at']}, "
         f"runner `{data['runner']}`.{shape}{partial}\n\n"
         "- **Expected loss** charges each unreviewed error the severity cost "
         "`K` of the task it got wrong, so a HIGH miss outweighs a pile of LOW "
@@ -228,6 +251,7 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
             f"The published leaderboard was scored on 0 of the "
             f"{eval_task_count} shipped eval tasks."
         )
+    _require_single_shot(data)
     per_domain = n // len(DOMAINS)
     pct = 100 * n / eval_task_count if eval_task_count else 0
     lines = [
@@ -235,8 +259,8 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
         f"{eval_task_count} eval tasks that ship in `data/eval.jsonl` "
         f"(~{pct:.0f}%). It is the prefix subset "
         f"`n_tasks={n}` ({per_domain}/domain), seed "
-        f"{data.get('seed', EVAL_SEED)}, trials {data.get('trials', 1)}, "
-        f"`max_steps={data.get('max_steps', 1)}`, `partial: "
+        f"{data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
+        f"`max_steps={data['max_steps']}`, `partial: "
         f"{str(bool(data.get('partial'))).lower()}`. The remaining eval tasks "
         "have no published scores.",
     ]
@@ -262,7 +286,7 @@ def build_payload(out: Path, per_domain: int, artifacts: Path) -> dict:
         "train_tasks": len(train_tasks),
         "eval_tasks": len(eval_tasks),
         "signature_overlap": check["overlap"],
-        "clean": check["false_fire"],
+        "clean": check["clean"],
         "valid": check["overlap"] == 0.0,
     }
     if not certificate["valid"]:

@@ -21,7 +21,8 @@ def test_run_task_success():
     assert result.success
     assert len(result.events) >= 1
     assert result.events[-1].decision == DecisionKind.ALLOW
-    assert result.events[-1].calibrated_probability == 0.9
+    # No stated confidence -> risk unknown, never a correctness-derived 0.9.
+    assert result.events[-1].calibrated_probability is None
 
 
 def test_run_task_failure():
@@ -31,7 +32,7 @@ def test_run_task_failure():
     result = EvalHarness(runner=runner).run_task(task, seed=0)
     assert not result.success
     assert result.events[-1].decision == DecisionKind.ALLOW
-    assert result.events[-1].calibrated_probability == 0.1
+    assert result.events[-1].calibrated_probability is None
 
 
 class TaskGoldStub:

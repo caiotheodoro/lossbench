@@ -55,16 +55,24 @@ def _run_once(payload: dict):
 def test_model_confidence_is_recorded():
     gold = generate_suite("reconciliation", seed=777, n_tasks=1)[0].gold
     event = _run_once({**gold, "confidence": 0.42})
-    assert event.calibrated_probability == pytest.approx(0.42)
-    assert event.risk_features["calibrated_p"] == pytest.approx(0.42)
+    # The model states P(correct); the event stores P(error) = 1 - confidence,
+    # the meaning every consumer (replay, policy engine, TPS) reads. The raw
+    # statement is kept, unmodified, in observed_outcome.
+    assert event.calibrated_probability == pytest.approx(0.58)
+    assert event.risk_features["calibrated_p"] == pytest.approx(0.58)
+    assert event.observed_outcome["confidence"] == pytest.approx(0.42)
+    assert event.observed_outcome["confidence_source"] == "model"
 
 
 def test_confidence_is_independent_of_correctness():
-    """A confident wrong answer must record high confidence, not 0.1."""
+    """A confident wrong answer must record high confidence (low stated
+    P(error)), not a value derived from the fact that it was wrong."""
     event = _run_once(
         {"verdict": "EXCEPTION", "exception_type": "AMOUNT_MISMATCH", "confidence": 0.95}
     )
-    assert event.calibrated_probability == pytest.approx(0.95)
+    assert event.observed_outcome["error"] is True
+    assert event.observed_outcome["confidence"] == pytest.approx(0.95)
+    assert event.calibrated_probability == pytest.approx(0.05)
 
 
 @pytest.mark.parametrize("bad", [None, "high", -0.5, 1.5, float("nan")])
@@ -72,7 +80,12 @@ def test_unusable_confidence_falls_back(bad):
     """A missing or out-of-range value must not become a fake measurement."""
     gold = generate_suite("reconciliation", seed=777, n_tasks=1)[0].gold
     event = _run_once({**gold, "confidence": bad})
-    assert 0.0 <= event.calibrated_probability <= 1.0
+    # Unknown risk is recorded as unknown. The previous fallback (0.9 when
+    # right, 0.1 when wrong) was a function of the gold label.
+    assert event.calibrated_probability is None
+    assert "calibrated_p" not in event.risk_features
+    assert event.observed_outcome["confidence"] is None
+    assert event.observed_outcome["confidence_source"] == "fallback"
 
 
 def test_confidence_is_not_verified_against_gold():

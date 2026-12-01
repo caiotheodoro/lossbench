@@ -57,6 +57,11 @@ class DecisionEvent(BaseModel):
     proposed_action: dict[str, Any] | None = None
     observed_outcome: dict[str, Any] | None = None
     risk_features: dict[str, float] = Field(default_factory=dict)
+    # P(error): the probability that this decision is wrong, in [0, 1].
+    # NOT a confidence. Replay, policy, TPS and calibration all read it as
+    # P(error); a producer holding a confidence must store 1 - confidence.
+    # None means "no estimate" and must never be read as zero risk.
+    # risk_features["calibrated_p"] carries the same quantity.
     calibrated_probability: float | None = None
     expected_loss: float | None = None
     decision: DecisionKind

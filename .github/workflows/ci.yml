@@ -38,6 +38,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history: artifact-check verifies that the revision recorded
+          # in the committed artifact's runconfig.json is an ancestor of HEAD.
+          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -57,3 +61,8 @@ jobs:
       # real inference.
       - name: Determinism
         run: make determinism
+
+      # The committed artifact must be reproducible from the code at HEAD and
+      # must name a revision that exists.
+      - name: Committed artifact regenerates
+        run: make artifact-check
