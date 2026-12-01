@@ -94,30 +94,55 @@ print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
 
 Each `scripts/full_run.py` invocation writes a self-contained evidence tree to
 `artifacts/<run_id>/` (`run_id` = date + runner + seed + max_steps): its own
-`leaderboard.json`, `report.md`, `contamination_certificate.json`,
-`model_cards/`, `runconfig.json` (seed / runner / models / git revision), and
-`workload.duckdb`. Stub runs carry an unmissable banner in every file. Runs
-whose numbers are published are pinned to a local git tag (`results-v0.1.0`);
-nothing goes on a card unless it is regenerable from a tagged state plus a
-committed artifact.
+`leaderboard.json` (models plus a `floors` block), `intervals.json` (paired
+task-bootstrap intervals for every pair of arms under every cost profile,
+Holm-adjusted), `report.md`, `contamination_certificate.json`, `model_cards/`
+and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
+`uv.lock` hash). The run also writes a `workload.duckdb` ledger next to them;
+it is gitignored and not part of the committed evidence. Stub runs carry an
+unmissable banner in every file.
+
+Every run, with or without an API key, scores three key-free reference arms on
+the same suite: `modal_constant` and `blind_enumerator` (never read the input:
+the chance floor) and `rule_oracle` (applies the published domain rules to the
+prompt: the ceiling). A model number is only meaningful between them.
+
+The scored configuration is **single-shot** (`--max-steps 1`, the default).
+Corrective retries tell the arm its last answer failed the verifier; an arm
+that never reads the input passes 25% of the seed-7 suite in one step and 92%
+in eight (`tests/test_benchmark_validity.py`). A run with `--max-steps > 1` is
+labelled retry-assisted and reports no pass@1.
+
+`make artifact-check` reruns the committed artifact's configuration and fails
+if the output differs or if its recorded git revision is not an ancestor of
+HEAD. No results tag exists yet; the committed artifact is a stub run whose
+only non-degenerate numbers are the floors. What is and is not measured is
+listed in `docs/CLAIMS.md`.
 
 ## Architecture & docs
 
 | Doc | Contents |
 |---|---|
 | `docs/ARCHITECTURE.md` | System diagrams (Mermaid), data flows, module map, contracts, deployment modes |
+| `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
 | `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
 | `packaging/hf/README.md` | HF dataset + Community Evals registration procedure |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
 
-## The core claim
+## The core claim (a hypothesis; not yet measured on any model)
 
 > Severity-weighted expected loss over agent trajectories ranks models and
 > policies differently from accuracy — and the divergence grows with cost
 > asymmetry. When severity is flat, loss ranking reduces to accuracy ranking
 > (an executable theorem test). Cost models are versioned, sourced, swappable
 > inputs; every conclusion is shown across a K range.
+
+Status: the flat-cost half (H0) is an identity and is tested. The divergence
+half (H1) has **no real-model measurement in this repository**. What exists is
+a constructed positive control showing the instrument detects a rank flip when
+one is built in (`tests/test_bootstrap.py`); that is not evidence that models
+behave this way. See `docs/CLAIMS.md`.
 
 ## License
 
