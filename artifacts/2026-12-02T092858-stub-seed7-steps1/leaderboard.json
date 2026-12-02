@@ -1,0 +1,168 @@
+{
+  "generated_at": "2026-12-02T09:29:16.772902+00:00",
+  "suite": "finance-v1",
+  "cost_model": "reconciliation",
+  "runner": "stub",
+  "partial": true,
+  "seed": 7,
+  "n_tasks": 300,
+  "trials": 3,
+  "max_steps": 1,
+  "metric_mode": "single_shot",
+  "models": [
+    {
+      "model_id": "reconforge-1.7b",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": null,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.05683589451816968
+    },
+    {
+      "model_id": "qwen3.8-27b",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": null,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.05913765790561835
+    },
+    {
+      "model_id": "nemotron-3.5-lightning",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": null,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.04961653801728971
+    },
+    {
+      "model_id": "deepseek-v4-flash",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": null,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.1398794429971733
+    }
+  ],
+  "floors": [
+    {
+      "model_id": "modal_constant",
+      "pass_at_1": 0.25333333333333335,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.25333333333333335,
+      "pass_k": 0.25333333333333335,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 7728.0,
+      "ece": 0.04,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.04545753881555154
+    },
+    {
+      "model_id": "blind_enumerator",
+      "pass_at_1": 0.25333333333333335,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.25333333333333335,
+      "pass_k": 0.25333333333333335,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 7728.0,
+      "ece": 0.04,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.04674476259323354
+    },
+    {
+      "model_id": "rule_oracle",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": 0.0,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.058138182163626574
+    }
+  ],
+  "floors_note": "Key-free reference arms scored on the same suite: modal_constant and blind_enumerator never read the input (chance floor); rule_oracle applies the published domain rules to the prompt's INPUT block (ceiling). They are measurements even in a stub run.",
+  "calibration": {
+    "modal_constant": {
+      "ece": 0.04,
+      "n_bins": 10,
+      "n": 900,
+      "n_stated_confidence": 900
+    },
+    "blind_enumerator": {
+      "ece": 0.04,
+      "n_bins": 10,
+      "n": 900,
+      "n_stated_confidence": 900
+    },
+    "rule_oracle": {
+      "ece": 0.0,
+      "n_bins": 10,
+      "n": 900,
+      "n_stated_confidence": 900
+    },
+    "reconforge-1.7b": {
+      "ece": null,
+      "n": 900,
+      "n_stated_confidence": 0,
+      "note": "not measured: the arm did not state a usable confidence on every trial"
+    },
+    "qwen3.8-27b": {
+      "ece": null,
+      "n": 900,
+      "n_stated_confidence": 0,
+      "note": "not measured: the arm did not state a usable confidence on every trial"
+    },
+    "nemotron-3.5-lightning": {
+      "ece": null,
+      "n": 900,
+      "n_stated_confidence": 0,
+      "note": "not measured: the arm did not state a usable confidence on every trial"
+    },
+    "deepseek-v4-flash": {
+      "ece": null,
+      "n": 900,
+      "n_stated_confidence": 0,
+      "note": "not measured: the arm did not state a usable confidence on every trial"
+    }
+  },
+  "banner": "STUB PIPELINE SMOKE OUTPUT",
+  "partial_note": "Stub pipeline smoke output, not a real run."
+}
