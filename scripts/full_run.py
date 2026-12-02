@@ -1061,7 +1061,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     if log is not None:
         runconfig["endpoint"]["provider_model_ids"] = {
-            m: log.provider_models(m) for m in model_ids if m in arms
+            m: ids for m in model_ids if (ids := log.provider_models(m))
         }
         runconfig["endpoint"]["completions"] = {
             "file": COMPLETIONS_FILE,

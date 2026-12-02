@@ -245,6 +245,9 @@ def test_the_ceiling_stops_the_run_at_the_priced_spend(patched, tmp_path):
     assert docs["leaderboard"]["banner"] == "PARTIAL RUN — BUDGET-ABORTED"
     assert docs["intervals"]["h1"]["evidence"] == "none"
     assert docs["runconfig"]["endpoint"]["completions"]["status"] == "budget-aborted"
+    assert docs["runconfig"]["endpoint"]["provider_model_ids"] == {
+        "probe-b": ["probe-b" + PROVIDER_SUFFIX]
+    }
     assert protocol_violations(_only_run_dir(tmp_path), ["probe-b"])
 
 
