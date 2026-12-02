@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 
 from lossbench.ledger.store import AuditLedger
 from lossbench.metrics.loss import severity_weighted_loss
+from lossbench.policy.escalation import should_escalate
 from lossbench.schema import (
     CostProfile,
     DecisionEvent,
     DecisionKind,
     PolicyBundle,
     Severity,
-    p_error_or_none,
 )
 
 
@@ -57,41 +57,32 @@ def _is_error(event: DecisionEvent) -> bool:
     return outcome.get("error") is True
 
 
-_UNKNOWN_RISK_ESCALATES = (Severity.HIGH, Severity.CRITICAL)
-
-
-def _escalated(event: DecisionEvent, threshold: float) -> bool:
+def _escalated(event: DecisionEvent, threshold: float, profile: CostProfile) -> bool:
     """Whether the replayed policy sends this event to review.
 
-    ``calibrated_probability`` is P(error). With no estimate the risk is
-    unknown, and the rule is the policy engine's (``PolicyEngine.decide``,
-    step 2b): a HIGH or CRITICAL case is escalated whatever the threshold,
-    a LOW or MEDIUM case proceeds. The replay used to never escalate a
-    missing estimate, so it priced a policy the engine does not run.
+    This is ``policy.escalation.should_escalate``: the rule
+    ``PolicyEngine.decide`` runs, including the unknown-risk fail-safe and
+    the expected-loss guard. The replay used to apply the threshold alone,
+    so on a case with ``p < threshold`` and ``p * K(severity) >
+    escalate_cost`` it priced a decision the engine does not make.
     """
-    p = p_error_or_none(event.calibrated_probability)
-    if p is None:
-        return _severity(event) in _UNKNOWN_RISK_ESCALATES
-    return p >= threshold
+    return should_escalate(event.calibrated_probability, _severity(event), threshold, profile)
 
 
 def _loss(events: Sequence[DecisionEvent], threshold: float, profile: CostProfile) -> float:
     """Business loss of unreviewed errors + review cost of escalated cases."""
-    unreviewed_errors = [
-        _is_error(e) for e in events if not _escalated(e, threshold)
-    ]
-    unreviewed_sevs = [
-        _severity(e) for e in events if not _escalated(e, threshold)
-    ]
-    business = severity_weighted_loss(unreviewed_errors, unreviewed_sevs, profile)
-    reviews = sum(1 for e in events if _escalated(e, threshold))
-    return business + reviews * profile.escalate_cost
+    escalated = [_escalated(e, threshold, profile) for e in events]
+    unreviewed = [e for e, esc in zip(events, escalated, strict=True) if not esc]
+    business = severity_weighted_loss(
+        [_is_error(e) for e in unreviewed], [_severity(e) for e in unreviewed], profile
+    )
+    return business + sum(escalated) * profile.escalate_cost
 
 
-def _review_load(events: Sequence[DecisionEvent], threshold: float) -> float:
+def _review_load(events: Sequence[DecisionEvent], threshold: float, profile: CostProfile) -> float:
     if not events:
         return 0.0
-    return sum(1 for e in events if _escalated(e, threshold)) / len(events)
+    return sum(1 for e in events if _escalated(e, threshold, profile)) / len(events)
 
 
 class ReplayLab:
@@ -116,8 +107,8 @@ class ReplayLab:
 
         per_case: list[dict] = []
         for event in events:
-            was_escalated = _escalated(event, before_tau)
-            is_escalated = _escalated(event, new_threshold)
+            was_escalated = _escalated(event, before_tau, self.cost_profile)
+            is_escalated = _escalated(event, new_threshold, self.cost_profile)
             if was_escalated != is_escalated:
                 per_case.append(
                     {
@@ -135,8 +126,8 @@ class ReplayLab:
         return ReplayOutcome(
             before_loss=round(before_loss, 4),
             after_loss=round(after_loss, 4),
-            before_review_load=round(_review_load(events, before_tau), 4),
-            after_review_load=round(_review_load(events, new_threshold), 4),
+            before_review_load=round(_review_load(events, before_tau, self.cost_profile), 4),
+            after_review_load=round(_review_load(events, new_threshold, self.cost_profile), 4),
             total_before=round(total_before, 4),
             total_after=round(total_after, 4),
             per_case_diff=per_case,

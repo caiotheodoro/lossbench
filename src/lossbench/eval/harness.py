@@ -15,6 +15,7 @@ from typing import Any
 
 from lossbench.cache.store import ResponseCache
 from lossbench.runners.base import ModelRunner, RunnerResult
+from lossbench.runners.budget import BudgetExceeded
 from lossbench.schema import DecisionEvent, DecisionKind, Task
 from lossbench.scoring.passk import outcome_verified_pass_at_k, pass_k_reliability
 
@@ -128,7 +129,7 @@ class EvalHarness:
     ) -> None:
         # Single-shot by default. A corrective retry tells the model that the
         # verifier rejected its previous answer, which is an oracle side
-        # channel: an input-blind label enumerator passes 0.907 at
+        # channel: an input-blind label enumerator passes 0.920 at
         # max_steps=8 and 0.253 (the modal-constant floor) at max_steps=1 on
         # the seed-7 suite (tests/test_benchmark_validity.py). max_steps > 1
         # remains available as an explicit retry-assisted mode whose pass
@@ -163,10 +164,18 @@ class EvalHarness:
             params = {"task_id": task.id, "step": step}
             try:
                 result = self._decide(task, prompt, prompt_hash, params, seed, input_hash)
+            except BudgetExceeded:
+                # The spend ceiling ends the RUN, not this trial. Swallowing
+                # it here scored every remaining task as a model error and
+                # published a budget abort as an accuracy.
+                raise
             except Exception:  # noqa: BLE001 - provider failures end this trial only
                 errored = True
                 break
-            parsed = parse_outcome(result.text)
+            # A provider can return no content (None) on a refusal or a
+            # length stop. That is an unparseable completion, recorded as
+            # one; it is never repaired and never ends the run.
+            parsed = parse_outcome(result.text) if isinstance(result.text, str) else None
             parse_ok = parsed is not None
             outcome = parsed if parsed is not None else {}
             matched = parse_ok and domain_verifier(task, outcome)
@@ -244,7 +253,8 @@ class EvalHarness:
                 raw={},
             )
         result = self.runner.decide(prompt, **params, seed=seed)
-        self.cache.put(key, result.text)
+        if isinstance(result.text, str):
+            self.cache.put(key, result.text)
         return result
 
     def _build_event(
@@ -270,7 +280,9 @@ class EvalHarness:
         # from correctness (that would hand every consumer the answer key).
         p_error = None if confidence is None else 1.0 - confidence
         enriched = dict(outcome)
-        enriched.setdefault("severity", task.severity.value)
+        # Severity is the task's, always. A completion that contains its own
+        # "severity" key must not choose the band its error is priced at.
+        enriched["severity"] = task.severity.value
         enriched["confidence"] = confidence
         enriched["confidence_source"] = "model" if confidence is not None else "fallback"
         if is_final:

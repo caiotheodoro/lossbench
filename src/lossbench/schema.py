@@ -10,6 +10,7 @@ commit and a notification to all dependents.
 from __future__ import annotations
 
 import math
+import numbers
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -22,12 +23,19 @@ def p_error_or_none(value: Any) -> float | None:
 
     The one rule every producer and consumer of ``calibrated_probability`` /
     ``risk_features["calibrated_p"]`` shares: a missing, non-numeric, boolean,
-    NaN or out-of-range value is "no estimate" (None). It is never replaced
-    by 0.0 (which reads as "certainly right") or by 0.5.
+    NaN, infinite or out-of-range value is "no estimate" (None). It is never
+    replaced by 0.0 (which reads as "certainly right") or by 0.5.
+
+    Any real number type is accepted (``numbers.Real``), so a NumPy scalar
+    produced by a classifier's ``predict_proba`` is an estimate, not a
+    missing one; ``numpy.bool_`` is not a ``Real`` and stays None.
     """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
     if math.isnan(number) or not 0.0 <= number <= 1.0:
         return None
     return number

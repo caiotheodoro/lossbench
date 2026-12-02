@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from lossbench.decision import bayes_route
+from lossbench.policy.escalation import (
+    REASON_EXPECTED_LOSS,
+    REASON_UNKNOWN_RISK,
+    escalation_verdict,
+)
 from lossbench.schema import (
     CostProfile,
     DecisionKind,
@@ -10,6 +15,7 @@ from lossbench.schema import (
     DecisionResponse,
     PolicyBundle,
     Severity,
+    p_error_or_none,
 )
 
 
@@ -32,13 +38,19 @@ class PolicyEngine:
         approve a CRITICAL case at low p); 4) ROUTE via bayes_route over
         request.available_models using bundle.model_tiers as model_cost
         (fall back to the first available model when tiers are empty);
-        5) ALLOW otherwise. calibrated_p is P(error). When it is absent the
-        risk is unknown: HIGH and CRITICAL cases are escalated (step 2b,
-        fail-safe) and LOW/MEDIUM cases proceed as if p = 0. requires_human is True iff ESCALATE.
+        5) ALLOW otherwise. calibrated_p is P(error), normalised by
+        ``p_error_or_none``: absent, NaN, infinite, boolean or out-of-range
+        all mean "no estimate". Then the risk is unknown: HIGH and CRITICAL
+        cases are escalated (step 2b, fail-safe) and LOW/MEDIUM cases
+        proceed as if p = 0. requires_human is True iff ESCALATE.
         expected_loss = calibrated_p * cost_profile.cost(severity) where
         severity comes from request.trajectory_state['severity'] or LOW.
+
+        Step 3 (and 2b) is ``policy.escalation.escalation_verdict``, the
+        same function ReplayLab and fit_escalation_threshold call, so a
+        threshold is fitted, replayed and run under one rule.
         """
-        raw_p = request.risk_features.get("calibrated_p")
+        raw_p = p_error_or_none(request.risk_features.get("calibrated_p"))
         risk_unknown = raw_p is None
         calibrated_p = 0.0 if risk_unknown else raw_p
         severity = self._severity(request)
@@ -59,7 +71,10 @@ class PolicyEngine:
                 expected_loss=expected_loss,
                 rationale=f"denied: tool '{tool}' is not on the allowlist",
             )
-        if risk_unknown and severity in (Severity.HIGH, Severity.CRITICAL):
+        verdict = escalation_verdict(
+            raw_p, severity, self.bundle.escalation_threshold, self.cost_profile
+        )
+        if verdict.reason == REASON_UNKNOWN_RISK:
             # Fail-safe: an absent P(error) is unknown risk, not zero risk.
             # Treating it as 0.0 would auto-approve exactly the cases the
             # controller knows least about, at the severities that cost most.
@@ -73,11 +88,10 @@ class PolicyEngine:
                     f"{severity.value} case (unknown risk is not zero risk)"
                 ),
             )
-        bayes_guard = expected_loss > self.cost_profile.escalate_cost
-        if calibrated_p >= self.bundle.escalation_threshold or bayes_guard:
+        if verdict.escalate:
             reason = (
                 "escalated: expected loss exceeds review cost"
-                if bayes_guard
+                if verdict.reason == REASON_EXPECTED_LOSS
                 else "escalated: calibrated_p at or above escalation_threshold"
             )
             return self._respond(
