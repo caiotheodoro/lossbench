@@ -9,11 +9,36 @@ commit and a notification to all dependents.
 
 from __future__ import annotations
 
+import math
+import numbers
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+
+def p_error_or_none(value: Any) -> float | None:
+    """Normalise a P(error) input: a finite number in [0, 1], else None.
+
+    The one rule every producer and consumer of ``calibrated_probability`` /
+    ``risk_features["calibrated_p"]`` shares: a missing, non-numeric, boolean,
+    NaN, infinite or out-of-range value is "no estimate" (None). It is never
+    replaced by 0.0 (which reads as "certainly right") or by 0.5.
+
+    Any real number type is accepted (``numbers.Real``), so a NumPy scalar
+    produced by a classifier's ``predict_proba`` is an estimate, not a
+    missing one; ``numpy.bool_`` is not a ``Real`` and stays None.
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if math.isnan(number) or not 0.0 <= number <= 1.0:
+        return None
+    return number
 
 
 class DecisionKind(StrEnum):
@@ -57,6 +82,11 @@ class DecisionEvent(BaseModel):
     proposed_action: dict[str, Any] | None = None
     observed_outcome: dict[str, Any] | None = None
     risk_features: dict[str, float] = Field(default_factory=dict)
+    # P(error): the probability that this decision is wrong, in [0, 1].
+    # NOT a confidence. Replay, policy, TPS and calibration all read it as
+    # P(error); a producer holding a confidence must store 1 - confidence.
+    # None means "no estimate" and must never be read as zero risk.
+    # risk_features["calibrated_p"] carries the same quantity.
     calibrated_probability: float | None = None
     expected_loss: float | None = None
     decision: DecisionKind

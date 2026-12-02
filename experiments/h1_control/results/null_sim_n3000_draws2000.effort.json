@@ -1,0 +1,65 @@
+{
+  "result_file": "null_sim_n3000_draws2000.json",
+  "provenance": "observed (OS counters for this process); nothing here is estimated",
+  "total_wall_s": 534.22,
+  "total_cpu_s": 2026.077,
+  "peak_rss_mb": 737.5,
+  "cpu_count": 8,
+  "gpu": "none (nvidia-smi not on PATH); not used",
+  "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+  "python": "3.11.18",
+  "model_calls": 0,
+  "network_calls": 0,
+  "external_cost_usd": 0.0,
+  "labels_purchased": 0,
+  "command": "/home/ubuntu/repos/lossbench/experiments/h1_control/null_sim.py --out experiments/h1_control/results",
+  "stages": [
+    {
+      "stage": "layout_and_indices",
+      "wall_s": 0.757,
+      "cpu_s": 0.757,
+      "peak_rss_mb_so_far": 518.9,
+      "loadavg_1m_at_start": 2.77
+    },
+    {
+      "stage": "simulate:two_arm_identical",
+      "wall_s": 52.526,
+      "cpu_s": 261.552,
+      "peak_rss_mb_so_far": 729.7,
+      "loadavg_1m_at_start": 2.77,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:two_arm_equal_accuracy",
+      "wall_s": 83.564,
+      "cpu_s": 318.535,
+      "peak_rss_mb_so_far": 729.9,
+      "loadavg_1m_at_start": 6.47,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:five_arm_equal_accuracy",
+      "wall_s": 280.916,
+      "cpu_s": 814.536,
+      "peak_rss_mb_so_far": 737.5,
+      "loadavg_1m_at_start": 11.98,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:critical_tail_lambda1",
+      "wall_s": 59.425,
+      "cpu_s": 315.05,
+      "peak_rss_mb_so_far": 737.5,
+      "loadavg_1m_at_start": 7.48,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:critical_tail_lambda3",
+      "wall_s": 57.03,
+      "cpu_s": 315.639,
+      "peak_rss_mb_so_far": 737.5,
+      "loadavg_1m_at_start": 7.79,
+      "draws": 2000
+    }
+  ]
+}

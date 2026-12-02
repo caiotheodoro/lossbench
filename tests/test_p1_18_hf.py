@@ -220,6 +220,8 @@ def _leaderboard(tmp_path, models):
                 "runner": "openai_compat",
                 "cost_model": "reconciliation",
                 "generated_at": "2026-08-27T00:00:00+00:00",
+                # full_run.py records this; publish refuses a leaderboard without it.
+                "max_steps": 1,
                 "models": models,
             }
         )
@@ -288,7 +290,7 @@ def test_coverage_note_stub_run_says_no_results_published():
 
 def test_coverage_note_real_run_discloses_the_prefix_subset():
     note = publish._coverage_note(
-        {"runner": "openai_compat", "models": [{"model_id": "m"}], "n_tasks": 60},
+        {"runner": "openai_compat", "models": [{"model_id": "m"}], "n_tasks": 60, "max_steps": 1},
         eval_task_count=1200,
     )
     assert "60" in note
@@ -358,3 +360,51 @@ def test_coverage_note_distinguishes_missing_from_zero_n_tasks():
     )
     assert "unknown" not in zero
     assert "0" in zero
+
+
+def _real_row():
+    return {"model_id": "m", "severity_weighted_loss": 1.0, "pass_at_1": 0.5, "pass_k": 0.5}
+
+
+def test_publish_refuses_leaderboard_without_max_steps(tmp_path):
+    """A leaderboard that does not say how many steps it used must not be
+    described as single-shot (it used to default to 1 silently)."""
+    import json as _json
+
+    path = tmp_path / "leaderboard.json"
+    path.write_text(
+        _json.dumps(
+            {
+                "runner": "openai_compat",
+                "cost_model": "reconciliation",
+                "generated_at": "2026-08-27T00:00:00+00:00",
+                "models": [_real_row()],
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="does not record max_steps"):
+        publish._results_table(path)
+    with pytest.raises(ValueError, match="does not record max_steps"):
+        publish._coverage_note(
+            {"runner": "openai_compat", "models": [_real_row()], "n_tasks": 60},
+            eval_task_count=1200,
+        )
+
+
+def test_publish_refuses_retry_assisted_leaderboard(tmp_path):
+    import json as _json
+
+    path = tmp_path / "leaderboard.json"
+    path.write_text(
+        _json.dumps(
+            {
+                "runner": "openai_compat",
+                "cost_model": "reconciliation",
+                "generated_at": "2026-08-27T00:00:00+00:00",
+                "max_steps": 8,
+                "models": [_real_row()],
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="retry-assisted"):
+        publish._results_table(path)

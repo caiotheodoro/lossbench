@@ -1,0 +1,115 @@
+{
+  "banner": "TRAINED-LOCAL POSITIVE CONTROL \u2014 NOT MODEL EVIDENCE",
+  "result_file": "control_seed7_n3000.json",
+  "provenance": "observed (OS counters for this process); nothing here is estimated",
+  "total_wall_s": 85.418,
+  "total_cpu_s": 316.303,
+  "peak_rss_mb": 884.1,
+  "cpu_count": 8,
+  "gpu": "none (nvidia-smi not on PATH); not used",
+  "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+  "python": "3.11.18",
+  "model_calls": 0,
+  "network_calls": 0,
+  "external_cost_usd": 0.0,
+  "labels_purchased": 0,
+  "command": "/home/ubuntu/repos/lossbench/experiments/h1_control/run.py --out experiments/h1_control/results",
+  "stages": [
+    {
+      "stage": "generate_suites",
+      "wall_s": 0.889,
+      "cpu_s": 0.734,
+      "peak_rss_mb_so_far": 234.0,
+      "loadavg_1m_at_start": 4.94
+    },
+    {
+      "stage": "train:tfidf_lr",
+      "wall_s": 14.522,
+      "cpu_s": 78.66,
+      "peak_rss_mb_so_far": 259.6,
+      "loadavg_1m_at_start": 4.94,
+      "rows": 1500
+    },
+    {
+      "stage": "out_of_fold:tfidf_lr",
+      "wall_s": 37.678,
+      "cpu_s": 210.628,
+      "peak_rss_mb_so_far": 259.6,
+      "loadavg_1m_at_start": 8.65,
+      "rows": 1500
+    },
+    {
+      "stage": "evaluate:tfidf_lr",
+      "wall_s": 5.224,
+      "cpu_s": 4.606,
+      "peak_rss_mb_so_far": 263.2,
+      "loadavg_1m_at_start": 14.02,
+      "rows": 3000
+    },
+    {
+      "stage": "train:flat_tree",
+      "wall_s": 0.243,
+      "cpu_s": 0.183,
+      "peak_rss_mb_so_far": 264.7,
+      "loadavg_1m_at_start": 13.7,
+      "rows": 1500
+    },
+    {
+      "stage": "out_of_fold:flat_tree",
+      "wall_s": 0.48,
+      "cpu_s": 0.31,
+      "peak_rss_mb_so_far": 265.2,
+      "loadavg_1m_at_start": 13.7,
+      "rows": 1500
+    },
+    {
+      "stage": "evaluate:flat_tree",
+      "wall_s": 2.718,
+      "cpu_s": 2.097,
+      "peak_rss_mb_so_far": 272.0,
+      "loadavg_1m_at_start": 13.7,
+      "rows": 3000
+    },
+    {
+      "stage": "evaluate:modal_constant",
+      "wall_s": 0.559,
+      "cpu_s": 0.368,
+      "peak_rss_mb_so_far": 280.2,
+      "loadavg_1m_at_start": 13.4,
+      "rows": 3000
+    },
+    {
+      "stage": "evaluate:blind_enumerator",
+      "wall_s": 0.334,
+      "cpu_s": 0.262,
+      "peak_rss_mb_so_far": 288.7,
+      "loadavg_1m_at_start": 13.4,
+      "rows": 3000
+    },
+    {
+      "stage": "evaluate:rule_oracle",
+      "wall_s": 0.212,
+      "cpu_s": 0.185,
+      "peak_rss_mb_so_far": 297.2,
+      "loadavg_1m_at_start": 13.4,
+      "rows": 3000
+    },
+    {
+      "stage": "h1_bootstrap",
+      "wall_s": 2.068,
+      "cpu_s": 1.584,
+      "peak_rss_mb_so_far": 755.9,
+      "loadavg_1m_at_start": 13.4,
+      "rows": 3000
+    },
+    {
+      "stage": "control_plane",
+      "wall_s": 20.329,
+      "cpu_s": 16.475,
+      "peak_rss_mb_so_far": 884.1,
+      "loadavg_1m_at_start": 13.13,
+      "rows": 3000,
+      "n_resamples": 12799
+    }
+  ]
+}

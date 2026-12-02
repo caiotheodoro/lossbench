@@ -81,6 +81,8 @@ Model B is five and three-quarter points less accurate. Under the reconciliation
 
 We measured exactly this divergence in the previous project. A 1.7B model fine-tuned in about a hundred minutes on a laptop beats a frontier model on severity-weighted recall on an 800-task benchmark, 0.913 to 0.872, while losing raw accuracy 0.805 to 0.876 — the frontier model gets more tasks exactly right and loses the ones that cost money. The small model catches every high-severity exception (1.000 recall across all four HIGH classes), parses 100% of 800 outputs where the frontier misses 0.4%, and averages 38 tokens per verdict with zero reasoning-token overhead and zero API cost. The same measured divergence the WMCC studies found at scale: cost-weighting flips the best model in a majority of cases.
 
+*Note (2026-12-02): the figures in the paragraph above come from an earlier, separate project. They are not produced, sourced or tested by anything in this repository, and the WMCC sentence has no citation here. In this repository the divergence hypothesis (H1) is `unmeasured`; see `docs/CLAIMS.md`.*
+
 The implication is uncomfortable for procurement. If the metric is accuracy, you buy the frontier model. If the metric is expected loss, you buy the small fine-tuned one, deploy it on your own hardware, and spend the savings on review capacity. The decision between them is not a capability question. It is a question about which scoreboard you believe, and the industry currently has only one scoreboard to look at.
 
 ## Why nobody owns it

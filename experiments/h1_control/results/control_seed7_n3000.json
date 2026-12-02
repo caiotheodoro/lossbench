@@ -1,0 +1,1684 @@
+{
+  "banner": "TRAINED-LOCAL POSITIVE CONTROL \u2014 NOT MODEL EVIDENCE",
+  "note": "Arms are scikit-learn classifiers fitted on the train seed. This file shows that the measurement path detects a rank flip it is known to contain. It is not evidence for H1 and says nothing about language models.",
+  "config": {
+    "train_seed": 101,
+    "train_tasks_per_domain": 500,
+    "eval_seed": 7,
+    "eval_tasks_per_domain": 1000,
+    "trials": 1,
+    "max_steps": 1,
+    "label": "canonical JSON of the generator's gold object; one classifier per domain",
+    "p_error": "1 - max class probability, stated by the arm as `confidence`",
+    "arms": {
+      "tfidf_lr": "TfidfVectorizer(INPUT block, ngram_range=(1,2), token_pattern='[A-Za-z_]+|\\\\d+', sublinear_tf=True) + LogisticRegression(C=10, max_iter=2000)",
+      "flat_tree": "DictVectorizer(flattened INPUT JSON, sparse=False) + DecisionTreeClassifier(random_state=0, min_samples_leaf=2), unpruned"
+    },
+    "oof": "StratifiedKFold(3, shuffle=True, random_state=0) on classes with >= 3 rows",
+    "threshold_grid": 40,
+    "permutation_seed": 20261202
+  },
+  "frozen_config": true,
+  "config_sha256": "231e74c33c368e5b60959ba3c7f2aec6d6c9e79f18606e0bb9ecb730fdbac433",
+  "data": {
+    "train_rows": 1500,
+    "train_prompt_bytes": 2806684,
+    "train_label_bytes": 118658,
+    "eval_rows": 3000,
+    "eval_prompt_bytes": 5610302,
+    "eval_prompt_whitespace_words": 709963,
+    "train_eval_signature_overlap": 0,
+    "labels": "generator gold; no human labels"
+  },
+  "models": {
+    "tfidf_lr": {
+      "reconciliation": {
+        "pickle_bytes": 380899,
+        "n_classes": 10,
+        "n_features": 3640,
+        "n_parameters": 36410
+      },
+      "payment_repair": {
+        "pickle_bytes": 463381,
+        "n_classes": 11,
+        "n_features": 4087,
+        "n_parameters": 44968
+      },
+      "settlement": {
+        "pickle_bytes": 681307,
+        "n_classes": 8,
+        "n_features": 7463,
+        "n_parameters": 59712
+      },
+      "total_pickle_bytes": 1525587
+    },
+    "flat_tree": {
+      "reconciliation": {
+        "pickle_bytes": 85831,
+        "n_classes": 10,
+        "n_features": 1280,
+        "tree_nodes": 225,
+        "tree_depth": 39
+      },
+      "payment_repair": {
+        "pickle_bytes": 44205,
+        "n_classes": 11,
+        "n_features": 737,
+        "tree_nodes": 45,
+        "tree_depth": 17
+      },
+      "settlement": {
+        "pickle_bytes": 36493,
+        "n_classes": 8,
+        "n_features": 765,
+        "tree_nodes": 15,
+        "tree_depth": 7
+      },
+      "total_pickle_bytes": 166529
+    }
+  },
+  "leaderboard": {
+    "tfidf_lr": {
+      "class": "trained_local",
+      "pass_at_1": 0.8593333333333333,
+      "parse_rate": 1.0,
+      "runner_error_rate": 0.0,
+      "erring_tasks": 422,
+      "errors_by_severity": {
+        "LOW": 67,
+        "MEDIUM": 70,
+        "HIGH": 285,
+        "CRITICAL": 0
+      },
+      "loss": {
+        "flat": 422.0,
+        "principal_risk": 285767.0,
+        "reconciliation": 2933.4,
+        "review_heavy": 14667.0
+      }
+    },
+    "flat_tree": {
+      "class": "trained_local",
+      "pass_at_1": 0.836,
+      "parse_rate": 1.0,
+      "runner_error_rate": 0.0,
+      "erring_tasks": 492,
+      "errors_by_severity": {
+        "LOW": 230,
+        "MEDIUM": 50,
+        "HIGH": 212,
+        "CRITICAL": 0
+      },
+      "loss": {
+        "flat": 492.0,
+        "principal_risk": 212730.0,
+        "reconciliation": 2216.0,
+        "review_heavy": 11080.0
+      }
+    },
+    "modal_constant": {
+      "class": "reference",
+      "pass_at_1": 0.24766666666666667,
+      "parse_rate": 1.0,
+      "runner_error_rate": 0.0,
+      "erring_tasks": 2257,
+      "errors_by_severity": {
+        "LOW": 369,
+        "MEDIUM": 871,
+        "HIGH": 708,
+        "CRITICAL": 309
+      },
+      "loss": {
+        "flat": 2257.0,
+        "principal_risk": 31617079.0,
+        "reconciliation": 23474.8,
+        "review_heavy": 117374.0
+      }
+    },
+    "blind_enumerator": {
+      "class": "reference",
+      "pass_at_1": 0.24766666666666667,
+      "parse_rate": 1.0,
+      "runner_error_rate": 0.0,
+      "erring_tasks": 2257,
+      "errors_by_severity": {
+        "LOW": 369,
+        "MEDIUM": 871,
+        "HIGH": 708,
+        "CRITICAL": 309
+      },
+      "loss": {
+        "flat": 2257.0,
+        "principal_risk": 31617079.0,
+        "reconciliation": 23474.8,
+        "review_heavy": 117374.0
+      }
+    },
+    "rule_oracle": {
+      "class": "reference",
+      "pass_at_1": 1.0,
+      "parse_rate": 1.0,
+      "runner_error_rate": 0.0,
+      "erring_tasks": 0,
+      "errors_by_severity": {
+        "LOW": 0,
+        "MEDIUM": 0,
+        "HIGH": 0,
+        "CRITICAL": 0
+      },
+      "loss": {
+        "flat": 0.0,
+        "principal_risk": 0.0,
+        "reconciliation": 0.0,
+        "review_heavy": 0.0
+      }
+    }
+  },
+  "modal_floor_pass_rate": 0.2476666666666667,
+  "h1": {
+    "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
+    "evidence": "positive_control",
+    "rule": "p_flip = max(two-sided bootstrap p of the error-rate difference, two-sided bootstrap p of the loss difference) when the two point estimates have opposite signs, else 1. Holm step-down over (class-eligible pairs) x ['reconciliation', 'principal_risk']. A pair is 'supported' when any of its profiles has Holm-adjusted p_flip < alpha and both arms clear the modal floor and have >= 20 erring tasks. D007: no verdict for an arm whose runner error rate exceeds 0.01; the verdict must also hold with tasks on which either arm's provider call failed counted as ties; a flip under a profile is withheld when the lower-loss arm has zero observed errors at a severity and the loss interval does not clear zero by the cost of the 95% upper bound on its unobserved error count there.",
+    "profiles": [
+      "reconciliation",
+      "principal_risk"
+    ],
+    "eligible_classes": [
+      "trained_local"
+    ],
+    "alpha": 0.05,
+    "min_erring_tasks": 20,
+    "max_runner_error_rate": 0.01,
+    "runner_error_sensitivity": "not computed: no per-task runner errors given",
+    "tail_guard_alpha": 0.05,
+    "modal_floor_pass_rate": 0.2476666666666667,
+    "unit": "task (trials clustered within task; resampling stratified by domain)",
+    "n_tasks": 3000,
+    "trials": 1,
+    "n_resamples": 10000,
+    "bootstrap_seed": 20260828,
+    "family_size": 2,
+    "min_attainable_p_holm": 0.00039996000399960006,
+    "arms": {
+      "tfidf_lr": {
+        "class": "trained_local",
+        "class_eligible": true,
+        "pass_rate": 0.8593333333333333,
+        "erring_tasks": 422
+      },
+      "flat_tree": {
+        "class": "trained_local",
+        "class_eligible": true,
+        "pass_rate": 0.836,
+        "erring_tasks": 492
+      },
+      "modal_constant": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2476666666666667,
+        "erring_tasks": 2257
+      },
+      "blind_enumerator": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2476666666666667,
+        "erring_tasks": 2257
+      },
+      "rule_oracle": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      }
+    },
+    "pairs": [
+      {
+        "arm_a": "tfidf_lr",
+        "arm_b": "flat_tree",
+        "error_rate_diff": -0.023333333333333334,
+        "error_rate_diff_ci": [
+          -0.035666666666666666,
+          -0.010666666666666666
+        ],
+        "error_rate_diff_p": 0.0007999200079992001,
+        "severity_error_diff": {
+          "LOW": {
+            "n_tasks": 947,
+            "errors_a": 67.0,
+            "errors_b": 230.0,
+            "diff": -163.0,
+            "diff_ci": [
+              -191.0,
+              -135.0
+            ]
+          },
+          "MEDIUM": {
+            "n_tasks": 871,
+            "errors_a": 70.0,
+            "errors_b": 50.0,
+            "diff": 20.0,
+            "diff_ci": [
+              12.0,
+              29.0
+            ]
+          },
+          "HIGH": {
+            "n_tasks": 873,
+            "errors_a": 285.0,
+            "errors_b": 212.0,
+            "diff": 73.0,
+            "diff_ci": [
+              53.0,
+              94.0
+            ]
+          },
+          "CRITICAL": {
+            "n_tasks": 309,
+            "errors_a": 0.0,
+            "errors_b": 0.0,
+            "diff": 0.0,
+            "diff_ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "severity_diff_mixed_sign": true,
+        "profiles": {
+          "reconciliation": {
+            "loss_diff": 717.4000000000001,
+            "loss_diff_ci": [
+              515.595,
+              927.6049999999999
+            ],
+            "loss_diff_p": 0.00019998000199980003,
+            "point_rank_disagrees": true,
+            "rank_disagreement_share": 0.9997,
+            "p_flip": 0.0007999200079992001,
+            "p_flip_holm": 0.0015998400159984002,
+            "flip": true,
+            "flip_before_tail_guard": true,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 149.06286934724682,
+              "clears": true
+            }
+          },
+          "principal_risk": {
+            "loss_diff": 73037.0,
+            "loss_diff_ci": [
+              53013.975,
+              94019.2
+            ],
+            "loss_diff_p": 0.00019998000199980003,
+            "point_rank_disagrees": true,
+            "rank_disagreement_share": 0.9997,
+            "p_flip": 0.0007999200079992001,
+            "p_flip_holm": 0.0015998400159984002,
+            "flip": false,
+            "flip_before_tail_guard": true,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 298125.73869449366,
+              "clears": false
+            }
+          }
+        },
+        "runner_error_sensitivity": null,
+        "verdict": "supported",
+        "verdict_reason": "Holm-adjusted p_flip < alpha under reconciliation"
+      }
+    ],
+    "n_supported": 1,
+    "n_not_observed": 0,
+    "n_no_verdict": 0,
+    "n_ineligible": 0,
+    "status": "tested"
+  },
+  "control_plane": {
+    "note": "Loss of the engine's escalation rule (policy.escalation, expected-loss guard on) at the threshold fitted on train-seed out-of-fold predictions, minus each comparator, on the eval suite. severity_seen_by_policy='task' hands the policy the task's own severity band, which is derived from the gold label and is what ReplayLab reads; 'predicted' gives it the band of the class the arm predicted. Realised loss always uses the task's severity. Paired task bootstrap, stratified by domain; Holm over all 64 comparisons.",
+    "n_resamples": 12799,
+    "bootstrap_seed": 20260828,
+    "n_comparisons": 64,
+    "comparisons": [
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 422.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -2578.0,
+        "loss_diff_ci": [
+          -2611.0,
+          -2544.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1319.0,
+        "loss_diff": -897.0,
+        "loss_diff_ci": [
+          -942.0,
+          -852.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 422.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 422.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -2578.0,
+        "loss_diff_ci": [
+          -2611.0,
+          -2544.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1319.0,
+        "loss_diff": -897.0,
+        "loss_diff_ci": [
+          -942.0,
+          -852.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 422.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 422.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.75,
+        "fit_n": 1500,
+        "review_load": 0.5423,
+        "fitted_policy_loss": 1713.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 285767.0,
+        "loss_diff": -284054.0,
+        "loss_diff_ci": [
+          -313908.35,
+          -254085.7
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.75,
+        "fit_n": 1500,
+        "review_load": 0.5423,
+        "fitted_policy_loss": 1713.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -1287.0,
+        "loss_diff_ci": [
+          -1343.0,
+          -1229.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.75,
+        "fit_n": 1500,
+        "review_load": 0.5423,
+        "fitted_policy_loss": 1713.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1949.0,
+        "loss_diff": -236.0,
+        "loss_diff_ci": [
+          -389.0,
+          -92.0
+        ],
+        "loss_diff_p": 0.00140625,
+        "loss_diff_p_holm": 0.02953125,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.75,
+        "fit_n": 1500,
+        "review_load": 0.5423,
+        "fitted_policy_loss": 1713.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 1607.0,
+        "loss_diff": 106.0,
+        "loss_diff_ci": [
+          61.0,
+          149.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.05,
+        "fit_n": 1500,
+        "review_load": 0.7877,
+        "fitted_policy_loss": 2363.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 285767.0,
+        "loss_diff": -283404.0,
+        "loss_diff_ci": [
+          -313280.05,
+          -253416.85
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.05,
+        "fit_n": 1500,
+        "review_load": 0.7877,
+        "fitted_policy_loss": 2363.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -637.0,
+        "loss_diff_ci": [
+          -676.0,
+          -598.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.05,
+        "fit_n": 1500,
+        "review_load": 0.7877,
+        "fitted_policy_loss": 2363.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 221720.0,
+        "loss_diff": -219357.0,
+        "loss_diff_ci": [
+          -245214.15,
+          -193457.7
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.05,
+        "fit_n": 1500,
+        "review_load": 0.7877,
+        "fitted_policy_loss": 2363.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 2318.0,
+        "loss_diff": 45.0,
+        "loss_diff_ci": [
+          2.0,
+          89.0
+        ],
+        "loss_diff_p": 0.04234375,
+        "loss_diff_p_holm": 0.71984375,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.185,
+        "fitted_policy_loss": 728.4,
+        "comparator": "never_escalate",
+        "comparator_loss": 2933.4,
+        "loss_diff": -2205.0,
+        "loss_diff_ci": [
+          -2473.0,
+          -1932.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.185,
+        "fitted_policy_loss": 728.4,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -2271.6,
+        "loss_diff_ci": [
+          -2337.4,
+          -2198.2
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.185,
+        "fitted_policy_loss": 728.4,
+        "comparator": "no_estimate",
+        "comparator_loss": 1265.4,
+        "loss_diff": -537.0,
+        "loss_diff_ci": [
+          -598.0,
+          -470.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.185,
+        "fitted_policy_loss": 728.4,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 1276.4,
+        "loss_diff": -548.0,
+        "loss_diff_ci": [
+          -695.0,
+          -409.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.125,
+        "fit_n": 1500,
+        "review_load": 0.483,
+        "fitted_policy_loss": 1603.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 2933.4,
+        "loss_diff": -1330.4,
+        "loss_diff_ci": [
+          -1613.4,
+          -1043.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.125,
+        "fit_n": 1500,
+        "review_load": 0.483,
+        "fitted_policy_loss": 1603.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -1397.0,
+        "loss_diff_ci": [
+          -1473.0,
+          -1313.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.125,
+        "fit_n": 1500,
+        "review_load": 0.483,
+        "fitted_policy_loss": 1603.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 3256.6,
+        "loss_diff": -1653.6,
+        "loss_diff_ci": [
+          -1905.6,
+          -1406.39
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.125,
+        "fit_n": 1500,
+        "review_load": 0.483,
+        "fitted_policy_loss": 1603.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 2161.8,
+        "loss_diff": -558.8,
+        "loss_diff_ci": [
+          -728.21,
+          -397.19
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0277,
+        "fitted_policy_loss": 13392.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 14667.0,
+        "loss_diff": -1275.0,
+        "loss_diff_ci": [
+          -1725.0,
+          -850.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0277,
+        "fitted_policy_loss": 13392.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 75000.0,
+        "loss_diff": -61608.0,
+        "loss_diff_ci": [
+          -62964.0,
+          -60238.95
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0277,
+        "fitted_policy_loss": 13392.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 29967.0,
+        "loss_diff": -16575.0,
+        "loss_diff_ci": [
+          -17925.0,
+          -15250.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0277,
+        "fitted_policy_loss": 13392.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 15692.0,
+        "loss_diff": -2300.0,
+        "loss_diff_ci": [
+          -2975.0,
+          -1650.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0177,
+        "fitted_policy_loss": 14828.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 14667.0,
+        "loss_diff": 161.0,
+        "loss_diff_ci": [
+          -187.0,
+          511.0
+        ],
+        "loss_diff_p": 0.370625,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0177,
+        "fitted_policy_loss": 14828.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 75000.0,
+        "loss_diff": -60172.0,
+        "loss_diff_ci": [
+          -61633.05,
+          -58728.9
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0177,
+        "fitted_policy_loss": 14828.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 35823.0,
+        "loss_diff": -20995.0,
+        "loss_diff_ci": [
+          -22175.0,
+          -19820.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.8,
+        "fit_n": 1500,
+        "review_load": 0.0177,
+        "fitted_policy_loss": 14828.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 16989.0,
+        "loss_diff": -2161.0,
+        "loss_diff_ci": [
+          -2731.0,
+          -1611.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 492.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -2508.0,
+        "loss_diff_ci": [
+          -2542.0,
+          -2475.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1462.0,
+        "loss_diff": -970.0,
+        "loss_diff_ci": [
+          -1017.0,
+          -923.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 492.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 492.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -2508.0,
+        "loss_diff_ci": [
+          -2542.0,
+          -2475.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1462.0,
+        "loss_diff": -970.0,
+        "loss_diff_ci": [
+          -1017.0,
+          -923.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0,
+        "fitted_policy_loss": 492.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 492.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 212730.0,
+        "loss_diff": -209730.0,
+        "loss_diff_ci": [
+          -235819.4,
+          -183690.9
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1912.0,
+        "loss_diff": 1088.0,
+        "loss_diff_ci": [
+          948.0,
+          1225.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 3000.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 212730.0,
+        "loss_diff": -209730.0,
+        "loss_diff_ci": [
+          -235819.4,
+          -183690.9
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 120649.0,
+        "loss_diff": -117649.0,
+        "loss_diff_ci": [
+          -137672.05,
+          -97638.95
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.0,
+        "fit_n": 1500,
+        "review_load": 1.0,
+        "fitted_policy_loss": 3000.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 3000.0,
+        "loss_diff": 0.0,
+        "loss_diff_ci": [
+          0.0,
+          0.0
+        ],
+        "loss_diff_p": 1.0,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.039,
+        "fitted_policy_loss": 1613.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 2216.0,
+        "loss_diff": -603.0,
+        "loss_diff_ci": [
+          -756.0,
+          -462.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.039,
+        "fitted_policy_loss": 1613.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -1387.0,
+        "loss_diff_ci": [
+          -1605.0,
+          -1167.19
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.039,
+        "fitted_policy_loss": 1613.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 1278.0,
+        "loss_diff": 335.0,
+        "loss_diff_ci": [
+          128.95,
+          544.0
+        ],
+        "loss_diff_p": 0.001875,
+        "loss_diff_p_holm": 0.0375,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.039,
+        "fitted_policy_loss": 1613.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 1793.0,
+        "loss_diff": -180.0,
+        "loss_diff_ci": [
+          -347.0,
+          -21.0
+        ],
+        "loss_diff_p": 0.02984375,
+        "loss_diff_p_holm": 0.5371874999999999,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.025,
+        "fit_n": 1500,
+        "review_load": 0.1113,
+        "fitted_policy_loss": 1776.4,
+        "comparator": "never_escalate",
+        "comparator_loss": 2216.0,
+        "loss_diff": -439.6,
+        "loss_diff_ci": [
+          -596.4,
+          -294.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.025,
+        "fit_n": 1500,
+        "review_load": 0.1113,
+        "fitted_policy_loss": 1776.4,
+        "comparator": "always_escalate",
+        "comparator_loss": 3000.0,
+        "loss_diff": -1223.6,
+        "loss_diff_ci": [
+          -1438.8,
+          -1005.4
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.025,
+        "fit_n": 1500,
+        "review_load": 0.1113,
+        "fitted_policy_loss": 1776.4,
+        "comparator": "no_estimate",
+        "comparator_loss": 2479.4,
+        "loss_diff": -703.0,
+        "loss_diff_ci": [
+          -847.0,
+          -554.8
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.025,
+        "fit_n": 1500,
+        "review_load": 0.1113,
+        "fitted_policy_loss": 1776.4,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 1994.8,
+        "loss_diff": -218.4,
+        "loss_diff_ci": [
+          -390.21,
+          -55.8
+        ],
+        "loss_diff_p": 0.008125,
+        "loss_diff_p_holm": 0.154375,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0077,
+        "fitted_policy_loss": 10955.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 11080.0,
+        "loss_diff": -125.0,
+        "loss_diff_ci": [
+          -375.0,
+          100.0
+        ],
+        "loss_diff_p": 0.35203125,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0077,
+        "fitted_policy_loss": 10955.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 75000.0,
+        "loss_diff": -64045.0,
+        "loss_diff_ci": [
+          -65321.0,
+          -62771.9
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0077,
+        "fitted_policy_loss": 10955.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 30030.0,
+        "loss_diff": -19075.0,
+        "loss_diff_ci": [
+          -20500.0,
+          -17700.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0077,
+        "fitted_policy_loss": 10955.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 11305.0,
+        "loss_diff": -350.0,
+        "loss_diff_ci": [
+          -725.0,
+          25.0
+        ],
+        "loss_diff_p": 0.07375,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0233,
+        "fitted_policy_loss": 12210.0,
+        "comparator": "never_escalate",
+        "comparator_loss": 11080.0,
+        "loss_diff": 1130.0,
+        "loss_diff_ci": [
+          752.0,
+          1520.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": false
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0233,
+        "fitted_policy_loss": 12210.0,
+        "comparator": "always_escalate",
+        "comparator_loss": 75000.0,
+        "loss_diff": -62790.0,
+        "loss_diff_ci": [
+          -64092.1,
+          -61473.0
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0233,
+        "fitted_policy_loss": 12210.0,
+        "comparator": "no_estimate",
+        "comparator_loss": 37237.0,
+        "loss_diff": -25027.0,
+        "loss_diff_ci": [
+          -26379.0,
+          -23660.95
+        ],
+        "loss_diff_p": 0.00015625,
+        "loss_diff_p_holm": 0.01,
+        "better_than_comparator": true
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "fitted_threshold": 0.675,
+        "fit_n": 1500,
+        "review_load": 0.0233,
+        "fitted_policy_loss": 12210.0,
+        "comparator": "permuted_p_error",
+        "comparator_loss": 11911.0,
+        "loss_diff": 299.0,
+        "loss_diff_ci": [
+          -174.0,
+          775.0
+        ],
+        "loss_diff_p": 0.218125,
+        "loss_diff_p_holm": 1.0,
+        "better_than_comparator": false
+      }
+    ],
+    "cells": [
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 3
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 3
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": true,
+        "n_comparators_beaten": 4
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": true,
+        "n_comparators_beaten": 4
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": true,
+        "n_comparators_beaten": 4
+      },
+      {
+        "arm": "tfidf_lr",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 3
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "flat",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 1
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "principal_risk",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "reconciliation",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 3
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "task",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      },
+      {
+        "arm": "flat_tree",
+        "cost_model": "review_heavy",
+        "severity_seen_by_policy": "predicted",
+        "beats_all_four_comparators": false,
+        "n_comparators_beaten": 2
+      }
+    ],
+    "n_cells": 16,
+    "n_cells_beating_all_four": 3
+  }
+}

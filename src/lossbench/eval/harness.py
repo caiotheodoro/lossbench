@@ -15,6 +15,7 @@ from typing import Any
 
 from lossbench.cache.store import ResponseCache
 from lossbench.runners.base import ModelRunner, RunnerResult
+from lossbench.runners.budget import BudgetExceeded
 from lossbench.schema import DecisionEvent, DecisionKind, Task
 from lossbench.scoring.passk import outcome_verified_pass_at_k, pass_k_reliability
 
@@ -41,6 +42,10 @@ class TrialResult:
     cost: float
     parse_ok: bool = True
     errored: bool = False
+    # False when the final completion is not an answer: the call failed, the
+    # content was empty, no JSON object could be read, or the object carries
+    # no ``verdict`` field (docs/DECISIONS.md D008).
+    answered: bool = True
 
 
 def domain_verifier(task: Task, outcome: dict[str, Any]) -> bool:
@@ -124,8 +129,17 @@ class EvalHarness:
         self,
         runner: ModelRunner,
         cache: ResponseCache | None = None,
-        max_steps: int = 8,
+        max_steps: int = 1,
     ) -> None:
+        # Single-shot by default. A corrective retry tells the model that the
+        # verifier rejected its previous answer, which is an oracle side
+        # channel: an input-blind label enumerator passes 0.920 at
+        # max_steps=8 and 0.253 (the modal-constant floor) at max_steps=1 on
+        # the seed-7 suite (tests/test_benchmark_validity.py). max_steps > 1
+        # remains available as an explicit retry-assisted mode whose pass
+        # rate must never be reported as pass@1.
+        if max_steps < 1:
+            raise ValueError("max_steps must be >= 1")
         self.runner = runner
         self.cache = cache
         self.max_steps = max_steps
@@ -149,16 +163,29 @@ class EvalHarness:
         success = False
         parse_ok = False
         errored = False
+        answered = False
         for step in range(self.max_steps):
             prompt_hash = _sha256(prompt)
             params = {"task_id": task.id, "step": step}
             try:
                 result = self._decide(task, prompt, prompt_hash, params, seed, input_hash)
+            except BudgetExceeded:
+                # The spend ceiling ends the RUN, not this trial. Swallowing
+                # it here scored every remaining task as a model error and
+                # published a budget abort as an accuracy.
+                raise
             except Exception:  # noqa: BLE001 - provider failures end this trial only
                 errored = True
+                answered = False
                 break
-            parsed = parse_outcome(result.text)
+            # A provider can return no content (None or blank) on a refusal,
+            # a length stop or an upstream fault. Nothing was answered, so it
+            # is a provider failure like a raised one (D008): never repaired,
+            # never retried, and it never ends the run.
+            blank = is_blank_completion(result.text)
+            parsed = None if blank else parse_outcome(result.text)
             parse_ok = parsed is not None
+            answered = is_answer(parsed)
             outcome = parsed if parsed is not None else {}
             matched = parse_ok and domain_verifier(task, outcome)
             success = matched
@@ -175,6 +202,9 @@ class EvalHarness:
                     matched or step == self.max_steps - 1,
                 )
             )
+            if blank:
+                errored = True
+                break
             if matched:
                 break
             prompt = _corrective_prompt(task)
@@ -188,6 +218,7 @@ class EvalHarness:
             cost=sum(event.model_cost for event in events),
             parse_ok=parse_ok,
             errored=errored,
+            answered=answered,
         )
 
     def run_suite(
@@ -235,7 +266,8 @@ class EvalHarness:
                 raw={},
             )
         result = self.runner.decide(prompt, **params, seed=seed)
-        self.cache.put(key, result.text)
+        if isinstance(result.text, str):
+            self.cache.put(key, result.text)
         return result
 
     def _build_event(
@@ -251,9 +283,21 @@ class EvalHarness:
         is_final: bool,
     ) -> DecisionEvent:
         timestamp = _EPOCH + timedelta(seconds=(abs(seed) % (1 << 24)) * 60 + step)
-        confidence = _confidence(outcome, matched)
+        confidence = _confidence(outcome)
+        # One field, one meaning: ``calibrated_probability`` (and
+        # ``risk_features["calibrated_p"]``) is P(error), which is what
+        # ReplayLab, PolicyEngine, the calibration pipeline, the drift monitor
+        # and TPS all read. The model reports P(correct), so it is inverted
+        # here, exactly once. When the model gave no usable confidence the
+        # risk is unknown: it is stored as None, never as a number derived
+        # from correctness (that would hand every consumer the answer key).
+        p_error = None if confidence is None else 1.0 - confidence
         enriched = dict(outcome)
-        enriched.setdefault("severity", task.severity.value)
+        # Severity is the task's, always. A completion that contains its own
+        # "severity" key must not choose the band its error is priced at.
+        enriched["severity"] = task.severity.value
+        enriched["confidence"] = confidence
+        enriched["confidence_source"] = "model" if confidence is not None else "fallback"
         if is_final:
             enriched["error"] = not matched
         return DecisionEvent(
@@ -268,8 +312,8 @@ class EvalHarness:
             model_id=result.model_id,
             decision=DecisionKind.ALLOW if is_final else DecisionKind.VERIFY,
             observed_outcome=enriched,
-            risk_features={"calibrated_p": confidence},
-            calibrated_probability=confidence,
+            risk_features={} if p_error is None else {"calibrated_p": p_error},
+            calibrated_probability=p_error,
             policy_id=task.policy_id,
             cost_model_id=task.cost_model_ref,
             token_usage=dict(result.token_usage),
@@ -278,20 +322,37 @@ class EvalHarness:
         )
 
 
-def _confidence(outcome: dict[str, Any], matched: bool) -> float:
-    """The model's own calibrated probability, when it gave a usable one.
+def _confidence(outcome: dict[str, Any]) -> float | None:
+    """The model's own stated P(correct), or None when it gave no usable one.
 
-    Falls back to a correctness-derived stand-in so older runners and
-    unparseable answers still produce an event, but that fallback is not a
-    calibration measurement and ECE computed over it is meaningless.
+    There is deliberately no correctness-derived stand-in. An earlier
+    revision returned 0.9 for a right answer and 0.1 for a wrong one, which
+    made ECE a constant (0.1 for every arm) and, once inverted to P(error),
+    would have been a perfect risk oracle built from the gold label.
     """
     raw = outcome.get("confidence")
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        return 0.9 if matched else 0.1
+        return None
     value = float(raw)
     if value != value or not 0.0 <= value <= 1.0:  # NaN or out of range
-        return 0.9 if matched else 0.1
+        return None
     return value
+
+
+# The field every domain verifier reads first. A JSON object without it is
+# not an answer to the task (docs/DECISIONS.md D008).
+ANSWER_FIELD = "verdict"
+
+
+def is_blank_completion(text: Any) -> bool:
+    """True when the provider returned no content: not a string, or only
+    whitespace. Scored as a provider failure, not as a model answer (D008)."""
+    return not isinstance(text, str) or not text.strip()
+
+
+def is_answer(parsed: Any) -> bool:
+    """True when a parsed completion is shaped like an answer to a task."""
+    return isinstance(parsed, dict) and ANSWER_FIELD in parsed
 
 
 def parse_outcome(text: str) -> dict[str, Any] | None:

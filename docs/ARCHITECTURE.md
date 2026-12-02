@@ -42,7 +42,7 @@ flowchart TB
         REC[Recorder<br/>OTel spans / proxy / CLI wrap]
         LEDGER[(Audit ledger<br/>Postgres/DuckDB, hash-chained)]
         FEAT[Risk features]
-        CAL[Calibration<br/>netcal + MAPIE]
+        CAL[Calibration<br/>scipy + scikit-learn]
         POLICY[Policy engine<br/>Rego/JSON bundles]
         DECIDE{Decision point<br/>allow/route/verify/<br/>abstain/escalate/deny}
         HITL[Review service<br/>LangGraph interrupt / Temporal]
@@ -149,7 +149,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability |
 | `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry |
 | `lossbench.generate` | `reconciliation.py`, `payment_repair.py`, `settlement.py`, `taxonomy.py` | Seeded generators with verifier-as-oracle, task signatures |
-| `lossbench.contamination` | `monitor.py` | SHA-256 signature overlap, leak detection, false-fire checks |
+| `lossbench.contamination` | `monitor.py` | exact and content (prompt-independent) signature overlap, leak detection in train, digit-masked template-twin rate |
 | `lossbench.cache` | `store.py` | Byte-identical response cache (DuckDB), hit-rate accounting |
 | `lossbench.calibrate` | `methods.py`, `pipeline.py` | Temperature/Platt/isotonic calibration; ledger-label -> policy fitting |
 | `lossbench.features` | `extract.py` | Risk feature extraction (per-event + trajectory aggregates) |
@@ -187,6 +187,35 @@ Conventions (ratified):
 - Judge cost is subtracted only when conditionally invoked; unconditional
   judge cost cancels in policy comparisons.
 - Policy logic lives ONLY in `PolicyEngine`; the CLI and adapters delegate.
+
+**`calibrated_probability` is P(error).** `DecisionEvent.calibrated_probability`
+and `risk_features["calibrated_p"]` both mean the probability that the decision
+is wrong, in `[0, 1]`. Every consumer reads it that way: `ReplayLab` escalates
+when it is `>=` the threshold, `PolicyEngine` multiplies it by `K(severity)`,
+the trajectory score uses `q = 1 - p`. The eval harness is the one producer
+that starts from a model's stated confidence (P(correct)); it stores
+`1 - confidence` in the field and keeps the raw statement in
+`observed_outcome["confidence"]`. When the model states no usable confidence
+the field is `None` and `observed_outcome["confidence_source"]` is
+`"fallback"`; nothing is derived from whether the answer was right. `None`
+means unknown, not zero: the policy engine escalates HIGH and CRITICAL cases
+with unknown risk, and ECE is reported as not measured.
+
+The same rule holds outside the harness, through one helper
+(`schema.p_error_or_none`: a finite number in `[0, 1]`, otherwise `None`):
+
+- `features.extract` publishes the field as `p_error` (it was named
+  `confidence`); a missing estimate is `None` in the feature dicts, NaN in
+  `feature_matrix`, counted in `p_error_missing_count`, and left out of the
+  mean / max / std.
+- `ReplayLab` applies the engine's unknown-risk rule: a HIGH or CRITICAL
+  event with no estimate is escalated at any threshold, a LOW or MEDIUM one
+  is not.
+- The LangGraph and dsh adapters omit `calibrated_p` when the caller gives no
+  usable value, and record `None`. The LangGraph adapter records the P(error)
+  it sent to the engine, not `DecisionResponse.confidence`.
+- `DriftMonitor` runs KS and realized ECE over events that carry an estimate
+  and reports the change in the share that do not as `calibrated_p_missing`.
 
 ## 6. Cost model flow
 

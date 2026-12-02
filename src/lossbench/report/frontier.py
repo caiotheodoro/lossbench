@@ -25,6 +25,7 @@ def frontier_report(
     honest_limits: list[str] | None = None,
     suite: str = "finance-v1",
     cost_model: str = "reconciliation",
+    extra_sections: list[dict] | None = None,
 ) -> tuple[dict, str]:
     """Build (report_dict, markdown) for the benchmark release.
 
@@ -48,5 +49,6 @@ def frontier_report(
             "cost_model": cost_model,
         },
         honest_limits=honest_limits or [],
+        extra_sections=extra_sections,
     )
     return report, render_markdown(report)

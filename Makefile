@@ -1,4 +1,4 @@
-.PHONY: validate lint test install determinism
+.PHONY: validate lint test install determinism artifact-check
 
 install:
 	uv sync --dev
@@ -9,7 +9,7 @@ install:
 	@printf '%s\n' 'import os, sys' '' '_src = "$(CURDIR)/src"' \
 	  'if os.path.isdir(_src) and _src not in sys.path:' \
 	  '    sys.path.insert(0, _src)' \
-	  > .venv/lib/python3.11/site-packages/sitecustomize.py
+	  > "$$(uv run --no-sync python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/sitecustomize.py"
 
 lint:
 	uv run ruff check src tests
@@ -18,12 +18,21 @@ test:
 	uv run pytest
 
 determinism:
-	@# Two full runs from the same seed must produce byte-identical report.md
-	@# and contamination certificates (the determinism gate the design
-	@# requires). Runtime metadata (generated_at, durations) is excluded.
-	rm -rf /tmp/lb-golden-a /tmp/lb-golden-b
-	uv run python -m scripts.full_run --out /tmp/lb-golden-a --seed 7 --n-tasks 100
-	uv run python -m scripts.full_run --out /tmp/lb-golden-b --seed 7 --n-tasks 100
-	uv run python -m scripts.check_determinism
+	@# Two full runs from the same seed must produce byte-identical report.md,
+	@# intervals and contamination certificates (the determinism gate the
+	@# design requires). Runtime metadata (generated_at, durations) is
+	@# excluded. Private mktemp dirs: a fixed /tmp path is shared by every
+	@# checkout on the machine and lets two jobs compare each other's runs.
+	@set -e; a=$$(mktemp -d); b=$$(mktemp -d); trap 'rm -rf "$$a" "$$b"' EXIT; \
+	uv run python -m scripts.full_run --out "$$a" --seed 7 --n-tasks 100; \
+	uv run python -m scripts.full_run --out "$$b" --seed 7 --n-tasks 100; \
+	uv run python -m scripts.check_determinism "$$a" "$$b"
+
+artifact-check:
+	@# The committed artifact must be what the code at HEAD produces: rerun
+	@# its exact configuration and compare (modulo runtime metadata), and
+	@# check that the revision it records is an ancestor of HEAD.
+	@set -e; a=$$(mktemp -d); trap 'rm -rf "$$a"' EXIT; \
+	uv run python -m scripts.check_artifact --regenerate-into "$$a"
 
 validate: lint test

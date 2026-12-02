@@ -58,16 +58,21 @@ def test_simulate_ui_shapes():
 
 def test_simulate_ui_threshold_sensitivity():
     tasks = generate_suite("reconciliation", seed=7, n_tasks=50)
+    # The model states a confidence; the harness stores P(error) = 1 - it.
+    # (This test used to rely on a 0.9/0.1 fallback derived from correctness.)
     responses = {
-        task.id: json.dumps(task.gold, sort_keys=True)
-        for task in tasks
+        task.id: json.dumps(
+            {**task.gold, "confidence": 0.9 if i % 2 else 0.1}, sort_keys=True
+        )
+        for i, task in enumerate(tasks)
         if task.gold.get("verdict") == "EXCEPTION"
     }
     harness = EvalHarness(runner=make_stub_runner("sensitivity-stub", responses))
     events = [
         event for result in harness.run_suite(tasks, trials=1, seed=0) for event in result.events
     ]
-    probs = [event.calibrated_probability for event in events]
+    # Tasks with no canned answer state no confidence: P(error) is None there.
+    probs = [e.calibrated_probability for e in events if e.calibrated_probability is not None]
     assert any(p > 0.5 for p in probs)
     assert any(p < 0.5 for p in probs)
     strict = demo_mod.simulate_ui(events, 0.5, 1.0)

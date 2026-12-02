@@ -37,7 +37,8 @@ def test_per_event_keys_exact():
     )
     feats = extract_risk_features(event)
     assert set(feats) == set(RISK_FEATURES)
-    assert feats["confidence"] == 0.87
+    assert feats["p_error"] == 0.87  # calibrated_probability is P(error)
+    assert "confidence" not in feats
     assert feats["input_length_tokens"] == 42.0
     assert feats["latency_ms"] == 123.4
     assert feats["tool_calls_so_far"] == 3.0
@@ -49,7 +50,8 @@ def test_per_event_keys_exact():
 def test_missing_fields_default():
     feats = extract_risk_features(_event())
     assert set(feats) == set(RISK_FEATURES)
-    assert feats["confidence"] == 0.0
+    # No estimate is None, never 0.0 ("certainly right").
+    assert feats["p_error"] is None
     assert feats["verifier_disagreement"] == 0.0
     assert feats["agreement_across_samples"] == 1.0
     assert feats["input_length_tokens"] == 0.0
@@ -77,7 +79,10 @@ def test_total_cost_sum():
     agg = extract_trajectory_features(events)
     assert agg["total_cost"] == 6.0
     assert agg["total_latency_ms"] == 0.0
-    assert agg["confidence_mean"] == 0.0
+    # None of the three events carries an estimate: the aggregate is
+    # undefined, and the gap is counted rather than averaged in as zero.
+    assert agg["p_error_mean"] is None
+    assert agg["p_error_missing_count"] == 3.0
 
 
 def test_feature_matrix_alignment():
@@ -106,10 +111,37 @@ def test_deterministic():
 
 def test_empty_trajectory_safe():
     agg = extract_trajectory_features([])
-    assert set(agg) == {"confidence_mean", "confidence_max", "confidence_std",
+    assert set(agg) == {"p_error_mean", "p_error_max", "p_error_std",
+                        "p_error_missing_count",
                         "escalation_count", "abstain_count", "deny_count",
                         "total_cost", "total_latency_ms", "mean_input_tokens"}
-    assert all(value == 0.0 for value in agg.values())
+    undefined = {"p_error_mean", "p_error_max", "p_error_std"}
+    assert all(agg[key] is None for key in undefined)
+    assert all(value == 0.0 for key, value in agg.items() if key not in undefined)
     columns, rows = feature_matrix([])
     assert rows == []
     assert len(columns) == len(RISK_FEATURES) + len(agg)
+
+
+def test_missing_p_error_is_excluded_from_aggregates_and_nan_in_matrix():
+    import math
+
+    events = [
+        _event(event_id="a", calibrated_probability=0.2),
+        _event(event_id="b"),  # no estimate
+        _event(event_id="c", calibrated_probability=0.6),
+    ]
+    agg = extract_trajectory_features(events)
+    # Mean over the two estimates. Counting the gap as 0.0 would give 0.2667.
+    assert agg["p_error_mean"] == 0.4
+    assert agg["p_error_max"] == 0.6
+    assert agg["p_error_missing_count"] == 1.0
+    columns, rows = feature_matrix(events)
+    col = columns.index("p_error")
+    assert [rows[0][col], rows[2][col]] == [0.2, 0.6]
+    assert math.isnan(rows[1][col])
+
+
+def test_out_of_range_p_error_is_no_estimate():
+    for bad in (1.7, -0.1, float("nan")):
+        assert extract_risk_features(_event(calibrated_probability=bad))["p_error"] is None

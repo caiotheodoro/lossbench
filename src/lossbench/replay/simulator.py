@@ -14,7 +14,14 @@ from dataclasses import dataclass, field
 
 from lossbench.ledger.store import AuditLedger
 from lossbench.metrics.loss import severity_weighted_loss
-from lossbench.schema import CostProfile, DecisionEvent, DecisionKind, PolicyBundle, Severity
+from lossbench.policy.escalation import should_escalate
+from lossbench.schema import (
+    CostProfile,
+    DecisionEvent,
+    DecisionKind,
+    PolicyBundle,
+    Severity,
+)
 
 
 @dataclass
@@ -50,35 +57,56 @@ def _is_error(event: DecisionEvent) -> bool:
     return outcome.get("error") is True
 
 
-def _escalated(event: DecisionEvent, threshold: float) -> bool:
-    p = event.calibrated_probability
-    return p is not None and p >= threshold
+def _escalated(
+    event: DecisionEvent, threshold: float, profile: CostProfile, guard: bool = False
+) -> bool:
+    """Whether the replayed policy sends this event to review.
+
+    This is ``policy.escalation.should_escalate``. P(error) is read the way
+    the engine reads it and a case with no estimate takes the engine's
+    unknown-risk fail-safe. ``guard`` adds the engine's expected-loss guard.
+    """
+    return should_escalate(
+        event.calibrated_probability,
+        _severity(event),
+        threshold,
+        profile,
+        expected_loss_guard=guard,
+    )
 
 
-def _loss(events: Sequence[DecisionEvent], threshold: float, profile: CostProfile) -> float:
+def _loss(
+    events: Sequence[DecisionEvent], threshold: float, profile: CostProfile, guard: bool = False
+) -> float:
     """Business loss of unreviewed errors + review cost of escalated cases."""
-    unreviewed_errors = [
-        _is_error(e) for e in events if not _escalated(e, threshold)
-    ]
-    unreviewed_sevs = [
-        _severity(e) for e in events if not _escalated(e, threshold)
-    ]
-    business = severity_weighted_loss(unreviewed_errors, unreviewed_sevs, profile)
-    reviews = sum(1 for e in events if _escalated(e, threshold))
-    return business + reviews * profile.escalate_cost
+    escalated = [_escalated(e, threshold, profile, guard) for e in events]
+    unreviewed = [e for e, esc in zip(events, escalated, strict=True) if not esc]
+    business = severity_weighted_loss(
+        [_is_error(e) for e in unreviewed], [_severity(e) for e in unreviewed], profile
+    )
+    return business + sum(escalated) * profile.escalate_cost
 
 
-def _review_load(events: Sequence[DecisionEvent], threshold: float) -> float:
+def _review_load(
+    events: Sequence[DecisionEvent], threshold: float, profile: CostProfile, guard: bool = False
+) -> float:
     if not events:
         return 0.0
-    return sum(1 for e in events if _escalated(e, threshold)) / len(events)
+    return sum(1 for e in events if _escalated(e, threshold, profile, guard)) / len(events)
 
 
 class ReplayLab:
     """Evaluates alternative escalation policies against recorded history."""
 
-    def __init__(self, cost_profile: CostProfile):
+    def __init__(self, cost_profile: CostProfile, expected_loss_guard: bool = False):
+        """``expected_loss_guard=True`` replays the rule ``PolicyEngine``
+        executes, which also escalates when ``p * K > escalate_cost``. The
+        default replays the threshold (plus the unknown-risk fail-safe) on
+        its own, so on a case with ``p < threshold`` and a large expected
+        loss it prices a decision the engine would not make
+        (docs/DECISIONS.md D001)."""
         self.cost_profile = cost_profile
+        self.expected_loss_guard = expected_loss_guard
 
     def simulate(
         self,
@@ -89,15 +117,16 @@ class ReplayLab:
         """Re-decide every event at `new_threshold` vs the policy's own
         threshold. Deterministic, no model calls."""
         before_tau = policy.escalation_threshold
-        before_loss = _loss(events, before_tau, self.cost_profile)
-        after_loss = _loss(events, new_threshold, self.cost_profile)
+        guard = self.expected_loss_guard
+        before_loss = _loss(events, before_tau, self.cost_profile, guard)
+        after_loss = _loss(events, new_threshold, self.cost_profile, guard)
         total_before = before_loss
         total_after = after_loss
 
         per_case: list[dict] = []
         for event in events:
-            was_escalated = _escalated(event, before_tau)
-            is_escalated = _escalated(event, new_threshold)
+            was_escalated = _escalated(event, before_tau, self.cost_profile, guard)
+            is_escalated = _escalated(event, new_threshold, self.cost_profile, guard)
             if was_escalated != is_escalated:
                 per_case.append(
                     {
@@ -115,8 +144,12 @@ class ReplayLab:
         return ReplayOutcome(
             before_loss=round(before_loss, 4),
             after_loss=round(after_loss, 4),
-            before_review_load=round(_review_load(events, before_tau), 4),
-            after_review_load=round(_review_load(events, new_threshold), 4),
+            before_review_load=round(
+                _review_load(events, before_tau, self.cost_profile, guard), 4
+            ),
+            after_review_load=round(
+                _review_load(events, new_threshold, self.cost_profile, guard), 4
+            ),
             total_before=round(total_before, 4),
             total_after=round(total_after, 4),
             per_case_diff=per_case,

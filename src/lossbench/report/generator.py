@@ -45,7 +45,10 @@ def _checked_calibration(ece_results: dict[str, Any]) -> dict[str, Any]:
     for model_id, entry in ece_results.items():
         if not isinstance(entry, dict):
             raise ValueError(f"calibration entry for model '{model_id}' must be a dict")
-        _check_number(entry.get("ece"), f"ece for model '{model_id}'")
+        # ece may be None: "not measured" (the arm stated no confidence) is
+        # a legitimate result and must not be replaced by a number.
+        if entry.get("ece") is not None:
+            _check_number(entry.get("ece"), f"ece for model '{model_id}'")
         _check_number(entry.get("n"), f"n for model '{model_id}'")
     return ece_results
 
@@ -63,8 +66,13 @@ def build_report(
     deferral_results: dict[str, float] | None = None,
     metadata: dict[str, str] | None = None,
     honest_limits: list[str] | None = None,
+    extra_sections: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the canonical report dict from metric results."""
+    """Assemble the canonical report dict from metric results.
+
+    extra_sections are pre-formatted tables ({"id", "heading", "header",
+    "rows"}) rendered after the built-in sections and before the limits.
+    """
     metadata = dict(metadata or {})
     metadata.setdefault("generated_at", datetime.now(UTC).isoformat(timespec="seconds"))
     metadata.setdefault("suite", "")
@@ -81,6 +89,8 @@ def build_report(
         report["calibration"] = _checked_calibration(ece_results)
     if deferral_results is not None:
         report["deferral"] = _checked_deferral(deferral_results)
+    if extra_sections:
+        report["extra_sections"] = list(extra_sections)
     return report
 
 
@@ -119,7 +129,13 @@ def _sections(report: dict[str, Any]) -> list[_templates._templates.Section]:
     calibration = report.get("calibration")
     if calibration:
         rows = tuple(
-            (str(model_id), _templates.format_number(entry["ece"]), str(entry["n"]))
+            (
+                str(model_id),
+                "not measured (no stated confidence)"
+                if entry["ece"] is None
+                else _templates.format_number(entry["ece"]),
+                str(entry["n"]),
+            )
             for model_id, entry in sorted(calibration.items())
         )
         sections.append(
@@ -133,6 +149,16 @@ def _sections(report: dict[str, Any]) -> list[_templates._templates.Section]:
             ("missed_high_loss_rate", _templates.format_number(deferral["missed_high_loss_rate"])),
         )
         sections.append(_templates.Section("deferral", "Deferral", "bullets", rows=rows))
+    for extra in report.get("extra_sections") or []:
+        sections.append(
+            _templates.Section(
+                str(extra["id"]),
+                str(extra["heading"]),
+                "table",
+                tuple(str(h) for h in extra["header"]),
+                tuple(tuple(str(c) for c in row) for row in extra["rows"]),
+            )
+        )
     limits = report.get("honest_limits")
     if limits:
         rows = tuple((str(item),) for item in limits)

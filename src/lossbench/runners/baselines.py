@@ -1,9 +1,15 @@
 """Canonical baseline model registry.
 
-Pricing is per 1k tokens in USD at plausible 2026 hosted open-model rates.
-These figures are a swappable configuration for benchmarking, not gospel:
-update them from the model provider's current pricing page before any
-published cost comparison.
+UNVERIFIED PLACEHOLDERS. The model names are placeholders that no provider
+is known to serve, and no figure here was read from a price sheet. The values
+are USD per 1,000 tokens, as the key names say (0.00035 per 1k = 0.35 USD per
+1M). An earlier revision stored the per-million magnitudes under the per-1k
+keys, which overstated every cost 1,000-fold and stopped a budgeted run
+after about 16 calls at a 1 USD ceiling.
+
+``scripts/full_run.py`` does not read these prices. A real run takes its
+prices from ``--price MODEL=IN,OUT`` (USD per 1M tokens) and refuses to
+start under ``--max-cost`` when a model has none.
 """
 
 from __future__ import annotations
@@ -16,22 +22,22 @@ BASELINE_MODELS: dict[str, dict] = {
     },
     "qwen3.8-27b": {
         "model_id": "qwen/qwen3.8-27b",
-        "cost_per_1k_in": 0.35,
-        "cost_per_1k_out": 0.7,
+        "cost_per_1k_in": 0.00035,
+        "cost_per_1k_out": 0.0007,
     },
     "nemotron-3.5-lightning": {
         "model_id": "nvidia/nemotron-3.5-lightning",
-        "cost_per_1k_in": 0.2,
-        "cost_per_1k_out": 0.4,
+        "cost_per_1k_in": 0.0002,
+        "cost_per_1k_out": 0.0004,
     },
     "deepseek-v4-flash": {
         "model_id": "deepseek/deepseek-v4-flash",
-        "cost_per_1k_in": 0.1,
-        "cost_per_1k_out": 0.3,
+        "cost_per_1k_in": 0.0001,
+        "cost_per_1k_out": 0.0003,
     },
     "qwen3.8-2.4t-a95b": {
         "model_id": "qwen/qwen3.8-2.4t-a95b",
-        "cost_per_1k_in": 0.5,
-        "cost_per_1k_out": 1.0,
+        "cost_per_1k_in": 0.0005,
+        "cost_per_1k_out": 0.001,
     },
 }

@@ -16,9 +16,9 @@ Executor: 30 parallel agents, orchestrated from this document and the contract r
 | Docs | `docs/ARCHITECTURE.md` (diagrams, module map, contracts), full README | DONE |
 | P2.9 | Drift monitor (PSI on expected-loss distribution -> fail-safe escalate; KS on calibrated p -> recalibrate; realized ECE delta) — design claim C4 | DONE |
 | P2.10 | Buzz collaboration projection (outbox, idempotent enqueues, verified resolution callback, payload builder) | DONE |
-| P3 | Leaderboard Space, interactive demo Space (flagship replay), fine-tune scaffolding (export + mlx skeleton), full-run script + real artifacts, launch blog post draft, arXiv paper draft | DONE |
+| P3 | Leaderboard Space, interactive demo Space (flagship replay), fine-tune scaffolding (export + mlx skeleton), full-run script + a stub artifact with measured floors (no real-model artifact), launch blog post draft, arXiv paper draft | DONE |
 
-**Evidence rule:** nothing goes on a model/dataset card unless it is regenerable from a tagged repo state plus a committed artifact (`artifacts/<run_id>/`, tag `results-v0.1.0` pattern).
+**Evidence rule:** nothing goes on a model/dataset card unless it is regenerable from a recorded repo state plus a committed artifact (`artifacts/<run_id>/`; `runconfig.json` records the full git SHA, a dirty flag and the `uv.lock` hash, and `make artifact-check` reruns it). No results tag has been created; an earlier revision of this line named a `results-v0.1.0` tag that does not exist.
 
 ### Contract amendments (additive, ratified 2026-08-14)
 
@@ -47,7 +47,7 @@ Executor: 30 parallel agents, orchestrated from this document and the contract r
     - dsh bridge: resolution event id `{decision_id}@resolved`, AMEND→VERIFY (matches ReviewService), tool args can no longer override the tool name.
     - LangGraph adapter rewritten to the real AgentMiddleware surface (`name`, `wrap_model_call`, `wrap_tool_call`); single event per decision point; messages hashed, never persisted raw.
     - `make determinism` gate + `scripts/check_determinism.py` (byte-identical modulo runtime metadata); scipy declared; `.env.example`; `artifacts/` gitignored.
-13. Known gaps (documented, not defects): HTTP service has no auth (dev-mode; `x-lossbench-key` is the first pilot gate); redaction policy for raw proposed_action/observed_outcome is config-only (mandatory before real traffic); drift→recalibration loop and MAPIE conformal guarantees are specced but not wired; OTel emission uses bespoke attrs rather than full GenAI semantic conventions; netcal declared but hand-rolled scipy/sklearn used; cache has no TTL; schema versioning/WAL policy not yet implemented; the dsh manifest is a bridge contract awaiting the JS shim (real cordis patch format to follow).
+13. Known gaps (documented, not defects): HTTP service has no auth (dev-mode; `x-lossbench-key` is the first pilot gate); redaction policy for raw proposed_action/observed_outcome is config-only (mandatory before real traffic); drift→recalibration loop and MAPIE conformal guarantees are specced but not wired; OTel emission uses bespoke attrs rather than full GenAI semantic conventions; calibration is hand-rolled on scipy/sklearn (the unused `netcal` dependency, which pulled in torch, was removed); cache has no TTL; schema versioning/WAL policy not yet implemented; the dsh manifest is a bridge contract awaiting the JS shim (real cordis patch format to follow).
 
 ## 0. How this plan works
 

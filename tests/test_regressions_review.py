@@ -113,7 +113,9 @@ def test_harness_events_carry_severity_error_and_risk():
 
 
     tasks = generate_suite("reconciliation", seed=7, n_tasks=20)
-    responses = {t.id: _json.dumps(t.gold, sort_keys=True) for t in tasks}
+    responses = {
+        t.id: _json.dumps({**t.gold, "confidence": 0.8}, sort_keys=True) for t in tasks
+    }
     harness = EvalHarness(make_stub_runner("stub", responses))
     results = harness.run_suite(tasks, trials=1, seed=1)
     finals = [t for r in results for t in r.events if t.decision == DecisionKind.ALLOW]
@@ -121,7 +123,8 @@ def test_harness_events_carry_severity_error_and_risk():
     for event, task in zip(finals, tasks, strict=True):
         assert (event.observed_outcome or {}).get("severity") == task.severity.value
         assert "error" in (event.observed_outcome or {})
-        assert event.risk_features.get("calibrated_p") in (0.1, 0.9)
+        # P(error) = 1 - stated confidence, not a function of correctness.
+        assert event.risk_features.get("calibrated_p") == pytest.approx(0.2)
 
 
 def test_pipeline_heldout_ece_never_zero_when_imperfect():

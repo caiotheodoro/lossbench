@@ -5,6 +5,210 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (instrument validity; these change numbers)
+
+- **A failing call was nine HTTP requests, three of them charged.** The
+  `openai` client retried twice by itself inside each of the wrapper's three
+  attempts. It is now built with `max_retries=0`: a call that keeps failing
+  is three requests (one for a 4xx that is not 408/409/429), each charged
+  as D007's table says (`docs/DECISIONS.md` D008).
+- **A provider that failed with HTTP 200 could decide H1.** A completion
+  with null or blank content, or with an error message instead of an
+  answer, was a parse failure and counted as the model's own error. Null or
+  blank content is now a provider failure (`runner_error_rate`). A task
+  without an answer (failed call, no JSON object, or no `verdict` field)
+  is counted per arm; a pair gets `no_verdict` when either arm's
+  `no_answer_rate` is above 0.05, and the verdict must also hold with those
+  tasks counted as ties (`no_answer_sensitivity`). The H1 block and the
+  stub artifact gain these fields; no verdict in the stub changes (D008).
+- **The claims gate passed a NaN error rate and an H1 block whose counts
+  did not match its pair rows.** Rates must be finite, in [0, 1] and equal
+  to the count of completions rows; the verdict counts are recounted from
+  `pairs`, which must hold exactly the one pair of the declared arms.
+- **Provider failures could decide H1.** A call that fails after its retries
+  scores as an error, and nothing stopped a pattern of provider failures
+  from producing `supported` with `evidence: model`. A pair now gets
+  `no_verdict` when either arm's runner error rate is above 0.01, and the
+  verdict must also hold with every task on which a provider call failed
+  counted as a tie (`runner_error_sensitivity` on the pair row). The claims
+  gate rejects an artifact with an arm above the threshold
+  (`docs/DECISIONS.md` D007, which supersedes D006's "reported and not
+  gated on").
+- **A `principal_risk` flip could rest on a CRITICAL band the cheaper arm
+  was never seen to err in.** The task bootstrap gives such a band zero
+  variance. With an arm expecting one CRITICAL error, the rule called a
+  false flip in 574 of 2,000 simulated runs. A flip under a profile now
+  counts only if the loss interval clears zero by the cost of the exact 95%
+  upper bound on the cheaper arm's error count in every band where it made
+  none; a withheld flip is `no_verdict`. With the guard: 0 of 2,000, and 2
+  of 2,000 at three expected CRITICAL errors
+  (`experiments/h1_control/results/null_sim_n3000_draws2000.json`). The
+  positive control stays `supported` under `reconciliation`; its
+  `principal_risk` cell is now withheld.
+- **A completion without `usage` was thrown away, sent three times, scored
+  as an error and charged nothing.** It is now kept, sent once, and charged
+  an upper bound (prompt bytes + 64 prompt tokens, `max_tokens` completion
+  tokens), so `--max-cost` fires. Failed attempts that may have been billed
+  (timeout, dropped connection, 5xx) are charged the same bound; a 4xx
+  rejection is charged nothing and, except 408/409/429, is not retried.
+  `runconfig.endpoint` records `spend_upper_bound_part_usd`,
+  `n_completions_without_usage` and `n_possibly_billed_failures`. Spend
+  figures for a run with failed calls are higher than before.
+- **The claims gate did not count completions and read the arm declaration
+  from the working tree.** It now requires 3,000 rows per arm in
+  `completions.jsonl`, no duplicates, the recorded call count and the H1
+  block's failure counts to agree with the rows, and the `H1-RUN-MODELS:`
+  line to name the arms at the revision the run recorded.
+- **`make artifact-check` raised when `artifacts/` held more than one run
+  directory, and its replay did not compare H1 pair verdicts.** It now
+  checks every run directory and, for a model-evidence artifact, compares
+  every pair row with a re-score of the stored completions.
+- **`--max-cost` never fired for a model without a registry price, and the
+  registry prices were 1,000 times too high.** An unpriced model id was
+  charged 0, so a 1,800-call probe under `--max-cost 0.01` reported $0.00
+  spent. The registry held per-million figures under per-1k keys, so a
+  priced model stopped a 1 USD run after about 16 calls. A real run now
+  takes prices from `--price MODEL=IN,OUT` (USD per 1M tokens) and refuses
+  to start when `--max-cost` is set and a model has no price; with no
+  ceiling it needs `--unmetered`. It must name `--models` and an endpoint.
+  The registry values are corrected and marked unverified placeholders, and
+  `full_run` no longer reads them (`docs/DECISIONS.md` D006).
+- **The claims gate accepted any OpenAI-compatible artifact as H1
+  evidence.** A 300-task run against a scripted endpoint passed. The gate
+  now requires the D005 run (`lossbench.eval.h1_protocol`): size, trials,
+  single-shot, two arms declared in `docs/DECISIONS.md`, a verdict,
+  endpoint provenance and stored completions matching their hash.
+- **A retry-assisted run produced an H1 block marked as model evidence.**
+  Its model arms now have class `llm_endpoint_retry_assisted` and the block
+  tests nothing.
+- **The engine, the replay and the threshold fit carried three copies of
+  the escalation rule.** There is now one,
+  `lossbench.policy.escalation.escalation_verdict`. P(error) and "no
+  estimate" are read identically by all three; the engine no longer treats
+  NaN or an out-of-range value as a number, and `p_error_or_none` accepts
+  NumPy real scalars instead of reading them as "no estimate". The engine's
+  expected-loss guard (`p * K > escalate_cost`) is an explicit argument:
+  always on in the engine, opt-in for `ReplayLab` and
+  `fit_escalation_threshold` (`expected_loss_guard=True`), whose defaults
+  and numbers are unchanged. With defaults the replay still differs from the
+  engine on the cases the guard alone escalates; see `docs/DECISIONS.md`
+  D001. The fit now also applies the unknown-risk fail-safe to cases with
+  no estimate.
+- **A budget stop was recorded as a failed trial.** `EvalHarness.run_task`
+  caught `BudgetExceeded` with every other exception, so a run that hit
+  `--max-cost` kept going and scored the rest as model errors. It now
+  propagates. A completion that is not a string (a provider returning
+  `content: null`) is a parse failure instead of a crash, and is not cached.
+  The severity stored on an event always comes from the task; a model that
+  put `"severity"` in its answer could previously set it.
+
+- **Retries leaked the answer key.** `EvalHarness` and `scripts/full_run.py`
+  defaulted to `max_steps=8`. Each corrective retry says the last answer
+  failed the verifier, so an arm that never reads the input passed 0.92 of the
+  seed-7 suite at 8 steps against 0.2533 at 1. The scored default is now
+  `max_steps=1`. `--max-steps > 1` still works, is labelled
+  `retry_assisted`, reports `retry_assisted_pass` and a null `pass_at_1`, and
+  `packaging/hf/publish.py` refuses to publish it (or any leaderboard that
+  does not record `max_steps`).
+- **`calibrated_probability` had opposite meanings.** The harness wrote
+  P(correct); replay, policy, TPS and calibration read P(error). The harness
+  now stores `1 - confidence` and keeps the raw confidence in
+  `observed_outcome["confidence"]`. With no usable stated confidence the field
+  is `None` (it used to be 0.9 if right / 0.1 if wrong, which made every ECE
+  exactly 0.1). ECE is computed from stated confidence or reported as not
+  measured. `PolicyEngine` escalates HIGH/CRITICAL requests that carry no
+  `calibrated_p` instead of treating unknown risk as zero.
+- **The contamination certificate could not fail.** It compared seed 101 with
+  seed 777 whatever suite the run scored. It now compares train with the
+  scored suite, adds a prompt-independent content signature and a
+  digit-masked template-twin rate, and is invalid when run on the train seed.
+  `monitor_report`: `false_fire` renamed `clean` (alias kept one release);
+  `detection` is `None` without a leak set (was 1.0); a leak counts as
+  detected only when found in train (was: in train or eval).
+- **Sensitivity curves were one synthetic pattern for every model.** They are
+  now computed from each arm's own errors at the real task severities.
+
+- **The `separated` flag could not fire at 12 or more arms.** The bootstrap
+  p-value has a floor of 2/(n+1) and Holm multiplies it by the family size.
+  With a fixed 10,000 resamples and one family over every pair and cost
+  profile, 12 arms gave 264 comparisons and a best attainable adjusted p of
+  0.0528, so nothing was flagged, the chance floor against the rule oracle
+  included. Now: (a) the family is split by arm role, fixed before data is
+  seen (`models`: any comparison involving a model arm; `reference_controls`:
+  reference arms against each other), with Holm within each; (b) the resample
+  count scales with the largest family so the best attainable adjusted p is
+  at most alpha/5 (`required_resamples`), capped at 100,000; (c) if the cap
+  still leaves the flag out of reach, `separated` is `null` with a reason.
+  Identical arms are not dropped from a family on the strength of their
+  observed zero difference. `intervals.json` gains `families`,
+  `min_attainable_p_holm`, `kind`, `family`, `measurement` and the unadjusted
+  `loss_ci_excludes_zero`. Family-wise error is controlled per family, not
+  across both.
+- **`intervals.json` had no stub marker and flagged gold-keyed rows.** A stub
+  run now writes `banner`, `stub_note`, `stub_model_arms` and `runner` into
+  the file; every comparison involving a stub model arm has
+  `measurement: false`, no family, a `null` adjusted p and a `null`
+  `separated`. `report.md` shows them as "n/a (stub arm, not a measurement)".
+- **P(error) / `None` outside the main path.** `features.extract` named the
+  field `confidence` and mapped `None` to 0.0: it is now `p_error`, `None`
+  when absent (NaN in `feature_matrix`), with `p_error_mean/max/std` over the
+  events that have an estimate and a `p_error_missing_count`. This also makes
+  the calibration pipeline's "events with no estimate are excluded from the
+  fit" true (the 0.0 default had defeated it). `ReplayLab` now escalates a
+  HIGH/CRITICAL event with no estimate, as `PolicyEngine` does. The LangGraph
+  adapter no longer defaults a missing `calibrated_p` to 0.0 and records the
+  P(error) it was given instead of `response.confidence`. Both adapters treat
+  a NaN or out-of-range value as no estimate. `DriftMonitor` no longer enters
+  a missing estimate as 0.5; it reports `calibrated_p_missing` instead.
+  Breaking: the feature keys `confidence*` are renamed `p_error*`.
+
+### Added
+
+- **Paid-run provenance.** `runconfig.json` records the endpoint (no
+  credentials), temperature, `max_tokens`, prices, ceiling, spend and the
+  model ids the provider reported. Every completion is written to
+  `completions.jsonl` as returned. `full_run --replay-completions` re-scores
+  a run from that file with zero calls (labelled `replay`, never H1
+  evidence), and `make artifact-check` uses it for a real-inference
+  artifact. New flags: `--price`, `--unmetered`, `--temperature`,
+  `--max-tokens`, `--replay-completions`.
+- **Runner error rate in the H1 block.** Each arm row carries
+  `runner_error_rate`, `runner_errored_trials` and `parse_rate`; provider
+  failures are scored as errors and were not visible there.
+- **H1 verdict block in `intervals.json`** (`lossbench.metrics.h1`,
+  `docs/DECISIONS.md` D002). One rule, one family: for every pair of
+  language-model arms and the `reconciliation` and `principal_risk` profiles,
+  `p_flip` is the larger of the two-sided loss and error-rate p-values when
+  the point differences have opposite signs; Holm over the family; gates on
+  the modal floor and on 20 erring tasks per arm. Floors, the ceiling and the
+  stub are `ineligible`, so a stub run reports "H1 is not tested by this
+  run". In simulation with equal-accuracy arms the rule (as amended by
+  D007) called a flip in at most 0.8% of runs (Wilson upper bound 1.30%)
+  where the flag it replaces did so in 13.1% with five arms
+  (`experiments/h1_control/results/null_sim_n3000_draws2000.json`).
+- **Trained-local positive control** (`experiments/h1_control`, D003). Two
+  scikit-learn arms scored through `EvalHarness`; the H1 rule returns
+  `supported` on a pair known to flip. Bannered "NOT MODEL EVIDENCE"; H1
+  stays `unmeasured` and `tests/test_claims.py` refuses to let this
+  directory back a model claim. Also fits the escalation threshold on train
+  data and prices it against four comparators: it beats all four in 3 of 16
+  cells. Effort (wall, CPU, peak RSS, rows, bytes, model size) is written
+  next to each result.
+- `docs/DECISIONS.md`: D001 to D005, including the protocol for the first
+  real-model run.
+
+- `lossbench.runners.floors`: `modal_constant`, `blind_enumerator`,
+  `rule_oracle`, run in every `full_run` into `leaderboard.json["floors"]`.
+- `lossbench.metrics.bootstrap`: paired, task-clustered, domain-stratified
+  bootstrap with Holm adjustment; `intervals.json` and a report table for
+  every pair of arms under every cost profile.
+- `tests/test_benchmark_validity.py`, `tests/test_probability_semantics.py`,
+  `tests/test_bootstrap.py`; `tests/test_flat_cost_theorem.py` rewritten so it
+  can fail (asserted with `pytest.raises` against non-flat profiles).
+- `docs/CLAIMS.md` and `tests/test_claims.py`; `make artifact-check`;
+  `runconfig.json` records full SHA, dirty flag and `uv.lock` hash.
+- `make determinism` uses private temp dirs passed as arguments.
+
 ### Changed
 
 - **HF dataset card honesty (Fixes #1).** The published card is now an honest

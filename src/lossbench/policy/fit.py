@@ -4,39 +4,59 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from lossbench.metrics.coverage import risk_coverage_curve
 from lossbench.metrics.loss import severity_weighted_loss
+from lossbench.policy.escalation import should_escalate
 from lossbench.schema import CostProfile, Severity
 
 
 def fit_escalation_threshold(
-    probabilities: Sequence[float],
+    probabilities: Sequence[float | None],
     errors: Sequence[bool],
     severities: Sequence[Severity],
     cost_profile: CostProfile,
     grid: int = 40,
+    expected_loss_guard: bool = False,
 ) -> dict:
     """Grid-search tau in [0, 1] minimizing total severity-weighted policy cost.
 
-    Cost per tau is the severity-weighted loss of unreviewed errors
-    (risk_coverage_curve) plus escalate_cost per escalated case. Returns
-    {"best_threshold": float, "best_cost": float, "baseline_cost": float,
-    "n": int} where baseline_cost is the never-escalate policy's loss.
+    ``probabilities`` are P(error); None (or any value ``p_error_or_none``
+    rejects) is "no estimate". Whether a case is escalated at a given tau is
+    decided by ``policy.escalation.should_escalate``, so a case with no
+    estimate takes the engine's unknown-risk fail-safe at every tau. With
+    ``expected_loss_guard=True`` the engine's expected-loss guard applies
+    too and the threshold is fitted for the policy the engine executes; the
+    default fits the threshold on its own, as before (docs/DECISIONS.md
+    D001). Cost per tau is the severity-weighted loss of unreviewed errors
+    plus escalate_cost per escalated case. Returns {"best_threshold": float,
+    "best_cost": float, "baseline_cost": float, "n": int} where
+    baseline_cost is the never-escalate policy's loss. Ties go to the
+    lowest tau.
     """
     if not (len(probabilities) == len(errors) == len(severities)):
         raise ValueError("probabilities, errors, and severities must have equal length")
     n = len(probabilities)
     if n == 0:
         raise ValueError("at least one labeled decision is required")
-    curve = risk_coverage_curve(probabilities, errors, severities, cost_profile, n_points=grid)
 
-    def total_cost(point: dict) -> float:
-        return point["loss"] + cost_profile.escalate_cost * point["escalated"]
+    def total_cost(tau: float) -> float:
+        escalated = [
+            should_escalate(
+                p, sev, tau, cost_profile, expected_loss_guard=expected_loss_guard
+            )
+            for p, sev in zip(probabilities, severities, strict=True)
+        ]
+        loss = severity_weighted_loss(
+            [err for err, esc in zip(errors, escalated, strict=True) if not esc],
+            [sev for sev, esc in zip(severities, escalated, strict=True) if not esc],
+            cost_profile,
+        )
+        return loss + cost_profile.escalate_cost * sum(escalated)
 
-    best = min(curve, key=total_cost)
+    costs = [(total_cost(i / grid), i / grid) for i in range(grid + 1)]
+    best_cost, best_threshold = min(costs, key=lambda pair: pair[0])
     return {
-        "best_threshold": best["threshold"],
-        "best_cost": total_cost(best),
+        "best_threshold": best_threshold,
+        "best_cost": best_cost,
         "baseline_cost": severity_weighted_loss(errors, severities, cost_profile),
         "n": n,
     }
