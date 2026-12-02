@@ -102,7 +102,7 @@ def test_engine_replay_and_predicate_agree_on_every_cell():
         bundle = PolicyBundle(id="b", cost_model_id=profile.id, escalation_threshold=tau)
         engine = PolicyEngine(bundle, profile).decide(_request(raw, severity))
         engine_escalates = engine.decision == DecisionKind.ESCALATE
-        replay_escalates = _escalated(_event(raw, severity), tau, profile)
+        replay_escalates = _escalated(_event(raw, severity), tau, profile, True)
         rule = should_escalate(None if raw is ABSENT else raw, severity, tau, profile)
         if not (engine_escalates == replay_escalates == rule):
             disagreements.append((profile.id, severity.value, raw, tau))
@@ -150,6 +150,24 @@ def test_verdict_reasons():
     assert escalation_verdict(0.2, Severity.LOW, 0.5, recon).escalate is False
 
 
+def test_default_replay_differs_from_the_engine_only_where_the_guard_decides():
+    """The default replay leaves the expected-loss guard out (D001). It must
+    agree with the engine on every other cell, and every cell where it
+    differs must be one the guard alone escalates."""
+    differing = 0
+    for profile, severity, (raw, _meaning), tau in _grid():
+        bundle = PolicyBundle(id="b", cost_model_id=profile.id, escalation_threshold=tau)
+        engine = PolicyEngine(bundle, profile).decide(_request(raw, severity))
+        engine_escalates = engine.decision == DecisionKind.ESCALATE
+        if _escalated(_event(raw, severity), tau, profile) == engine_escalates:
+            continue
+        differing += 1
+        verdict = escalation_verdict(None if raw is ABSENT else raw, severity, tau, profile)
+        assert verdict.reason == "expected_loss_guard", (profile.id, severity.value, raw, tau)
+        assert engine_escalates
+    assert differing > 0  # the gap is real; it is recorded, not hidden
+
+
 def test_replay_prices_the_guard_the_engine_runs():
     """p = 0.2 on a HIGH case is below tau = 0.5 but its expected loss
     (2.0) exceeds the review cost (1.0): the engine escalates it, so the
@@ -157,7 +175,9 @@ def test_replay_prices_the_guard_the_engine_runs():
     recon = load_cost_profile("reconciliation")
     events = [_event(0.2, Severity.HIGH, error=True)]
     bundle = PolicyBundle(id="b", cost_model_id=recon.id, escalation_threshold=0.5)
-    outcome = ReplayLab(recon).simulate(events, bundle, new_threshold=0.9)
+    outcome = ReplayLab(recon, expected_loss_guard=True).simulate(
+        events, bundle, new_threshold=0.9
+    )
     assert outcome.before_loss == outcome.after_loss == recon.escalate_cost
     assert outcome.before_review_load == outcome.after_review_load == 1.0
 
@@ -170,7 +190,9 @@ def test_fit_scores_each_threshold_under_the_shared_rule():
         Severity.LOW, Severity.HIGH, Severity.LOW, Severity.CRITICAL,
         Severity.LOW, Severity.MEDIUM, Severity.HIGH,
     ]
-    fitted = fit_escalation_threshold(probs, errors, sevs, recon, grid=20)
+    fitted = fit_escalation_threshold(
+        probs, errors, sevs, recon, grid=20, expected_loss_guard=True
+    )
 
     def cost(tau):
         total = 0.0

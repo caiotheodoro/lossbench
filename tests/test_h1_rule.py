@@ -13,6 +13,7 @@ from lossbench.costs.registry import list_cost_profiles, load_cost_profile
 from lossbench.metrics.h1 import (
     EVIDENCE_CONTROL,
     EVIDENCE_MODEL,
+    EVIDENCE_NONE,
     H1_PROFILES,
     MIN_ERRING_TASKS,
     flip_p_value,
@@ -141,7 +142,7 @@ def test_a_trained_local_family_is_a_positive_control_never_model_evidence():
     errors = {"a": _arm(0.45, 0.05, 0.0, 0.0, 1), "b": _arm(0.02, 0.05, 0.35, 0.0, 2)}
     classes = {"a": "trained_local", "b": "trained_local"}
     default = _report(errors, classes)
-    assert default["pairs"] == [] and default["evidence"] == EVIDENCE_MODEL
+    assert default["pairs"] == [] and default["evidence"] == EVIDENCE_NONE
     control = _report(errors, classes, eligible_classes=("trained_local",))
     assert control["evidence"] == EVIDENCE_CONTROL
     assert control["n_supported"] == 1

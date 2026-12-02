@@ -15,19 +15,22 @@ def fit_escalation_threshold(
     severities: Sequence[Severity],
     cost_profile: CostProfile,
     grid: int = 40,
+    expected_loss_guard: bool = False,
 ) -> dict:
     """Grid-search tau in [0, 1] minimizing total severity-weighted policy cost.
 
     ``probabilities`` are P(error); None (or any value ``p_error_or_none``
     rejects) is "no estimate". Whether a case is escalated at a given tau is
-    decided by ``policy.escalation.should_escalate``, the rule the engine
-    runs and the replay prices: the unknown-risk fail-safe and the
-    expected-loss guard apply at every tau, so the threshold is fitted for
-    the policy that will actually execute. Cost per tau is the
-    severity-weighted loss of unreviewed errors plus escalate_cost per
-    escalated case. Returns {"best_threshold": float, "best_cost": float,
-    "baseline_cost": float, "n": int} where baseline_cost is the
-    never-escalate policy's loss. Ties go to the lowest tau.
+    decided by ``policy.escalation.should_escalate``, so a case with no
+    estimate takes the engine's unknown-risk fail-safe at every tau. With
+    ``expected_loss_guard=True`` the engine's expected-loss guard applies
+    too and the threshold is fitted for the policy the engine executes; the
+    default fits the threshold on its own, as before (docs/DECISIONS.md
+    D001). Cost per tau is the severity-weighted loss of unreviewed errors
+    plus escalate_cost per escalated case. Returns {"best_threshold": float,
+    "best_cost": float, "baseline_cost": float, "n": int} where
+    baseline_cost is the never-escalate policy's loss. Ties go to the
+    lowest tau.
     """
     if not (len(probabilities) == len(errors) == len(severities)):
         raise ValueError("probabilities, errors, and severities must have equal length")
@@ -37,7 +40,9 @@ def fit_escalation_threshold(
 
     def total_cost(tau: float) -> float:
         escalated = [
-            should_escalate(p, sev, tau, cost_profile)
+            should_escalate(
+                p, sev, tau, cost_profile, expected_loss_guard=expected_loss_guard
+            )
             for p, sev in zip(probabilities, severities, strict=True)
         ]
         loss = severity_weighted_loss(

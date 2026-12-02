@@ -85,6 +85,7 @@ MODEL_CLASSES = ("llm_endpoint",)
 CONTROL_CLASSES = ("trained_local",)
 EVIDENCE_MODEL = "model"
 EVIDENCE_CONTROL = "positive_control"
+EVIDENCE_NONE = "none"
 _SEVERITIES = tuple(s.value for s in Severity)
 
 VERDICT_SUPPORTED = "supported"
@@ -194,7 +195,8 @@ def h1_report(
 
     The returned ``evidence`` is ``"model"`` only when every eligible class
     is a model class; a family that admits a locally trained classifier is a
-    ``"positive_control"`` and cannot be cited for H1.
+    ``"positive_control"`` and cannot be cited for H1. With no eligible pair
+    it is ``"none"``.
     """
     missing = [p for p in H1_PROFILES if p not in profiles]
     if missing:
@@ -215,6 +217,8 @@ def h1_report(
     eligible = [a for a in arm_ids if arm_class.get(a) in eligible_classes]
     pairs = list(itertools.combinations(eligible, 2))
     family_size = len(pairs) * len(h1_profiles)
+    if not pairs:
+        evidence = EVIDENCE_NONE  # nothing was tested, so there is nothing to cite
     if n_resamples is None:
         n_resamples = (
             indices.shape[0] if indices is not None else required_resamples(family_size, alpha)
@@ -310,6 +314,7 @@ __all__ = [
     "CONTROL_CLASSES",
     "EVIDENCE_CONTROL",
     "EVIDENCE_MODEL",
+    "EVIDENCE_NONE",
     "H1_PROFILES",
     "MIN_ERRING_TASKS",
     "MODEL_CLASSES",

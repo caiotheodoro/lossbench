@@ -3,19 +3,22 @@
 ``PolicyEngine.decide`` (live decisions), ``ReplayLab`` (counterfactual
 pricing of recorded decisions) and ``fit_escalation_threshold`` (choosing
 tau from labelled history) used to carry three copies of "does this case go
-to review?". They disagreed: the engine applied an expected-loss guard the
-replay and the fit did not, and the engine read a NaN or out-of-range
-P(error) as a number while the replay read it as "no estimate". A threshold
-fitted or replayed under one rule was then run under another.
-
-This module is the single copy. The rule, in order:
+to review?". This module is the single copy. The rule, in order:
 
 1. P(error) is normalised by ``p_error_or_none``. Missing, non-numeric,
    boolean, NaN, infinite or out-of-range values are all "no estimate".
 2. No estimate: escalate HIGH and CRITICAL (unknown risk is not zero risk);
    let LOW and MEDIUM proceed.
-3. With an estimate: escalate when ``p >= threshold`` or when the expected
-   loss of proceeding, ``p * K(severity)``, exceeds ``escalate_cost``.
+3. With an estimate: escalate when ``p >= threshold`` or, if the
+   expected-loss guard is on, when ``p * K(severity)`` exceeds
+   ``escalate_cost``.
+
+Steps 1 and 2 are the same for every caller. The guard in step 3 is the one
+part that still differs by default (docs/DECISIONS.md D001): the engine
+always applies it; ``ReplayLab`` and ``fit_escalation_threshold`` apply it
+only with ``expected_loss_guard=True``, because their published behaviour
+and tests are the threshold alone. Pass ``True`` to price or fit the policy
+the engine executes.
 
 Nothing here reads whether the decision was in fact wrong.
 """
@@ -54,15 +57,21 @@ def escalation_verdict(
     severity: Severity,
     threshold: float,
     cost_profile: CostProfile,
+    *,
+    expected_loss_guard: bool = True,
 ) -> EscalationVerdict:
-    """Apply the shared escalation rule to one case."""
+    """Apply the shared escalation rule to one case.
+
+    ``expected_loss_guard=False`` leaves out the ``p * K > escalate_cost``
+    clause (step 3's second half). The engine always runs with the guard.
+    """
     p = p_error_or_none(p_error)
     if p is None:
         if severity in UNKNOWN_RISK_ESCALATES:
             return EscalationVerdict(True, REASON_UNKNOWN_RISK, None, None)
         return EscalationVerdict(False, None, None, None)
     expected_loss = p * cost_profile.cost(severity)
-    if expected_loss > cost_profile.escalate_cost:
+    if expected_loss_guard and expected_loss > cost_profile.escalate_cost:
         return EscalationVerdict(True, REASON_EXPECTED_LOSS, p, expected_loss)
     if p >= threshold:
         return EscalationVerdict(True, REASON_THRESHOLD, p, expected_loss)
@@ -74,9 +83,13 @@ def should_escalate(
     severity: Severity,
     threshold: float,
     cost_profile: CostProfile,
+    *,
+    expected_loss_guard: bool = True,
 ) -> bool:
     """Whether the shared rule sends this case to review."""
-    return escalation_verdict(p_error, severity, threshold, cost_profile).escalate
+    return escalation_verdict(
+        p_error, severity, threshold, cost_profile, expected_loss_guard=expected_loss_guard
+    ).escalate
 
 
 __all__ = [
