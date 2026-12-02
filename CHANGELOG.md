@@ -7,6 +7,24 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed (instrument validity; these change numbers)
 
+- **`--max-cost` never fired for a model without a registry price, and the
+  registry prices were 1,000 times too high.** An unpriced model id was
+  charged 0, so a 1,800-call probe under `--max-cost 0.01` reported $0.00
+  spent. The registry held per-million figures under per-1k keys, so a
+  priced model stopped a 1 USD run after about 16 calls. A real run now
+  takes prices from `--price MODEL=IN,OUT` (USD per 1M tokens) and refuses
+  to start when `--max-cost` is set and a model has no price; with no
+  ceiling it needs `--unmetered`. It must name `--models` and an endpoint.
+  The registry values are corrected and marked unverified placeholders, and
+  `full_run` no longer reads them (`docs/DECISIONS.md` D006).
+- **The claims gate accepted any OpenAI-compatible artifact as H1
+  evidence.** A 300-task run against a scripted endpoint passed. The gate
+  now requires the D005 run (`lossbench.eval.h1_protocol`): size, trials,
+  single-shot, two arms declared in `docs/DECISIONS.md`, a verdict,
+  endpoint provenance and stored completions matching their hash.
+- **A retry-assisted run produced an H1 block marked as model evidence.**
+  Its model arms now have class `llm_endpoint_retry_assisted` and the block
+  tests nothing.
 - **The engine, the replay and the threshold fit carried three copies of
   the escalation rule.** There is now one,
   `lossbench.policy.escalation.escalation_verdict`. P(error) and "no
@@ -90,6 +108,17 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Paid-run provenance.** `runconfig.json` records the endpoint (no
+  credentials), temperature, `max_tokens`, prices, ceiling, spend and the
+  model ids the provider reported. Every completion is written to
+  `completions.jsonl` as returned. `full_run --replay-completions` re-scores
+  a run from that file with zero calls (labelled `replay`, never H1
+  evidence), and `make artifact-check` uses it for a real-inference
+  artifact. New flags: `--price`, `--unmetered`, `--temperature`,
+  `--max-tokens`, `--replay-completions`.
+- **Runner error rate in the H1 block.** Each arm row carries
+  `runner_error_rate`, `runner_errored_trials` and `parse_rate`; provider
+  failures are scored as errors and were not visible there.
 - **H1 verdict block in `intervals.json`** (`lossbench.metrics.h1`,
   `docs/DECISIONS.md` D002). One rule, one family: for every pair of
   language-model arms and the `reconciliation` and `principal_risk` profiles,

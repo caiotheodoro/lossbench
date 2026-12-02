@@ -143,3 +143,24 @@ Protocol: D005. Not executed; no key or GPU is available here.
 | GPU | none for a hosted endpoint; one GPU that can serve the chosen models if self-hosted | not measured |
 | Scoring after the calls | 79.7 CPU-s, 126 s wall, 753 MiB peak RSS for `scripts/full_run.py` at this size (2 arms + 3 reference arms, 3,000 tasks, 1 trial, 40 comparisons) | observed on a stub run, which makes no calls |
 | Labels | 0; gold comes from the generator | exact |
+
+The cost row is an example, not a quote. No provider price was read by
+anyone, and the in-repo registry (`runners/baselines.py`) holds unverified
+placeholders that the run does not use. Prices are passed on the command
+line, and the run refuses to start without them (D006):
+
+```
+LOSSBENCH_API_KEY=... uv run python -m scripts.full_run --out artifacts \
+  --seed 7 --n-tasks 3000 --trials 1 --max-steps 1 \
+  --models <id-a>,<id-b> --base-url <endpoint> \
+  --max-cost 25 --price <id-a>=<in>,<out> --price <id-b>=<in>,<out>
+```
+
+`<in>,<out>` are USD per 1M prompt and completion tokens. A free local
+endpoint uses `--unmetered` instead of `--max-cost` and `--price`. Both ids
+must first be declared in `docs/DECISIONS.md` (`H1-RUN-MODELS:`), or the
+claims gate will not read the artifact for H1. Disk: `completions.jsonl`
+took 427 bytes per call in the scripted 600-call test run (256,443 bytes;
+`tests/test_paid_run_provenance.py`, observed), so about 2.6 MB for 6,000
+short completions (estimated); a model that emits a reasoning trace writes
+more.

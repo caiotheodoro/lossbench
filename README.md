@@ -100,7 +100,9 @@ Holm-adjusted within two families fixed by arm role, with the resample count
 scaled to the family so the `separated` flag stays reachable at any roster
 size, and `null` where a comparison is not a measurement), `report.md`, `contamination_certificate.json`, `model_cards/`
 and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
-`uv.lock` hash). The run also writes a `workload.duckdb` ledger next to them;
+`uv.lock` hash; for a real run also the endpoint, sampling parameters,
+prices, spend and provider-reported model ids, with every completion kept in
+`completions.jsonl`). The run also writes a `workload.duckdb` ledger next to them;
 it is gitignored and not part of the committed evidence. Stub runs carry an
 unmissable banner in every file.
 

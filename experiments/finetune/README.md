@@ -1,5 +1,11 @@
 # Fine-tuning the back-office model family
 
+> **Status (2026-12-02): a plan, not a result.** No model has been trained
+> or evaluated from this directory. `train_mlx.py` validates its inputs and
+> then raises `NotImplementedError`; there is no training loop. The durations
+> and the "published result" below refer to an earlier, separate project and
+> are not measured or sourced here. The model names are placeholders.
+
 Two-track training plan (design spec section 13.2):
 
 1. **ReconForge 1.7B continuity** (the published result): Qwen3-1.7B LoRA,

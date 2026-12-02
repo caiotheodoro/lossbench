@@ -167,3 +167,79 @@ output. It departs from the committed stub configuration (300 tasks,
 
 Effort for this run is in `experiments/h1_control/README.md`, with each
 figure marked observed or estimated.
+
+## D006 (2026-12-02): what a paid run must record, and what the claims gate reads
+
+Written after an independent check of the D005 path found three defects by
+driving `scripts/full_run.py` against a scripted local endpoint (a probe,
+not a model). No model has been called; H1 stays `unmeasured`. Nothing in
+D005's suite, arms, smoke, stop rule or verdict is changed. This entry adds
+safeguards around it and fixes how the gate recognises the D005 run.
+
+**Defects closed.**
+
+1. `--max-cost` did nothing for a model id missing from the price registry:
+   the id was charged 0. A real run now takes prices only from
+   `--price MODEL=IN,OUT` (USD per 1M tokens) and refuses to start, before
+   any call, when `--max-cost` is set and a model has no price or a zero
+   price. A real run with no ceiling must say `--unmetered`. It must also
+   name `--models` and an endpoint.
+2. The registry in `runners/baselines.py` stored per-million magnitudes
+   under per-1k keys, a 1,000-fold overstatement. The values are corrected
+   and labelled unverified placeholders. `full_run` no longer reads them.
+3. `tests/test_claims.py` accepted any complete `openai_compat` artifact
+   with a tested H1 block. It now accepts only an artifact with no
+   `lossbench.eval.h1_protocol.protocol_violations`: seed 7, 3,000 tasks,
+   1 trial, `max_steps=1`, exactly two model arms, both declared (below),
+   class `llm_endpoint`, a verdict, per-arm runner error and parse rates,
+   an endpoint block, a clean recorded revision, and `completions.jsonl`
+   matching its recorded hash.
+
+**Declaring the arms.** D005 says the model ids are written into this file
+before the first call. The form is one line in a new dated entry:
+
+    H1-RUN-MODELS: <id sent to the provider>, <id sent to the provider>
+
+The gate reads the last such line in this file (D005 allows one replacement
+after the smoke, which is a further entry). This entry's indented example is
+not a declaration: the pattern matches only at the start of a line. No arms
+are declared yet, so no artifact can pass.
+
+**Recorded by every real run.** `runconfig.json` gains an `endpoint` block:
+`base_url` without userinfo or query string, the id requested and the ids
+the provider reported per arm, `temperature` (`null` means none was sent and
+the endpoint default applied, which is still what D005 specifies),
+`max_tokens`, the prices, the ceiling, the spend, and the SHA-256 and call
+count of `completions.jsonl`. That file holds every completion as returned,
+including empty ones and calls that failed after retries. The API key is
+never written.
+
+**Re-scoring.** `full_run --replay-completions FILE` re-scores from that
+file with zero calls. Its output is labelled `replay`, is marked partial,
+has arm class `replayed_completions` and is never H1 evidence. `make
+artifact-check` uses it to check a committed real-inference artifact
+(hash, then leaderboard rows, paired comparisons and per-arm H1 figures).
+
+**Retry-assisted runs.** With `--max-steps > 1` the model arms have class
+`llm_endpoint_retry_assisted` and the H1 block tests nothing.
+
+**Provider failures.** A call that fails after its retries is scored as an
+error, as before. The H1 block now carries each arm's `runner_error_rate`,
+`runner_errored_trials` and `parse_rate`. They are reported and not gated
+on: D005 sets no threshold for the decisive run and none is added after the
+fact. A reader should discount a verdict from an arm with a material runner
+error rate.
+
+**What the gate cannot do.** It cannot tell a language model from a
+scripted server that follows the protocol and whose ids someone declared.
+The recorded endpoint, provider ids and completions exist so a reviewer can.
+Marking H1 `measured` therefore still needs a human to read them.
+
+**Not decided here.** D001's open question (the replay default) is the
+maintainer's. D005's wording "the endpoint's default temperature is recorded
+with the model ids" is now true; whether to fix temperature at 0 instead is
+a protocol change and needs its own entry before the run.
+
+**Checked by.** `tests/test_paid_run_provenance.py` (the scripted client
+there is a test probe; its outputs are not results), `tests/test_claims.py`.
+

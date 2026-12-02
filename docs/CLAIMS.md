@@ -10,10 +10,14 @@ One row per claim the README, paper draft or blog makes. Status is one of:
 
 `tests/test_claims.py` fails if a `measured` or `control only` row names an
 evidence path that does not exist, if a model row is marked `measured` while
-no committed artifact comes from real inference, or if the H1 row is marked
-`measured` without a complete real-inference artifact whose `intervals.json`
-holds an H1 verdict on language-model arms (`docs/DECISIONS.md` D002). The
-trained-local control under `experiments/h1_control` can only back
+no committed artifact comes from a complete real-inference run, or if the H1
+row is marked `measured` without an artifact that is the pre-registered run:
+seed 7, 3,000 tasks, 1 trial, single-shot, two model arms declared in
+`docs/DECISIONS.md` before the run, an H1 verdict on them, and recorded
+endpoint, provider model ids and completions (`docs/DECISIONS.md` D002, D005,
+D006; `src/lossbench/eval/h1_protocol.py`). The gate cannot prove that an
+endpoint is a language model; a reviewer reads the recorded provenance for
+that. The trained-local control under `experiments/h1_control` can only back
 `control only` rows.
 
 | ID | Claim | Status | Evidence |
