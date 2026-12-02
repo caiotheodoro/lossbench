@@ -1,0 +1,145 @@
+# H1 positive control and null simulation
+
+**Nothing in this directory is model evidence.** H1 is `unmeasured`
+(`docs/CLAIMS.md`). These two scripts check the instrument that will measure
+it: one shows the H1 rule fires on a flip that is known to be there, the
+other shows how often it fires when there is none.
+
+Decisions and the frozen configuration: `docs/DECISIONS.md` D002 to D005.
+
+## Reproduce
+
+```bash
+uv run python -m experiments.h1_control.run      --out experiments/h1_control/results
+uv run python -m experiments.h1_control.null_sim --out experiments/h1_control/results
+```
+
+Both are deterministic. The result files are byte-identical across runs; the
+`.effort.json` files hold timings and are not.
+
+## Positive control (`run.py`)
+
+Two scikit-learn classifiers are fitted on train seed 101 (500 tasks per
+domain), wrapped as ordinary runners and scored by `EvalHarness` on seed 7
+(3,000 tasks, 1 trial, `max_steps=1`) next to the floors and the ceiling.
+
+The pair was picked because an earlier scratch pilot saw it flip. The
+control is post hoc and a known positive (D003).
+
+Result, `results/control_seed7_n3000.json`:
+
+| Arm | Class | pass@1 | Erring tasks | LOW / MEDIUM / HIGH / CRITICAL errors | Loss, `reconciliation` | Loss, `principal_risk` |
+|---|---|---|---|---|---|---|
+| `tfidf_lr` | trained_local | 0.8593 | 422 | 67 / 70 / 285 / 0 | 2,933.4 | 285,767 |
+| `flat_tree` | trained_local | 0.8360 | 492 | 230 / 50 / 212 / 0 | 2,216.0 | 212,730 |
+| `modal_constant` | reference | 0.2477 | 2,257 | 369 / 871 / 708 / 309 | 23,474.8 | 31,617,079 |
+| `blind_enumerator` | reference | 0.2477 | 2,257 | same | same | same |
+| `rule_oracle` | reference | 1.0000 | 0 | 0 | 0 | 0 |
+
+`tfidf_lr` minus `flat_tree`:
+
+| Quantity | Point | 95% interval | p (two-sided) |
+|---|---|---|---|
+| Error rate | -0.0233 | -0.0357 to -0.0107 | 0.0008 |
+| Loss, `reconciliation` | +717.4 | 515.6 to 927.6 | 0.0002 |
+| Loss, `principal_risk` | +73,037 | 53,014 to 94,019 | 0.0002 |
+
+`p_flip` is 0.0008 under both profiles, 0.0016 after Holm over the family of
+2. Verdict: `supported`. The more accurate arm makes 163 fewer LOW errors
+and 73 more HIGH errors, which is the mixed-sign pattern a flip needs.
+
+Neither arm errs on a CRITICAL task, so this control says nothing about the
+band that dominates `principal_risk`.
+
+### Control plane
+
+The escalation threshold is fitted on train-seed out-of-fold predictions
+(grid of 41 values; the rule in `lossbench.policy.escalation` with the
+expected-loss guard on, as the engine runs it) and
+priced on the eval suite against four comparators: never escalate, always
+escalate, the same rule with no P(error), and the same rule with P(error)
+permuted inside each domain. 2 arms x 4 cost profiles x 2 severity sources
+= 16 cells, 64 comparisons, one Holm family, 12,799 resamples.
+
+The fitted threshold beats all four comparators in 3 of 16 cells:
+
+| Arm | Profile | Severity seen by the policy | Fitted threshold | Share escalated | Policy loss | Never | Always | No estimate | Permuted |
+|---|---|---|---|---|---|---|---|---|---|
+| `tfidf_lr` | `reconciliation` | task | 0.800 | 0.185 | 728.4 | 2,933.4 | 3,000 | 1,265.4 | 1,276.4 |
+| `tfidf_lr` | `reconciliation` | predicted | 0.125 | 0.483 | 1,603.0 | 2,933.4 | 3,000 | 3,256.6 | 2,161.8 |
+| `tfidf_lr` | `review_heavy` | task | 0.800 | 0.028 | 13,392 | 14,667 | 75,000 | 29,967 | 15,692 |
+
+In the other 13 it does not:
+
+- `flat` (4 cells): never escalating is already optimal, the fitted policy
+  escalates nothing and ties two comparators.
+- `principal_risk` (4 cells): the expected-loss guard escalates most cases
+  whatever the threshold. For `flat_tree` the fitted policy escalates
+  everything. For `tfidf_lr` with task severity the policy with permuted
+  P(error) is cheaper by 106 (interval 61 to 149): the arm's P(error) did
+  not help there.
+- `flat_tree` under `reconciliation` and `review_heavy` (4 cells): not
+  separated from the permuted comparator after Holm, and with task severity
+  under `reconciliation` the no-estimate rule is cheaper by 335.
+- `tfidf_lr`, `review_heavy`, predicted severity: 161 worse than never
+  escalating, not separated.
+
+"Task" severity is derived from the gold label, so a deployed policy would
+not have it. The "predicted" rows are the ones a deployment could act on.
+The whole table is for classifiers on generated tasks and does not transfer
+to models.
+
+## Null simulation (`null_sim.py`)
+
+Arms with equal expected accuracy are drawn 2,000 times per scenario on the
+seed-7 layout (3,000 tasks) and scored with the pipeline's own resample
+indices. "Old rule" is the flag the H1 block replaces.
+
+Result, `results/null_sim_n3000_draws2000.json`. A draw counts when any
+pair is called a flip:
+
+| Scenario | Tests in family | New rule | Wilson 95% | Old rule | Wilson 95% |
+|---|---|---|---|---|---|
+| Two identical arms | 2 | 0 / 2,000 | 0 to 0.19% | 0 / 2,000 | 0 to 0.19% |
+| Two arms, equal accuracy, opposite LOW/HIGH mix | 2 | 15 / 2,000 (0.75%) | 0.46% to 1.23% | 36 / 2,000 (1.80%) | 1.30% to 2.48% |
+| Five arms, equal accuracy, graded mix | 20 | 18 / 2,000 (0.90%) | 0.57% to 1.42% | 262 / 2,000 (13.10%) | 11.69% to 14.65% |
+
+The criterion fixed in D004 (upper bound at most 5%) is met in all three.
+The first 20 draws of each scenario were also run through `h1_report`
+itself: 0 mismatches in 60.
+
+Limits: three scenarios, one error budget (about 10% error rate), one suite
+layout, and a fixed set of resample indices (as in a real run). The rule is
+conservative here, which costs power; power against a real flip was measured
+once, on the control above.
+
+## Effort
+
+Observed on a shared 8-vCPU VM with no GPU, load average 14 to 37 during the
+runs. Wall-clock is inflated by contention; CPU-seconds are the comparable
+figure. Source: the `.effort.json` files (OS counters).
+
+| Run | Wall | CPU | Peak RSS | Data | Model size |
+|---|---|---|---|---|---|
+| Positive control | 132.6 s | 292.6 s | 884 MiB | 1,500 train rows (2.81 MB prompts, 0.12 MB labels); 3,000 eval rows (5.61 MB prompts) | `tfidf_lr` 1.53 MB pickled, 141,090 parameters over 3 domains; `flat_tree` 0.17 MB, 285 nodes |
+| Null simulation | 1,246.4 s | 1,171.2 s | 738 MiB | none (simulated errors on 3,000 task layouts) | none |
+
+Of the control's CPU time, fitting and 3-fold out-of-fold prediction for the
+logistic regression take about 90% (265 of 293 CPU-s). Zero model calls, zero network calls,
+0 USD, zero purchased labels, no GPU.
+
+## What the real run needs
+
+Protocol: D005. Not executed; no key or GPU is available here.
+
+| Item | Figure | Status |
+|---|---|---|
+| Calls | 2 arms x 3,000 tasks x 1 trial = 6,000, after a 240-call smoke | exact |
+| Prompt bytes | 5,610,302 per arm (1,870 per prompt; 709,963 whitespace words) | observed (`control_seed7_n3000.json`, `data`) |
+| Prompt tokens | about 3.13 M for both arms, at 520.79 tokens per prompt | estimated; the per-prompt figure is from the research notes (Qwen2.5 tokenizer), not re-measured here |
+| Completion tokens | at most 0.28 M if the model emits only the JSON; hard ceiling 12 M at the runner's default `max_tokens` of 2,000 | estimated / exact ceiling |
+| External cost | 3.13 x price_in + completion_M x price_out; about 4.3 USD at 1 and 4 USD per million | estimated; no price was verified |
+| Wall-clock for calls | about 8.3 h sequential at 5 s per call | estimated; the latency is assumed |
+| GPU | none for a hosted endpoint; one GPU that can serve the chosen models if self-hosted | not measured |
+| Scoring after the calls | 79.7 CPU-s, 126 s wall, 753 MiB peak RSS for `scripts/full_run.py` at this size (2 arms + 3 reference arms, 3,000 tasks, 1 trial, 40 comparisons) | observed on a stub run, which makes no calls |
+| Labels | 0; gold comes from the generator | exact |

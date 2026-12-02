@@ -1,0 +1,179 @@
+{
+  "banner": "CONSTRUCTED-ARM NULL SIMULATION \u2014 NOT MODEL EVIDENCE",
+  "question": "how often does the H1 rule say 'supported' when no arm is more accurate?",
+  "suite_layout": {
+    "eval_seed": 7,
+    "tasks": 3000,
+    "severity_counts": {
+      "CRITICAL": 309,
+      "HIGH": 873,
+      "LOW": 947,
+      "MEDIUM": 871
+    }
+  },
+  "alpha": 0.05,
+  "n_resamples": 10000,
+  "bootstrap_seed": 20260828,
+  "sim_seed": 20261202,
+  "old_rule": "Holm on the loss p-value only, error-rate interval excludes zero (unadjusted), point signs opposite",
+  "scenarios": [
+    {
+      "scenario": "two_arm_identical",
+      "arms": 2,
+      "pairs": 1,
+      "family_size": 2,
+      "share_of_errors_on_high": [
+        0.5,
+        0.5
+      ],
+      "per_severity_error_rates": [
+        {
+          "LOW": 0.115312,
+          "MEDIUM": 0.1,
+          "HIGH": 0.125086,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.115312,
+          "MEDIUM": 0.1,
+          "HIGH": 0.125086,
+          "CRITICAL": 0.0
+        }
+      ],
+      "expected_error_rate_per_arm": [
+        0.101833,
+        0.101833
+      ],
+      "draws": 2000,
+      "false_supported_new_rule": 0,
+      "false_supported_new_rule_rate": 0.0,
+      "false_supported_new_rule_wilson95": [
+        1.0842021724855044e-19,
+        0.001917047281252934
+      ],
+      "false_supported_old_rule": 0,
+      "false_supported_old_rule_rate": 0.0,
+      "false_supported_old_rule_wilson95": [
+        1.0842021724855044e-19,
+        0.001917047281252934
+      ],
+      "draws_with_a_power_gated_pair": 0,
+      "cross_checked_against_h1_report": 20,
+      "cross_check_mismatches": 0
+    },
+    {
+      "scenario": "two_arm_equal_accuracy",
+      "arms": 2,
+      "pairs": 1,
+      "family_size": 2,
+      "share_of_errors_on_high": [
+        0.1,
+        0.9
+      ],
+      "per_severity_error_rates": [
+        {
+          "LOW": 0.207561,
+          "MEDIUM": 0.1,
+          "HIGH": 0.025017,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.023062,
+          "MEDIUM": 0.1,
+          "HIGH": 0.225155,
+          "CRITICAL": 0.0
+        }
+      ],
+      "expected_error_rate_per_arm": [
+        0.101833,
+        0.101833
+      ],
+      "draws": 2000,
+      "false_supported_new_rule": 15,
+      "false_supported_new_rule_rate": 0.0075,
+      "false_supported_new_rule_wilson95": [
+        0.004550377435809225,
+        0.012337914136224913
+      ],
+      "false_supported_old_rule": 36,
+      "false_supported_old_rule_rate": 0.018,
+      "false_supported_old_rule_wilson95": [
+        0.01302999144428223,
+        0.024818042134845595
+      ],
+      "draws_with_a_power_gated_pair": 0,
+      "cross_checked_against_h1_report": 20,
+      "cross_check_mismatches": 0
+    },
+    {
+      "scenario": "five_arm_equal_accuracy",
+      "arms": 5,
+      "pairs": 10,
+      "family_size": 20,
+      "share_of_errors_on_high": [
+        0.1,
+        0.3,
+        0.5,
+        0.7,
+        0.9
+      ],
+      "per_severity_error_rates": [
+        {
+          "LOW": 0.207561,
+          "MEDIUM": 0.1,
+          "HIGH": 0.025017,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.161436,
+          "MEDIUM": 0.1,
+          "HIGH": 0.075052,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.115312,
+          "MEDIUM": 0.1,
+          "HIGH": 0.125086,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.069187,
+          "MEDIUM": 0.1,
+          "HIGH": 0.17512,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.023062,
+          "MEDIUM": 0.1,
+          "HIGH": 0.225155,
+          "CRITICAL": 0.0
+        }
+      ],
+      "expected_error_rate_per_arm": [
+        0.101833,
+        0.101833,
+        0.101833,
+        0.101833,
+        0.101833
+      ],
+      "draws": 2000,
+      "false_supported_new_rule": 18,
+      "false_supported_new_rule_rate": 0.009,
+      "false_supported_new_rule_wilson95": [
+        0.005700499728577407,
+        0.014182040701612969
+      ],
+      "false_supported_old_rule": 262,
+      "false_supported_old_rule_rate": 0.131,
+      "false_supported_old_rule_wilson95": [
+        0.11691769313092248,
+        0.14649708776264214
+      ],
+      "draws_with_a_power_gated_pair": 0,
+      "cross_checked_against_h1_report": 20,
+      "cross_check_mismatches": 0
+    }
+  ],
+  "max_wilson95_upper_new_rule": 0.014182040701612969,
+  "passes_5pct": true
+}

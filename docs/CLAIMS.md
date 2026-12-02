@@ -9,13 +9,17 @@ One row per claim the README, paper draft or blog makes. Status is one of:
 - `unmeasured`: no evidence in this repository.
 
 `tests/test_claims.py` fails if a `measured` or `control only` row names an
-evidence path that does not exist, or if the H1 row is marked `measured` while
-the committed artifact is a stub run.
+evidence path that does not exist, if a model row is marked `measured` while
+no committed artifact comes from real inference, or if the H1 row is marked
+`measured` without a complete real-inference artifact whose `intervals.json`
+holds an H1 verdict on language-model arms (`docs/DECISIONS.md` D002). The
+trained-local control under `experiments/h1_control` can only back
+`control only` rows.
 
 | ID | Claim | Status | Evidence |
 |---|---|---|---|
 | H0 | Under a flat cost profile, severity-weighted loss is K x errors, so loss ranking equals accuracy ranking. | measured | `tests/test_flat_cost_theorem.py` |
-| H1 | For real models, loss ranking diverges from accuracy ranking as cost asymmetry grows. | unmeasured | none; needs a real-inference run |
+| H1 | For real models, loss ranking diverges from accuracy ranking as cost asymmetry grows. | unmeasured | none; needs a real-inference run (protocol: DECISIONS D005) |
 | C1 | The instrument detects a loss/accuracy rank flip when one exists, with an interval that excludes zero, and reports none under flat cost or between identical arms. | control only | `tests/test_bootstrap.py` |
 | C2 | The scored configuration does not leak the answer key: an input-blind enumerator scores the modal-constant floor at `max_steps=1` and above 0.8 at `max_steps=8`. | measured | `tests/test_benchmark_validity.py`, `artifacts/*/leaderboard.json` |
 | C3 | The suite has a chance floor near 0.25 pass@1 and a rule-oracle ceiling of 1.0, reported in every run with paired intervals. | measured | `artifacts/*/leaderboard.json`, `artifacts/*/intervals.json` |
@@ -23,6 +27,9 @@ the committed artifact is a stub run.
 | C5 | The contamination certificate covers the suite that was scored, catches verbatim and whitespace-edited copies, and fails on the train seed. | measured | `tests/test_p1_02_contamination.py`, `tests/test_p3_03_finetune_and_run.py`, `artifacts/*/contamination_certificate.json` |
 | C6 | Model calibration (ECE) on this benchmark. | unmeasured | none; the stub states no confidence, so ECE is reported as not measured |
 | C7 | Model pass rates, losses or rankings on this benchmark. | unmeasured | none; the committed artifact is a gold-keyed stub run |
+| C8 | The H1 rule returns `supported` on a pair of trained input-reading arms where a flip is known to be present, when they are scored through the same harness a model run uses. Classifiers, chosen post hoc because they flip; not models. | control only | `experiments/h1_control/results/control_seed7_n3000.json`, `tests/test_h1_control.py` |
+| C9 | With no accuracy difference between arms, the H1 rule says `supported` for any pair in at most 5% of simulated runs (Wilson 95% upper bound), including when the losses differ. | control only | `experiments/h1_control/results/null_sim_n3000_draws2000.json`, `tests/test_h1_rule.py` |
+| C10 | The engine, the replay and the threshold fit share one reading of P(error), including "no estimate", and one escalation rule when the replay and fit are run with `expected_loss_guard=True`. With default arguments they differ from the engine only on cases the expected-loss guard alone escalates. | measured | `tests/test_escalation_predicate.py` |
 
 ## Known gaps that bound these claims
 

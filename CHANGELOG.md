@@ -7,6 +7,27 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed (instrument validity; these change numbers)
 
+- **The engine, the replay and the threshold fit carried three copies of
+  the escalation rule.** There is now one,
+  `lossbench.policy.escalation.escalation_verdict`. P(error) and "no
+  estimate" are read identically by all three; the engine no longer treats
+  NaN or an out-of-range value as a number, and `p_error_or_none` accepts
+  NumPy real scalars instead of reading them as "no estimate". The engine's
+  expected-loss guard (`p * K > escalate_cost`) is an explicit argument:
+  always on in the engine, opt-in for `ReplayLab` and
+  `fit_escalation_threshold` (`expected_loss_guard=True`), whose defaults
+  and numbers are unchanged. With defaults the replay still differs from the
+  engine on the cases the guard alone escalates; see `docs/DECISIONS.md`
+  D001. The fit now also applies the unknown-risk fail-safe to cases with
+  no estimate.
+- **A budget stop was recorded as a failed trial.** `EvalHarness.run_task`
+  caught `BudgetExceeded` with every other exception, so a run that hit
+  `--max-cost` kept going and scored the rest as model errors. It now
+  propagates. A completion that is not a string (a provider returning
+  `content: null`) is a parse failure instead of a crash, and is not cached.
+  The severity stored on an event always comes from the task; a model that
+  put `"severity"` in its answer could previously set it.
+
 - **Retries leaked the answer key.** `EvalHarness` and `scripts/full_run.py`
   defaulted to `max_steps=8`. Each corrective retry says the last answer
   failed the verifier, so an arm that never reads the input passed 0.92 of the
@@ -68,6 +89,28 @@ All notable changes to this project are documented here. The format is based on
   Breaking: the feature keys `confidence*` are renamed `p_error*`.
 
 ### Added
+
+- **H1 verdict block in `intervals.json`** (`lossbench.metrics.h1`,
+  `docs/DECISIONS.md` D002). One rule, one family: for every pair of
+  language-model arms and the `reconciliation` and `principal_risk` profiles,
+  `p_flip` is the larger of the two-sided loss and error-rate p-values when
+  the point differences have opposite signs; Holm over the family; gates on
+  the modal floor and on 20 erring tasks per arm. Floors, the ceiling and the
+  stub are `ineligible`, so a stub run reports "H1 is not tested by this
+  run". In simulation with equal-accuracy arms the rule called a flip in at
+  most 0.9% of runs (Wilson upper bound 1.42%) where the flag it replaces
+  did so in 13.1% with five arms
+  (`experiments/h1_control/results/null_sim_n3000_draws2000.json`).
+- **Trained-local positive control** (`experiments/h1_control`, D003). Two
+  scikit-learn arms scored through `EvalHarness`; the H1 rule returns
+  `supported` on a pair known to flip. Bannered "NOT MODEL EVIDENCE"; H1
+  stays `unmeasured` and `tests/test_claims.py` refuses to let this
+  directory back a model claim. Also fits the escalation threshold on train
+  data and prices it against four comparators: it beats all four in 3 of 16
+  cells. Effort (wall, CPU, peak RSS, rows, bytes, model size) is written
+  next to each result.
+- `docs/DECISIONS.md`: D001 to D005, including the protocol for the first
+  real-model run.
 
 - `lossbench.runners.floors`: `modal_constant`, `blind_enumerator`,
   `rule_oracle`, run in every `full_run` into `leaderboard.json["floors"]`.

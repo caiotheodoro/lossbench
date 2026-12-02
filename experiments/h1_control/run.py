@@ -316,7 +316,7 @@ def run(train_n: int, eval_n: int, effort: EffortLog) -> dict:
             "class": v["class"],
             "pass_at_1": summary["pass_at_1"],
             "parse_rate": summary["parse_rate"],
-            "error_rate": summary["error_rate"],
+            "runner_error_rate": summary["error_rate"],
             "erring_tasks": int(err.sum()),
             "errors_by_severity": {
                 s.value: int(sum(e for e, t in zip(err, sev_true, strict=True) if t == s))
@@ -379,6 +379,7 @@ def run(train_n: int, eval_n: int, effort: EffortLog) -> dict:
                             [o[2] for o in oof],
                             profile,
                             grid=cfg["threshold_grid"],
+                            expected_loss_guard=True,
                         )
                     else:
                         fit = _fit_predicted(oof, profile, cfg["threshold_grid"])
@@ -389,7 +390,8 @@ def run(train_n: int, eval_n: int, effort: EffortLog) -> dict:
                         bundle = PolicyBundle(
                             id="control", cost_model_id=pid, escalation_threshold=tau
                         )
-                        replayed = ReplayLab(profile).simulate(events, bundle, tau).after_loss
+                        lab = ReplayLab(profile, expected_loss_guard=True)
+                        replayed = lab.simulate(events, bundle, tau).after_loss
                         if abs(replayed - float(fitted_loss.sum())) > 1e-3:
                             raise AssertionError("ReplayLab and the shared rule disagree")
                     none_p = [None] * len(err)
@@ -469,7 +471,8 @@ def run(train_n: int, eval_n: int, effort: EffortLog) -> dict:
         "h1": h1,
         "control_plane": {
             "note": (
-                "Loss of the shared escalation rule (policy.escalation) at the "
+                "Loss of the engine's escalation rule (policy.escalation, expected-loss "
+                "guard on) at the "
                 "threshold fitted on train-seed out-of-fold predictions, minus each "
                 "comparator, on the eval suite. severity_seen_by_policy='task' hands "
                 "the policy the task's own severity band, which is derived from the "

@@ -7,33 +7,44 @@ was not possible the entry says so and the result is labelled post hoc.
 Status of the hypothesis these serve: H1 is `unmeasured` (`docs/CLAIMS.md`).
 Nothing below changes that.
 
-## D001 (2026-12-02): one escalation rule for the engine, the replay and the fit
+## D001 (2026-12-02): one escalation rule, with the expected-loss guard explicit
 
 **Before.** `PolicyEngine` escalated on three conditions (no P(error) on a
 HIGH/CRITICAL request; `p * K(severity) > escalate_cost`; `p >= threshold`).
-`ReplayLab` priced only the first and third, and `fit_escalation_threshold`
-only the third. A replay could therefore report a loss for a policy the
-engine would not execute, and a fitted threshold was optimal for a rule
-nobody runs.
+`ReplayLab` priced the first and third in its own code, and
+`fit_escalation_threshold` only the third. The engine also read NaN and
+out-of-range values as numbers where the replay read them as "no estimate".
 
-**Decision.** The engine's rule is kept as it was and moved to
-`lossbench.policy.escalation.escalation_verdict`. The replay and the fit now
-call it. P(error) is read through `schema.p_error_or_none` everywhere, which
-now also accepts NumPy real scalars (it used to turn `numpy.float32(0.3)`
-into "no estimate").
+**Decision.** There is one implementation,
+`lossbench.policy.escalation.escalation_verdict`, and the engine, the replay
+and the fit all call it. P(error) is read through `schema.p_error_or_none`
+everywhere (which now also accepts NumPy real scalars), and "no estimate"
+takes the same fail-safe everywhere.
 
-**What changes.** Replay losses and fitted thresholds under profiles where
-the expected-loss guard fires. Under `principal_risk`
-(K = 1/10/1000/100000, escalate cost 1) the guard escalates any HIGH case
-with p > 0.001 and any CRITICAL case with p > 0.00001, so the threshold has
-little left to decide there. That is the engine's existing behaviour, now
-visible in the replay.
+The expected-loss guard is a named argument. The engine always applies it;
+its behaviour is unchanged. `ReplayLab(profile, expected_loss_guard=True)`
+and `fit_escalation_threshold(..., expected_loss_guard=True)` price and fit
+the rule the engine executes. Their default stays `False`.
 
-**Open for the maintainer.** Which rule is the right one was not decided
-here; only that there is one. Dropping the guard (threshold only) is a
-one-function change in `policy/escalation.py` and would move the engine, the
-replay and the fit together. `tests/test_escalation_predicate.py` would need
-its guard cases updated.
+**Why the default was not changed.** It was tried first. With the guard on,
+six existing tests fail (`tests/test_p2_02_replay.py`,
+`tests/test_p1_09_cli.py::test_simulate_threshold_effect`,
+`tests/test_probability_semantics.py::test_replay_escalates_the_errors_not_the_correct_cases`),
+including the numbers `lossbench simulate` prints and the evidence for claim
+C4. Under `reconciliation` the guard escalates every HIGH case with
+p > 0.1 at any threshold, so "lowering the threshold sends the HIGH errors
+to review" stops being something the threshold does. Rewriting those tests
+would redefine the replay demo, which is the maintainer's decision.
+
+**Known gap, pinned by a test.** With default arguments the replay and the
+fit still disagree with the engine on exactly the cases the guard alone
+escalates (`p < threshold` and `p * K > escalate_cost`), and on no others
+(`tests/test_escalation_predicate.py`). A replay of an engine-run workload
+should pass `expected_loss_guard=True`. `experiments/h1_control` does.
+
+**Open for the maintainer.** Either make `True` the default and rewrite the
+replay demo and C4, or drop the guard from the engine. Both are one-line
+changes in code and both change published numbers.
 
 ## D002 (2026-12-02): the H1 decision rule
 
@@ -141,8 +152,11 @@ output. It departs from the committed stub configuration (300 tasks,
   `scripts/full_run.py` does not set a sampling temperature; the endpoint's
   default applies and is recorded with the model ids.
 - Smoke first: seed 101, 40 tasks per domain, both arms (240 calls). Its
-  only purposes are parse rate and cost per call. It is the train seed, is
-  never scored for H1 and its results do not choose the arms.
+  only purposes are parse rate and cost per call. It is the train seed and
+  is never scored for H1. Go only if both arms parse at least 95% of
+  completions and pass above the modal floor. An arm that fails is replaced
+  once by an alternate named before the smoke; a second failure ends the
+  attempt and H1 stays `unmeasured`.
 - Stop rules: `--max-cost` set before the run. A budget stop ends the run
   (`BudgetExceeded` now propagates out of the harness instead of being
   recorded as a failed trial). The artifact is then marked `partial` and is
