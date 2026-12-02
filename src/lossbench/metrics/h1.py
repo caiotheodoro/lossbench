@@ -182,6 +182,7 @@ def h1_report(
     seed: int = DEFAULT_SEED,
     n_resamples: int | None = None,
     indices: np.ndarray | None = None,
+    arm_diagnostics: Mapping[str, Mapping[str, float]] | None = None,
 ) -> dict:
     """H1 verdict for every pair of arms, with one Holm family.
 
@@ -197,6 +198,12 @@ def h1_report(
     is a model class; a family that admits a locally trained classifier is a
     ``"positive_control"`` and cannot be cited for H1. With no eligible pair
     it is ``"none"``.
+
+    ``arm_diagnostics`` maps arm id -> extra per-arm fields (the runner's
+    provider-error rate and parse rate) that are copied into the arm rows.
+    A provider failure is scored as an error, so an arm's error count is
+    only a statement about the model when its runner error rate is read
+    next to it. The fields are reported, never gated on.
     """
     missing = [p for p in H1_PROFILES if p not in profiles]
     if missing:
@@ -230,6 +237,7 @@ def h1_report(
             "class_eligible": a in eligible,
             "pass_rate": float(1.0 - arrays[a].mean()) if n else None,
             "erring_tasks": int(np.count_nonzero(arrays[a] > 0.0)),
+            **dict((arm_diagnostics or {}).get(a, {})),
         }
         for a in arm_ids
     }

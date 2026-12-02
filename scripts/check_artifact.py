@@ -9,6 +9,10 @@ Checks, for the single run directory under artifacts/:
 2. Re-running full_run with the recorded seed / n_tasks / trials / max_steps /
    cost model reproduces report.md, intervals.json, the contamination
    certificate and the leaderboard, modulo runtime metadata.
+3. For a real-inference artifact, which cannot be re-run without paying
+   again: completions.jsonl matches the hash the run recorded, and re-scoring
+   from it (full_run --replay-completions, zero calls) reproduces every
+   leaderboard row, every paired comparison and the per-arm H1 figures.
 
 Usage: python -m scripts.check_artifact --regenerate-into <empty tmp dir>
 Exit 0 when both hold, 1 otherwise.
@@ -22,6 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 from scripts.check_determinism import _run_dir, compare
 
 REPO = Path(__file__).resolve().parent.parent
@@ -58,6 +63,73 @@ def revision_status(runconfig: dict) -> tuple[str, str]:
     return "ok", f"git_revision {revision} resolves and is an ancestor of HEAD"
 
 
+def _score_rows(leaderboard: dict) -> list[dict]:
+    return [
+        {k: v for k, v in row.items() if k != "mean_duration_ms"}
+        for row in leaderboard.get("models", []) + leaderboard.get("floors", [])
+    ]
+
+
+def compare_replay(original: Path, replayed: Path) -> bool:
+    """Do the stored completions give the stored scores?
+
+    Compares what a re-score can reproduce: leaderboard rows (model and
+    reference arms), every paired comparison and family, and each arm's H1
+    row except its class. The replay's runner label, arm class and H1
+    evidence differ by design: a replay is not a run.
+    """
+    ok = True
+    lead_a = json.loads((original / "leaderboard.json").read_text())
+    lead_b = json.loads((replayed / "leaderboard.json").read_text())
+    int_a = json.loads((original / "intervals.json").read_text())
+    int_b = json.loads((replayed / "intervals.json").read_text())
+
+    def arm_rows(doc: dict) -> dict:
+        return {
+            arm: {k: v for k, v in row.items() if k not in ("class", "class_eligible")}
+            for arm, row in doc["h1"]["arms"].items()
+        }
+
+    checks = {
+        "leaderboard rows": _score_rows(lead_a) == _score_rows(lead_b),
+        "paired comparisons": int_a["comparisons"] == int_b["comparisons"],
+        "comparison families": int_a["families"] == int_b["families"],
+        "H1 arm rows": arm_rows(int_a) == arm_rows(int_b),
+    }
+    for name, same in checks.items():
+        print(f"replay, {name}: {'reproduced' if same else 'DIFFER'}")
+        ok = ok and same
+    return ok
+
+
+def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
+    """Hash check plus replay for a real-inference artifact."""
+    completions = committed / COMPLETIONS_FILE
+    recorded = ((runconfig.get("endpoint") or {}).get("completions") or {}).get("sha256")
+    if not completions.exists() or not recorded:
+        print(f"real-inference artifact without a recorded {COMPLETIONS_FILE}: cannot re-score")
+        return False
+    if file_sha256(completions) != recorded:
+        print(f"{COMPLETIONS_FILE} does not match the hash recorded in runconfig.json")
+        return False
+    subprocess.run(
+        [
+            sys.executable, "-m", "scripts.full_run",
+            "--out", str(into),
+            "--seed", str(runconfig["seed"]),
+            "--n-tasks", str(runconfig["n_tasks"]),
+            "--trials", str(runconfig["trials"]),
+            "--max-steps", str(runconfig["max_steps"]),
+            "--cost-model", runconfig["cost_model"],
+            "--models", ",".join(runconfig["model_ids"]),
+            "--replay-completions", str(completions),
+        ],
+        check=True,
+        cwd=REPO,
+    )
+    return compare_replay(committed, _run_dir(into))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--regenerate-into", type=Path, required=True)
@@ -69,8 +141,9 @@ def main() -> int:
     if status == "bad":
         return 1
     if runconfig.get("runner") != "stub":
-        print("committed artifact is a real-inference run; regeneration needs a key (skipped)")
-        return 0 if status == "ok" else 1
+        print("committed artifact is a real-inference run; re-scoring its stored completions")
+        same = check_real_artifact(committed, runconfig, args.regenerate_into)
+        return 0 if same and status == "ok" else 1
     if status == "unresolved":
         print(
             "WARNING: recorded revision is not in this history (expected after a "

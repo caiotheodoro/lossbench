@@ -6,8 +6,11 @@ import json
 import re
 from pathlib import Path
 
+from lossbench.eval.h1_protocol import declared_models, protocol_violations
+
 ROOT = Path(__file__).resolve().parent.parent
 CLAIMS = ROOT / "docs" / "CLAIMS.md"
+DECISIONS = ROOT / "docs" / "DECISIONS.md"
 STATUSES = {"measured", "control only", "unmeasured"}
 
 
@@ -40,28 +43,26 @@ def test_every_evidenced_claim_points_at_files_that_exist():
 
 
 def _model_artifacts() -> list[Path]:
-    """Committed run directories that came from real inference."""
-    return [
-        p.parent
-        for p in ROOT.glob("artifacts/*/leaderboard.json")
-        if json.loads(p.read_text()).get("runner") == "openai_compat"
-    ]
+    """Committed run directories that came from a complete real-inference run."""
+    out = []
+    for p in ROOT.glob("artifacts/*/leaderboard.json"):
+        doc = json.loads(p.read_text())
+        if doc.get("runner") == "openai_compat" and not doc.get("partial"):
+            out.append(p.parent)
+    return out
 
 
-def _h1_model_verdicts() -> list[dict]:
-    """H1 blocks that test at least one pair of language-model arms."""
-    blocks = []
-    for run_dir in _model_artifacts():
-        intervals = run_dir / "intervals.json"
-        if not intervals.exists():
-            continue
-        if json.loads((run_dir / "leaderboard.json").read_text()).get("partial"):
-            continue  # a budget-aborted run is not a result
-        h1 = json.loads(intervals.read_text()).get("h1") or {}
-        tested = h1.get("n_supported", 0) + h1.get("n_not_observed", 0)
-        if h1.get("evidence") == "model" and h1.get("status") == "tested" and tested > 0:
-            blocks.append(h1)
-    return blocks
+def _h1_model_verdicts() -> list[Path]:
+    """Committed artifacts that are the D005 run and reached an H1 verdict.
+
+    ``protocol_violations`` is the whole test: runner, completeness,
+    single-shot, seed 7 / 3,000 tasks / 1 trial, two arms declared in
+    docs/DECISIONS.md before the run, arm class, a tested model-evidence H1
+    block with a verdict and per-arm runner error rates, endpoint
+    provenance, and stored completions matching their recorded hash.
+    """
+    declared = declared_models(DECISIONS.read_text(encoding="utf-8"))
+    return [d for d in _model_artifacts() if not protocol_violations(d, declared)]
 
 
 def test_model_claims_are_not_marked_measured_on_a_stub_artifact():
@@ -75,11 +76,14 @@ def test_model_claims_are_not_marked_measured_on_a_stub_artifact():
 
 
 def test_h1_is_measured_only_by_a_model_verdict():
-    """H1 needs more than a real-inference artifact: its intervals.json must
-    hold an H1 block whose evidence is "model" and in which at least one pair
-    reached a verdict (supported or not observed). A run where every pair is
-    gated out, a partial (budget-aborted) run, a stub run and the
-    trained-local control all leave it unmeasured."""
+    """H1 needs more than a real-inference artifact: the artifact must be the
+    run D005 pre-registered (``lossbench.eval.h1_protocol``) and its H1 block
+    must hold a verdict (supported or not observed). A run of another size,
+    a retry-assisted run, undeclared arms, a replay, a run where every pair
+    is gated out, a partial (budget-aborted) run, a stub run and the
+    trained-local control all leave it unmeasured.
+    tests/test_paid_run_provenance.py exercises the gate on run directories
+    produced through the real runner path against a scripted client."""
     h1 = next(r for r in _rows() if r["id"] == "H1")
     if not _h1_model_verdicts():
         assert h1["status"] == "unmeasured", h1

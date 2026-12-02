@@ -11,11 +11,16 @@ so runs from different invocations never pile up in one directory:
     artifacts/<run_id>/model_cards/*.md                per-model cards
     artifacts/<run_id>/runconfig.json                  seed / runner / models / git revision
     artifacts/<run_id>/workload.duckdb                 audit ledger (fresh file per run)
+    artifacts/<run_id>/completions.jsonl               every completion (real runs only)
 
 The default runner is the deterministic stub (gold-keyed by task_id), so the
 full pipeline runs anywhere with zero API keys. When LOSSBENCH_API_KEY is set
-(plus optional LOSSBENCH_BASE_URL / LOSSBENCH_MODEL_ID), an OpenAI-compatible
-runner is used for real inference.
+(plus LOSSBENCH_BASE_URL or --base-url), an OpenAI-compatible runner is used
+for real inference. A real run must name its models (--models), and must
+either set --max-cost with a --price for every model or say --unmetered:
+a spend ceiling over an unpriced model never fires. Every completion is
+written to completions.jsonl, and --replay-completions re-scores a run from
+that file with zero calls (labelled `replay`, never H1 evidence).
 
 Every run, stub or real, also scores three key-free arms on the same suite
 (lossbench.runners.floors): a modal-constant floor, an input-blind enumerator
@@ -41,6 +46,7 @@ import subprocess
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import list_cost_profiles, load_cost_profile
@@ -65,9 +71,16 @@ from lossbench.metrics.h1 import H1_PROFILES, h1_report
 from lossbench.metrics.loss import severity_weighted_loss
 from lossbench.report.frontier import frontier_report
 from lossbench.runners import make_runner, make_stub_runner
-from lossbench.runners.baselines import BASELINE_MODELS
 from lossbench.runners.budget import BudgetedRunner, BudgetExceeded, BudgetTracker
 from lossbench.runners.floors import FLOOR_ARMS, FLOOR_TRAIN_SEED, make_floor_runner
+from lossbench.runners.openai_compat import DEFAULT_MAX_TOKENS
+from lossbench.runners.recording import (
+    COMPLETIONS_FILE,
+    CompletionLog,
+    RecordingRunner,
+    ReplayRunner,
+    ReplaySource,
+)
 from lossbench.runners.retry import RetryingRunner
 
 # The split the floors are fitted on and the certificate compares against.
@@ -84,28 +97,144 @@ MODEL_IDS = [
 ]
 
 
-def _runner_for(model_id: str, tasks, use_stub: bool, tracker=None, base_url=None):
+RUNNER_STUB = "stub"
+RUNNER_REAL = "openai_compat"
+RUNNER_REPLAY = "replay"
+
+# Arm classes (see _arm_classes). Only CLASS_LLM can count toward H1.
+CLASS_LLM = "llm_endpoint"
+CLASS_LLM_RETRY = "llm_endpoint_retry_assisted"
+CLASS_REPLAY = "replayed_completions"
+
+
+def parse_prices(specs: Sequence[str]) -> dict[str, tuple[float, float]]:
+    """``MODEL=IN,OUT`` in USD per 1,000,000 tokens -> {model: (in, out)}.
+
+    Per million because that is the unit providers publish. The in-repo
+    registry (runners/baselines.py) is not consulted: its figures are
+    unverified placeholders for placeholder model names.
+    """
+    prices: dict[str, tuple[float, float]] = {}
+    for spec in specs:
+        model, sep, rest = spec.partition("=")
+        parts = rest.split(",")
+        try:
+            if not sep or not model.strip() or len(parts) != 2:
+                raise ValueError
+            price_in, price_out = float(parts[0]), float(parts[1])
+        except ValueError:
+            raise ValueError(
+                f"--price {spec!r}: expected MODEL=IN,OUT in USD per 1M tokens"
+            ) from None
+        if not (price_in >= 0.0 and price_out >= 0.0):  # also rejects NaN
+            raise ValueError(f"--price {spec!r}: prices must be non-negative numbers")
+        prices[model.strip()] = (price_in, price_out)
+    return prices
+
+
+def real_run_refusals(
+    model_ids: Sequence[str],
+    models_given: bool,
+    prices: dict[str, tuple[float, float]],
+    max_cost: float,
+    unmetered: bool,
+    base_url: str | None,
+) -> list[str]:
+    """Reasons a real-inference run must not start. Empty means go.
+
+    Checked before the first call. The failure this exists for: a model id
+    with no price was charged at 0.0, so --max-cost never fired and the run
+    reported a spend of $0.
+    """
+    refusals = []
+    if not models_given:
+        refusals.append(
+            "a real run must name its models with --models; the default ids "
+            "are placeholders that no provider serves"
+        )
+    if not base_url:
+        refusals.append(
+            "a real run must name its endpoint (--base-url or "
+            "LOSSBENCH_BASE_URL) so it can be recorded"
+        )
+    unpriced = [m for m in model_ids if m not in prices]
+    stray = sorted(set(prices) - set(model_ids))
+    if stray:
+        refusals.append(f"--price given for models that are not in the run: {stray}")
+    if max_cost > 0.0:
+        if unmetered:
+            refusals.append("--unmetered and --max-cost are mutually exclusive")
+        if unpriced:
+            refusals.append(
+                f"--max-cost is set but these models have no --price: {unpriced}. "
+                "An unpriced model is charged 0, so the ceiling would never fire"
+            )
+        zero = [m for m in model_ids if m in prices and prices[m] == (0.0, 0.0)]
+        if zero:
+            refusals.append(
+                f"--max-cost is set but these models are priced at 0: {zero}. "
+                "Use --unmetered for an endpoint that costs nothing"
+            )
+    elif not unmetered:
+        refusals.append(
+            "a real run needs a spend ceiling: set --max-cost with a --price "
+            "for every model, or pass --unmetered for a free endpoint"
+        )
+    return refusals
+
+
+def _public_url(url: str | None) -> str | None:
+    """The endpoint URL without userinfo, query or fragment (no credentials)."""
+    if not url:
+        return None
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))
+
+
+def _runner_for(
+    model_id: str,
+    tasks,
+    mode: str,
+    tracker=None,
+    base_url=None,
+    prices=None,
+    sampling=None,
+    log=None,
+    replay=None,
+):
     """Build the runner for one model.
 
     The stub is gold-keyed by task id, so it bypasses the prompt entirely
     and every model scores perfectly; it is a pipeline smoke path, never a
     result. Real runners are wrapped in BudgetedRunner so one ceiling
-    covers the whole run rather than one ceiling per model.
+    covers the whole run rather than one ceiling per model, and in
+    RecordingRunner so every completion is kept. ``model_id`` is sent to the
+    provider verbatim. Prices are USD per 1M tokens from --price; a model
+    without one is charged 0, which real_run_refusals only allows under
+    --unmetered.
     """
-    if use_stub:
+    if mode == RUNNER_STUB:
         return make_stub_runner(
             model_id, {t.id: json.dumps(t.gold, sort_keys=True) for t in tasks}
         )
-    pricing = BASELINE_MODELS.get(model_id, {})
+    if mode == RUNNER_REPLAY:
+        return ReplayRunner(model_id, replay)
+    price_in, price_out = (prices or {}).get(model_id, (0.0, 0.0))
     runner = make_runner(
         "openai_compat",
         model_id=model_id,
-        base_url=base_url or os.environ.get("LOSSBENCH_BASE_URL"),
+        base_url=base_url,
         api_key_env="LOSSBENCH_API_KEY",
-        cost_per_1k_in=pricing.get("cost_per_1k_in", 0.0),
-        cost_per_1k_out=pricing.get("cost_per_1k_out", 0.0),
+        cost_per_1k_in=price_in / 1000.0,
+        cost_per_1k_out=price_out / 1000.0,
+        **(sampling or {}),
     )
     runner = RetryingRunner(runner)
+    if log is not None:
+        runner = RecordingRunner(runner, log)
     return runner if tracker is None else BudgetedRunner(runner, tracker)
 
 
@@ -130,15 +259,19 @@ def _evaluate_model(
     seed: int,
     n_tasks: int,
     trials: int,
-    use_stub: bool,
+    mode: str,
     max_steps: int = 1,
     tracker=None,
     base_url=None,
+    prices=None,
+    sampling=None,
+    log=None,
+    replay=None,
 ):
     """Evaluate one model across all domains; returns (tasks, results, summary)."""
     return _evaluate_arm(
         lambda _domain, domain_tasks: _runner_for(
-            model_id, domain_tasks, use_stub, tracker, base_url
+            model_id, domain_tasks, mode, tracker, base_url, prices, sampling, log, replay
         ),
         seed,
         n_tasks,
@@ -223,20 +356,56 @@ def _kind(a: str, b: str, reference_arms: set[str]) -> str:
     return ("model_vs_model", "model_vs_reference", "reference_vs_reference")[n_ref]
 
 
-def _arm_classes(arm_ids: Sequence[str], references: set[str], use_stub: bool) -> dict:
+def _arm_classes(
+    arm_ids: Sequence[str],
+    references: set[str],
+    use_stub: bool,
+    model_class: str | None = None,
+) -> dict:
     """Class of every arm: what kind of thing produced its answers.
 
-    ``reference`` arms are the key-free floors and ceiling, ``stub`` is the
-    gold-keyed smoke runner and ``llm_endpoint`` is an OpenAI-compatible
-    endpoint. Only the last can count toward H1 (``metrics.h1``).
+    ``reference`` arms are the key-free floors and ceiling and ``stub`` is
+    the gold-keyed smoke runner. A non-stub model arm has ``model_class``:
+    ``llm_endpoint`` for a single-shot run against an OpenAI-compatible
+    endpoint, ``llm_endpoint_retry_assisted`` when corrective retries were
+    on (the retry tells the arm its answer failed, so its errors are not
+    single-shot errors) and ``replayed_completions`` for a re-score from a
+    completions file. Only ``llm_endpoint`` can count toward H1
+    (``metrics.h1``).
+
+    The class says which code path produced the answers. It does not prove
+    that the endpoint is a language model; runconfig.json records the
+    endpoint and the model ids the provider reported so that can be checked.
     """
-    return {
-        a: "reference" if a in references else ("stub" if use_stub else "llm_endpoint")
-        for a in arm_ids
-    }
+    model = "stub" if use_stub else (model_class or CLASS_LLM)
+    return {a: "reference" if a in references else model for a in arm_ids}
 
 
-def _h1(arms: dict, trials: int, references: set[str], use_stub: bool, alpha: float) -> dict:
+def _arm_diagnostics(arms: dict) -> dict:
+    """Per-arm runner error rate and parse rate, over trials.
+
+    A provider failure (after retries) is scored as an error. Reported in
+    the H1 block so an arm's error count can be read against it.
+    """
+    out = {}
+    for arm_id, (_tasks, results) in arms.items():
+        n = len(results)
+        out[arm_id] = {
+            "runner_error_rate": sum(r.errored for r in results) / n if n else None,
+            "runner_errored_trials": sum(r.errored for r in results),
+            "parse_rate": sum(r.parse_ok for r in results) / n if n else None,
+        }
+    return out
+
+
+def _h1(
+    arms: dict,
+    trials: int,
+    references: set[str],
+    use_stub: bool,
+    alpha: float,
+    model_class: str | None = None,
+) -> dict:
     """H1 verdict block for intervals.json (``metrics.h1.h1_report``)."""
     arm_ids = list(arms)
     tasks = arms[arm_ids[0]][0] if arm_ids else []
@@ -248,16 +417,28 @@ def _h1(arms: dict, trials: int, references: set[str], use_stub: bool, alpha: fl
         ]
     floor = errors.get("modal_constant")
     floor_pass = None if not floor else 1.0 - sum(floor) / len(floor)
-    return h1_report(
+    report = h1_report(
         errors,
-        _arm_classes(arm_ids, references, use_stub),
+        _arm_classes(arm_ids, references, use_stub, model_class),
         [t.severity for t in tasks],
         [t.domain for t in tasks],
         {p: load_cost_profile(p) for p in H1_PROFILES},
         floor_pass,
         trials=trials,
         alpha=alpha,
+        arm_diagnostics=_arm_diagnostics(arms),
     )
+    if not report["pairs"] and model_class == CLASS_LLM_RETRY:
+        report["status"] = (
+            "retry-assisted run: corrective retries leak the verifier's verdict, "
+            "so H1 is not tested by this run"
+        )
+    elif not report["pairs"] and model_class == CLASS_REPLAY:
+        report["status"] = (
+            "replay of stored completions: a re-score, not a run; H1 is read "
+            "from the original artifact"
+        )
+    return report
 
 
 def _paired_intervals(
@@ -266,6 +447,8 @@ def _paired_intervals(
     reference_arms: Sequence[str] = FLOOR_ARMS,
     use_stub: bool = False,
     alpha: float = 0.05,
+    model_class: str | None = None,
+    runner_label: str | None = None,
 ) -> dict:
     """Paired task-bootstrap for every pair of arms under every cost profile.
 
@@ -374,7 +557,7 @@ def _paired_intervals(
         }
 
     doc = {
-        "runner": "stub" if use_stub else "openai_compat",
+        "runner": runner_label or (RUNNER_STUB if use_stub else RUNNER_REAL),
         "unit": "task (trials clustered within task; resampling stratified by domain)",
         "statistic": "arm_a minus arm_b; total severity-weighted loss and mean error rate",
         "n_resamples": n_resamples,
@@ -396,8 +579,8 @@ def _paired_intervals(
             "the flag cannot fire."
         ),
         "families": families,
-        "arm_class": _arm_classes(arm_ids, references, use_stub),
-        "h1": _h1(arms, trials, references, use_stub, alpha),
+        "arm_class": _arm_classes(arm_ids, references, use_stub, model_class),
+        "h1": _h1(arms, trials, references, use_stub, alpha, model_class),
         "comparisons": comparisons,
     }
     if use_stub:
@@ -412,7 +595,7 @@ def _paired_intervals(
     return doc
 
 
-def _certificate(args, use_stub: bool) -> dict:
+def _certificate(args, use_stub: bool, runner_label: str | None = None) -> dict:
     """Train/eval certificate for the suite THIS run scored.
 
     Train is the seed the floor arms are fitted on (and the seed
@@ -434,7 +617,7 @@ def _certificate(args, use_stub: bool) -> dict:
         # without this, a stub run's certificate is byte-for-byte the same
         # shape a real run produces, silently undermining the "every artifact
         # carries an unmissable stub marker" guarantee.
-        "runner": "stub" if use_stub else "openai_compat",
+        "runner": runner_label or (RUNNER_STUB if use_stub else RUNNER_REAL),
         "train_seed": TRAIN_SEED,
         "eval_seed": args.seed,
         "train_tasks": len(train),
@@ -541,7 +724,13 @@ def _honest_limits(use_stub: bool, max_steps: int) -> list[str]:
             "Set LOSSBENCH_API_KEY for real inference.",
         )
     else:
-        limits.insert(1, "single run, one seed; parse failures count as misses")
+        limits.insert(
+            1,
+            "single run, one seed; parse failures count as misses, and so do "
+            "provider failures that survive the retries (per-arm "
+            "runner_error_rate and parse_rate are in the H1 block of "
+            "intervals.json)",
+        )
     if max_steps > 1:
         limits.insert(
             1,
@@ -594,7 +783,7 @@ def _fmt_ci(ci: list[float]) -> str:
     return f"[{ci[0]:.4f}, {ci[1]:.4f}]"
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("artifacts"))
     parser.add_argument("--seed", type=int, default=7)
@@ -623,9 +812,48 @@ def main() -> None:
         help="hard USD ceiling for the whole run; 0 means unlimited",
     )
     parser.add_argument("--base-url", default=None, help="OpenAI-compatible endpoint")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--price",
+        action="append",
+        default=[],
+        metavar="MODEL=IN,OUT",
+        help=(
+            "price of one model in USD per 1M prompt,completion tokens; "
+            "repeat per model. Required for every model when --max-cost is set"
+        ),
+    )
+    parser.add_argument(
+        "--unmetered",
+        action="store_true",
+        help="real run against an endpoint that costs nothing: no spend ceiling",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="sampling temperature sent to the endpoint (default: not sent)",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=DEFAULT_MAX_TOKENS,
+        help="completion token cap sent with every call",
+    )
+    parser.add_argument(
+        "--replay-completions",
+        type=Path,
+        default=None,
+        metavar="COMPLETIONS_JSONL",
+        help=(
+            "re-score a real run from its completions.jsonl with zero calls; "
+            "the output is labelled `replay` and is never H1 evidence"
+        ),
+    )
+    args = parser.parse_args(argv)
     if args.max_steps < 1:
         parser.error("--max-steps must be >= 1")
+    if args.max_tokens < 1:
+        parser.error("--max-tokens must be >= 1")
     model_ids = (
         [m.strip() for m in args.models.split(",") if m.strip()]
         if args.models
@@ -634,8 +862,43 @@ def main() -> None:
     clash = sorted(set(model_ids) & set(FLOOR_ARMS))
     if clash:
         parser.error(f"model ids collide with reserved floor arm names: {clash}")
-    use_stub = "LOSSBENCH_API_KEY" not in os.environ
-    runner_slug = "stub" if use_stub else "openai_compat"
+    if args.replay_completions is not None:
+        mode = RUNNER_REPLAY
+    elif "LOSSBENCH_API_KEY" in os.environ:
+        mode = RUNNER_REAL
+    else:
+        mode = RUNNER_STUB
+    use_stub = mode == RUNNER_STUB
+    runner_slug = mode
+    try:
+        prices = parse_prices(args.price)
+    except ValueError as exc:
+        parser.error(str(exc))
+    base_url = args.base_url or os.environ.get("LOSSBENCH_BASE_URL")
+    replay = None
+    if mode == RUNNER_REAL:
+        refusals = real_run_refusals(
+            model_ids, bool(args.models), prices, args.max_cost, args.unmetered, base_url
+        )
+        if refusals:
+            parser.error("refusing to start a real run:\n  - " + "\n  - ".join(refusals))
+    elif mode == RUNNER_REPLAY:
+        if not args.models:
+            parser.error("--replay-completions needs --models (the arms to re-score)")
+        replay = ReplaySource(args.replay_completions)
+        absent = [m for m in model_ids if m not in replay.arms()]
+        if absent or replay.problems:
+            parser.error(
+                f"cannot replay {args.replay_completions}: "
+                f"arms not in the file {absent}; {replay.problems[:3]}"
+            )
+    if mode == RUNNER_REAL:
+        model_class = CLASS_LLM if args.max_steps == 1 else CLASS_LLM_RETRY
+    else:
+        model_class = CLASS_REPLAY if mode == RUNNER_REPLAY else None
+    sampling: dict = {"max_tokens": args.max_tokens}
+    if args.temperature is not None:
+        sampling["temperature"] = args.temperature
     # Seconds-precision timestamp, not just a date: two invocations with the
     # same seed/max_steps on the same day must not collide on run_dir and
     # silently share (and re-append to) one workload.duckdb.
@@ -670,9 +933,43 @@ def main() -> None:
         "bootstrap": {"min_n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
         **_provenance(),
     }
+    log = None
+    if mode == RUNNER_REAL:
+        log = CompletionLog(run_dir / COMPLETIONS_FILE)
+        # What was asked of which endpoint. No credential is written: the
+        # URL is stripped of userinfo and query, and the key never leaves
+        # the environment. provider_model_ids and the completions hash are
+        # filled in when the run ends (the file is rewritten below).
+        runconfig["endpoint"] = {
+            "base_url": _public_url(base_url),
+            "requested_model_ids": {m: m for m in model_ids},
+            "provider_model_ids": {},
+            "temperature": args.temperature,
+            "temperature_note": (
+                "null means no temperature was sent and the endpoint's default applied"
+            ),
+            "max_tokens": args.max_tokens,
+            "prices_usd_per_1m_tokens": {
+                m: {"prompt": prices[m][0], "completion": prices[m][1]}
+                for m in model_ids
+                if m in prices
+            },
+            "max_cost_usd": args.max_cost if args.max_cost > 0.0 else None,
+            "unmetered": bool(args.unmetered),
+            "completions": {"file": COMPLETIONS_FILE, "status": "run in progress"},
+        }
+    elif mode == RUNNER_REPLAY:
+        runconfig["replay"] = {
+            "completions_sha256": replay.sha256,
+            "n_records": len(replay),
+            "note": (
+                "re-score of stored completions; no endpoint was called and "
+                "this directory is not a real-inference artifact"
+            ),
+        }
     (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
 
-    tracker = None if use_stub else BudgetTracker(args.max_cost)
+    tracker = BudgetTracker(args.max_cost) if mode == RUNNER_REAL else None
     ledger = AuditLedger(str(run_dir / "workload.duckdb"))
 
     model_rows = []
@@ -706,10 +1003,14 @@ def main() -> None:
                 args.seed,
                 args.n_tasks,
                 args.trials,
-                use_stub,
+                mode,
                 max_steps=args.max_steps,
                 tracker=tracker,
-                base_url=args.base_url,
+                base_url=base_url,
+                prices=prices,
+                sampling=sampling,
+                log=log,
+                replay=replay,
             )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
@@ -749,7 +1050,32 @@ def main() -> None:
         }
         for arm_id, (tasks, results) in arms.items()
     }
-    intervals = _paired_intervals(arms, args.trials, FLOOR_ARMS, use_stub)
+    if replay is not None and (replay.problems or replay.unserved()):
+        # The harness records a runner exception as a provider failure, so an
+        # unfaithful replay would otherwise be scored and written as a result.
+        raise SystemExit(
+            f"replay does not reproduce the recorded run: {len(replay.problems)} "
+            f"calls had no faithful record ({replay.problems[:3]}), "
+            f"{replay.unserved()} recorded calls were never requested. "
+            "Check --seed, --n-tasks, --trials, --max-steps and --models."
+        )
+    if log is not None:
+        runconfig["endpoint"]["provider_model_ids"] = {
+            m: log.provider_models(m) for m in model_ids if m in arms
+        }
+        runconfig["endpoint"]["completions"] = {
+            "file": COMPLETIONS_FILE,
+            "sha256": log.sha256(),
+            "n_calls": log.n_calls,
+            "n_provider_errors": log.n_errors,
+            "status": "complete" if budget_abort_msg is None else "budget-aborted",
+        }
+        runconfig["endpoint"]["spend_usd"] = tracker.spent
+        (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
+    intervals = _paired_intervals(
+        arms, args.trials, FLOOR_ARMS, use_stub,
+        model_class=model_class, runner_label=runner_slug,
+    )
     pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
     floor_section = {
         "id": "floors",
@@ -806,16 +1132,16 @@ def main() -> None:
         extra_sections=[floor_section, interval_section],
     )
 
-    certificate = _certificate(args, use_stub)
+    certificate = _certificate(args, use_stub, runner_slug)
     # partial is true for a stub run (always) OR a real run that a BudgetExceeded
     # abort cut short (model_rows has fewer entries than model_ids) -- either
     # way this is not a complete, final result and must not render as one.
-    is_partial = use_stub or budget_abort_msg is not None
+    is_partial = use_stub or budget_abort_msg is not None or mode == RUNNER_REPLAY
     leaderboard_doc: dict = {
         "generated_at": report["metadata"]["generated_at"],
         "suite": "finance-v1",
         "cost_model": args.cost_model,
-        "runner": "stub" if use_stub else "openai_compat",
+        "runner": runner_slug,
         "partial": is_partial,
         "seed": args.seed,
         "n_tasks": args.n_tasks,
@@ -845,6 +1171,12 @@ def main() -> None:
     elif budget_abort_msg is not None:
         leaderboard_doc["banner"] = "PARTIAL RUN — BUDGET-ABORTED"
         leaderboard_doc["partial_note"] = budget_abort_msg
+    elif mode == RUNNER_REPLAY:
+        leaderboard_doc["banner"] = "REPLAY OF STORED COMPLETIONS — NOT A NEW RUN"
+        leaderboard_doc["partial_note"] = (
+            "Re-scored from a completions file with zero calls. It checks that "
+            "stored completions give the stored scores; cite the original run."
+        )
     (run_dir / "leaderboard.json").write_text(json.dumps(leaderboard_doc, indent=2))
     (run_dir / "report.md").write_text(markdown)
     (run_dir / "intervals.json").write_text(json.dumps(intervals, indent=2))
