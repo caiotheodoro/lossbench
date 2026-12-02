@@ -115,3 +115,32 @@ def test_docs_do_not_assert_the_unmeasured_hypothesis():
     assert "We show" not in paper
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "results-v0.1.0" not in readme
+
+
+def test_the_readme_interface_block_is_true():
+    """Every CLI verb the README names exists and the library import works."""
+    import re
+
+    from click.testing import CliRunner
+
+    import lossbench
+    from lossbench.cli.main import build_group
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    verbs_line = re.search(r"^\s*CLI\s+lossbench (\S+)\s*$", readme, re.M)
+    assert verbs_line, "README no longer has the CLI line this test reads"
+    for verb in verbs_line.group(1).split("/"):
+        result = CliRunner().invoke(build_group(), [verb, "--help"])
+        assert result.exit_code == 0, (verb, result.output)
+    import_line = re.search(r"^\s*Library\s+from lossbench import (.+?)\s*$", readme, re.M)
+    assert import_line
+    for name in import_line.group(1).split(","):
+        assert hasattr(lossbench, name.strip()), name
+    assert "no authentication" in readme
+    assert (ROOT / "SECURITY.md").exists()
+
+
+def test_the_published_blog_does_not_state_a_measured_divergence():
+    blog = (ROOT / "docs" / "blog" / "why-lossbench-significant.md").read_text(encoding="utf-8")
+    assert "our measured divergence is" not in blog
+    assert "flips the best model in a majority of studied cases;" not in blog
