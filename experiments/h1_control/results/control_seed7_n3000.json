@@ -178,7 +178,7 @@
   "h1": {
     "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
     "evidence": "positive_control",
-    "rule": "p_flip = max(two-sided bootstrap p of the error-rate difference, two-sided bootstrap p of the loss difference) when the two point estimates have opposite signs, else 1. Holm step-down over (class-eligible pairs) x ['reconciliation', 'principal_risk']. A pair is 'supported' when any of its profiles has Holm-adjusted p_flip < alpha and both arms clear the modal floor and have >= 20 erring tasks.",
+    "rule": "p_flip = max(two-sided bootstrap p of the error-rate difference, two-sided bootstrap p of the loss difference) when the two point estimates have opposite signs, else 1. Holm step-down over (class-eligible pairs) x ['reconciliation', 'principal_risk']. A pair is 'supported' when any of its profiles has Holm-adjusted p_flip < alpha and both arms clear the modal floor and have >= 20 erring tasks. D007: no verdict for an arm whose runner error rate exceeds 0.01; the verdict must also hold with tasks on which either arm's provider call failed counted as ties; a flip under a profile is withheld when the lower-loss arm has zero observed errors at a severity and the loss interval does not clear zero by the cost of the 95% upper bound on its unobserved error count there.",
     "profiles": [
       "reconciliation",
       "principal_risk"
@@ -188,6 +188,9 @@
     ],
     "alpha": 0.05,
     "min_erring_tasks": 20,
+    "max_runner_error_rate": 0.01,
+    "runner_error_sensitivity": "not computed: no per-task runner errors given",
+    "tail_guard_alpha": 0.05,
     "modal_floor_pass_rate": 0.2476666666666667,
     "unit": "task (trials clustered within task; resampling stratified by domain)",
     "n_tasks": 3000,
@@ -293,7 +296,16 @@
             "rank_disagreement_share": 0.9997,
             "p_flip": 0.0007999200079992001,
             "p_flip_holm": 0.0015998400159984002,
-            "flip": true
+            "flip": true,
+            "flip_before_tail_guard": true,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 149.06286934724682,
+              "clears": true
+            }
           },
           "principal_risk": {
             "loss_diff": 73037.0,
@@ -306,11 +318,21 @@
             "rank_disagreement_share": 0.9997,
             "p_flip": 0.0007999200079992001,
             "p_flip_holm": 0.0015998400159984002,
-            "flip": true
+            "flip": false,
+            "flip_before_tail_guard": true,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 298125.73869449366,
+              "clears": false
+            }
           }
         },
+        "runner_error_sensitivity": null,
         "verdict": "supported",
-        "verdict_reason": "Holm-adjusted p_flip < alpha under reconciliation, principal_risk"
+        "verdict_reason": "Holm-adjusted p_flip < alpha under reconciliation"
       }
     ],
     "n_supported": 1,

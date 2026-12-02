@@ -1,6 +1,8 @@
 {
   "banner": "CONSTRUCTED-ARM NULL SIMULATION \u2014 NOT MODEL EVIDENCE",
-  "question": "how often does the H1 rule say 'supported' when no arm is more accurate?",
+  "question": "how often does the H1 rule say 'supported' when no flip is true: no arm is more accurate (first three scenarios), or the more accurate arm is also cheaper in expectation under both profiles (critical_tail scenarios)?",
+  "new_rule": "metrics.h1 with the D007 tail guard",
+  "without_tail_guard": "the same rule without the tail guard (as at D002)",
   "suite_layout": {
     "eval_seed": 7,
     "tasks": 3000,
@@ -26,6 +28,17 @@
         0.5,
         0.5
       ],
+      "expected_critical_errors_arm1": null,
+      "expected_loss_per_arm": {
+        "reconciliation": [
+          1200.94,
+          1200.94
+        ],
+        "principal_risk": [
+          110180.2,
+          110180.2
+        ]
+      },
       "per_severity_error_rates": [
         {
           "LOW": 0.115312,
@@ -51,6 +64,20 @@
         1.0842021724855044e-19,
         0.001917047281252934
       ],
+      "false_supported_without_tail_guard": 0,
+      "false_supported_without_tail_guard_rate": 0.0,
+      "false_supported_without_tail_guard_wilson95": [
+        1.0842021724855044e-19,
+        0.001917047281252934
+      ],
+      "draws_with_a_flip_cell_without_tail_guard": {
+        "reconciliation": 0,
+        "principal_risk": 0
+      },
+      "draws_with_a_flip_cell_new_rule": {
+        "reconciliation": 0,
+        "principal_risk": 0
+      },
       "false_supported_old_rule": 0,
       "false_supported_old_rule_rate": 0.0,
       "false_supported_old_rule_wilson95": [
@@ -70,6 +97,17 @@
         0.1,
         0.9
       ],
+      "expected_critical_errors_arm1": null,
+      "expected_loss_per_arm": {
+        "reconciliation": [
+          344.812,
+          2057.068
+        ],
+        "principal_risk": [
+          22907.56,
+          197452.84
+        ]
+      },
       "per_severity_error_rates": [
         {
           "LOW": 0.207561,
@@ -95,6 +133,20 @@
         0.004550377435809225,
         0.012337914136224913
       ],
+      "false_supported_without_tail_guard": 15,
+      "false_supported_without_tail_guard_rate": 0.0075,
+      "false_supported_without_tail_guard_wilson95": [
+        0.004550377435809225,
+        0.012337914136224913
+      ],
+      "draws_with_a_flip_cell_without_tail_guard": {
+        "reconciliation": 15,
+        "principal_risk": 15
+      },
+      "draws_with_a_flip_cell_new_rule": {
+        "reconciliation": 15,
+        "principal_risk": 0
+      },
       "false_supported_old_rule": 36,
       "false_supported_old_rule_rate": 0.018,
       "false_supported_old_rule_wilson95": [
@@ -117,6 +169,23 @@
         0.7,
         0.9
       ],
+      "expected_critical_errors_arm1": null,
+      "expected_loss_per_arm": {
+        "reconciliation": [
+          344.812,
+          772.876,
+          1200.94,
+          1629.004,
+          2057.068
+        ],
+        "principal_risk": [
+          22907.56,
+          66543.88,
+          110180.2,
+          153816.52,
+          197452.84
+        ]
+      },
       "per_severity_error_rates": [
         {
           "LOW": 0.207561,
@@ -157,12 +226,26 @@
         0.101833
       ],
       "draws": 2000,
-      "false_supported_new_rule": 18,
-      "false_supported_new_rule_rate": 0.009,
+      "false_supported_new_rule": 16,
+      "false_supported_new_rule_rate": 0.008,
       "false_supported_new_rule_wilson95": [
+        0.0049302968532159265,
+        0.012956077671536958
+      ],
+      "false_supported_without_tail_guard": 18,
+      "false_supported_without_tail_guard_rate": 0.009,
+      "false_supported_without_tail_guard_wilson95": [
         0.005700499728577407,
         0.014182040701612969
       ],
+      "draws_with_a_flip_cell_without_tail_guard": {
+        "reconciliation": 16,
+        "principal_risk": 18
+      },
+      "draws_with_a_flip_cell_new_rule": {
+        "reconciliation": 16,
+        "principal_risk": 0
+      },
       "false_supported_old_rule": 262,
       "false_supported_old_rule_rate": 0.131,
       "false_supported_old_rule_wilson95": [
@@ -172,8 +255,140 @@
       "draws_with_a_power_gated_pair": 0,
       "cross_checked_against_h1_report": 20,
       "cross_check_mismatches": 0
+    },
+    {
+      "scenario": "critical_tail_lambda1",
+      "arms": 2,
+      "pairs": 1,
+      "family_size": 2,
+      "share_of_errors_on_high": null,
+      "expected_critical_errors_arm1": 1.0,
+      "expected_loss_per_arm": {
+        "reconciliation": [
+          1620.0,
+          1690.0
+        ],
+        "principal_risk": [
+          151100.0,
+          205700.0
+        ]
+      },
+      "per_severity_error_rates": [
+        {
+          "LOW": 0.105597,
+          "MEDIUM": 0.114811,
+          "HIGH": 0.171821,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.739176,
+          "MEDIUM": 0.574053,
+          "HIGH": 0.114548,
+          "CRITICAL": 0.003236
+        }
+      ],
+      "expected_error_rate_per_arm": [
+        0.116667,
+        0.433667
+      ],
+      "draws": 2000,
+      "false_supported_new_rule": 0,
+      "false_supported_new_rule_rate": 0.0,
+      "false_supported_new_rule_wilson95": [
+        1.0842021724855044e-19,
+        0.001917047281252934
+      ],
+      "false_supported_without_tail_guard": 574,
+      "false_supported_without_tail_guard_rate": 0.287,
+      "false_supported_without_tail_guard_wilson95": [
+        0.2675978783634713,
+        0.3072187837783423
+      ],
+      "draws_with_a_flip_cell_without_tail_guard": {
+        "reconciliation": 14,
+        "principal_risk": 574
+      },
+      "draws_with_a_flip_cell_new_rule": {
+        "reconciliation": 0,
+        "principal_risk": 0
+      },
+      "false_supported_old_rule": 574,
+      "false_supported_old_rule_rate": 0.287,
+      "false_supported_old_rule_wilson95": [
+        0.2675978783634713,
+        0.3072187837783423
+      ],
+      "draws_with_a_power_gated_pair": 0,
+      "cross_checked_against_h1_report": 20,
+      "cross_check_mismatches": 0
+    },
+    {
+      "scenario": "critical_tail_lambda3",
+      "arms": 2,
+      "pairs": 1,
+      "family_size": 2,
+      "share_of_errors_on_high": null,
+      "expected_critical_errors_arm1": 3.0,
+      "expected_loss_per_arm": {
+        "reconciliation": [
+          1620.0,
+          1790.0
+        ],
+        "principal_risk": [
+          151100.0,
+          405700.0
+        ]
+      },
+      "per_severity_error_rates": [
+        {
+          "LOW": 0.105597,
+          "MEDIUM": 0.114811,
+          "HIGH": 0.171821,
+          "CRITICAL": 0.0
+        },
+        {
+          "LOW": 0.739176,
+          "MEDIUM": 0.574053,
+          "HIGH": 0.114548,
+          "CRITICAL": 0.009709
+        }
+      ],
+      "expected_error_rate_per_arm": [
+        0.116667,
+        0.434333
+      ],
+      "draws": 2000,
+      "false_supported_new_rule": 2,
+      "false_supported_new_rule_rate": 0.001,
+      "false_supported_new_rule_wilson95": [
+        0.0002742789176520342,
+        0.003638934269038394
+      ],
+      "false_supported_without_tail_guard": 88,
+      "false_supported_without_tail_guard_rate": 0.044,
+      "false_supported_without_tail_guard_wilson95": [
+        0.03585182041641652,
+        0.05389652670408614
+      ],
+      "draws_with_a_flip_cell_without_tail_guard": {
+        "reconciliation": 5,
+        "principal_risk": 86
+      },
+      "draws_with_a_flip_cell_new_rule": {
+        "reconciliation": 2,
+        "principal_risk": 0
+      },
+      "false_supported_old_rule": 88,
+      "false_supported_old_rule_rate": 0.044,
+      "false_supported_old_rule_wilson95": [
+        0.03585182041641652,
+        0.05389652670408614
+      ],
+      "draws_with_a_power_gated_pair": 0,
+      "cross_checked_against_h1_report": 20,
+      "cross_check_mismatches": 0
     }
   ],
-  "max_wilson95_upper_new_rule": 0.014182040701612969,
+  "max_wilson95_upper_new_rule": 0.012956077671536958,
   "passes_5pct": true
 }

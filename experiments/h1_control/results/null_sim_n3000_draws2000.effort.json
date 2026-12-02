@@ -1,8 +1,8 @@
 {
   "result_file": "null_sim_n3000_draws2000.json",
   "provenance": "observed (OS counters for this process); nothing here is estimated",
-  "total_wall_s": 1246.398,
-  "total_cpu_s": 1171.227,
+  "total_wall_s": 534.22,
+  "total_cpu_s": 2026.077,
   "peak_rss_mb": 737.5,
   "cpu_count": 8,
   "gpu": "none (nvidia-smi not on PATH); not used",
@@ -16,33 +16,49 @@
   "stages": [
     {
       "stage": "layout_and_indices",
-      "wall_s": 3.675,
-      "cpu_s": 1.141,
-      "peak_rss_mb_so_far": 518.7,
-      "loadavg_1m_at_start": 27.39
+      "wall_s": 0.757,
+      "cpu_s": 0.757,
+      "peak_rss_mb_so_far": 518.9,
+      "loadavg_1m_at_start": 2.77
     },
     {
       "stage": "simulate:two_arm_identical",
-      "wall_s": 171.826,
-      "cpu_s": 243.03,
+      "wall_s": 52.526,
+      "cpu_s": 261.552,
       "peak_rss_mb_so_far": 729.7,
-      "loadavg_1m_at_start": 27.44,
+      "loadavg_1m_at_start": 2.77,
       "draws": 2000
     },
     {
       "stage": "simulate:two_arm_equal_accuracy",
-      "wall_s": 185.174,
-      "cpu_s": 261.836,
-      "peak_rss_mb_so_far": 729.8,
-      "loadavg_1m_at_start": 32.0,
+      "wall_s": 83.564,
+      "cpu_s": 318.535,
+      "peak_rss_mb_so_far": 729.9,
+      "loadavg_1m_at_start": 6.47,
       "draws": 2000
     },
     {
       "stage": "simulate:five_arm_equal_accuracy",
-      "wall_s": 885.705,
-      "cpu_s": 665.201,
+      "wall_s": 280.916,
+      "cpu_s": 814.536,
       "peak_rss_mb_so_far": 737.5,
-      "loadavg_1m_at_start": 36.64,
+      "loadavg_1m_at_start": 11.98,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:critical_tail_lambda1",
+      "wall_s": 59.425,
+      "cpu_s": 315.05,
+      "peak_rss_mb_so_far": 737.5,
+      "loadavg_1m_at_start": 7.48,
+      "draws": 2000
+    },
+    {
+      "stage": "simulate:critical_tail_lambda3",
+      "wall_s": 57.03,
+      "cpu_s": 315.639,
+      "peak_rss_mb_so_far": 737.5,
+      "loadavg_1m_at_start": 7.79,
       "draws": 2000
     }
   ]

@@ -45,11 +45,19 @@ Result, `results/control_seed7_n3000.json`:
 | Loss, `principal_risk` | +73,037 | 53,014 to 94,019 | 0.0002 |
 
 `p_flip` is 0.0008 under both profiles, 0.0016 after Holm over the family of
-2. Verdict: `supported`. The more accurate arm makes 163 fewer LOW errors
-and 73 more HIGH errors, which is the mixed-sign pattern a flip needs.
+2. Verdict: `supported`, under `reconciliation` only. The more accurate arm
+makes 163 fewer LOW errors and 73 more HIGH errors, which is the mixed-sign
+pattern a flip needs.
 
-Neither arm errs on a CRITICAL task, so this control says nothing about the
-band that dominates `principal_risk`.
+Neither arm errs on a CRITICAL task. Since D007 the tail guard applies: the
+cheaper arm's 309 error-free CRITICAL tasks bound its expected CRITICAL
+errors at 2.98, which is 149 under `reconciliation` and 298,126 under
+`principal_risk`. The `reconciliation` interval clears its margin (515.6 >
+149) and the flip counts. The `principal_risk` interval does not (53,014 <
+298,126) and that cell is withheld (`flip: false`,
+`flip_before_tail_guard: true`). Before D007 this control was reported as
+`supported` under both profiles; the `principal_risk` half rested on a band
+neither arm was observed in.
 
 ### Control plane
 
@@ -91,25 +99,45 @@ to models.
 
 ## Null simulation (`null_sim.py`)
 
-Arms with equal expected accuracy are drawn 2,000 times per scenario on the
+Arms for which no flip is true are drawn 2,000 times per scenario on the
 seed-7 layout (3,000 tasks) and scored with the pipeline's own resample
-indices. "Old rule" is the flag the H1 block replaces.
+indices. In the first three scenarios the arms have equal expected accuracy.
+In the two `critical_tail` scenarios (D007) arm A is more accurate and also
+cheaper in expectation under both profiles, but arm B's `principal_risk`
+loss is carried by an expected 1 or 3 CRITICAL errors; in a draw where B
+makes none, B looks cheaper by about 45,000.
+
+Each draw is scored by the current rule, by the same rule without the D007
+tail guard, and by the flag the H1 block replaced ("old rule").
 
 Result, `results/null_sim_n3000_draws2000.json`. A draw counts when any
 pair is called a flip:
 
-| Scenario | Tests in family | New rule | Wilson 95% | Old rule | Wilson 95% |
-|---|---|---|---|---|---|
-| Two identical arms | 2 | 0 / 2,000 | 0 to 0.19% | 0 / 2,000 | 0 to 0.19% |
-| Two arms, equal accuracy, opposite LOW/HIGH mix | 2 | 15 / 2,000 (0.75%) | 0.46% to 1.23% | 36 / 2,000 (1.80%) | 1.30% to 2.48% |
-| Five arms, equal accuracy, graded mix | 20 | 18 / 2,000 (0.90%) | 0.57% to 1.42% | 262 / 2,000 (13.10%) | 11.69% to 14.65% |
+| Scenario | Tests in family | Current rule | Wilson 95% | Without tail guard | Wilson 95% | Old rule |
+|---|---|---|---|---|---|---|
+| Two identical arms | 2 | 0 / 2,000 | 0 to 0.19% | 0 / 2,000 | 0 to 0.19% | 0 / 2,000 |
+| Two arms, equal accuracy, opposite LOW/HIGH mix | 2 | 15 / 2,000 (0.75%) | 0.46% to 1.23% | 15 / 2,000 (0.75%) | 0.46% to 1.23% | 36 / 2,000 (1.80%) |
+| Five arms, equal accuracy, graded mix | 20 | 16 / 2,000 (0.80%) | 0.49% to 1.30% | 18 / 2,000 (0.90%) | 0.57% to 1.42% | 262 / 2,000 (13.10%) |
+| CRITICAL tail, B expects 1 CRITICAL error | 2 | 0 / 2,000 | 0 to 0.19% | 574 / 2,000 (28.70%) | 26.76% to 30.72% | 574 / 2,000 |
+| CRITICAL tail, B expects 3 CRITICAL errors | 2 | 2 / 2,000 (0.10%) | 0.03% to 0.36% | 88 / 2,000 (4.40%) | 3.59% to 5.39% | 88 / 2,000 |
 
-The criterion fixed in D004 (upper bound at most 5%) is met in all three.
-The first 20 draws of each scenario were also run through `h1_report`
-itself: 0 mismatches in 60.
+The criterion fixed in D004 (upper bound at most 5%) is met by the current
+rule in all five. Without the tail guard it fails in both tail scenarios:
+that is the defect D007 closes. The first 20 draws of each scenario were
+also run through `h1_report` itself: 0 mismatches in 100.
 
-Limits: three scenarios, one error budget (about 10% error rate), one suite
-layout, and a fixed set of resample indices (as in a real run). The rule is
+What the tail guard costs. The guard withheld every `principal_risk` flip
+cell in these scenarios (15, 18, 574 and 86 draws had one without the
+guard; 0 with it), because in each the cheaper arm had made no CRITICAL
+error.
+On this layout a `principal_risk` flip counts only if the cheaper arm was
+seen to err on a CRITICAL task, or the interval clears about 298,000.
+`reconciliation` is unaffected when the gap is above about 149.
+
+Limits: five scenarios, one suite layout, a fixed set of resample indices
+(as in a real run), and two tail rates chosen by hand. The tail scenarios
+test only the zero-observed case the guard is built for. An arm with one or
+two observed CRITICAL errors is not guarded and not simulated. The rule is
 conservative here, which costs power; power against a real flip was measured
 once, on the control above.
 
@@ -121,11 +149,11 @@ figure. Source: the `.effort.json` files (OS counters).
 
 | Run | Wall | CPU | Peak RSS | Data | Model size |
 |---|---|---|---|---|---|
-| Positive control | 132.6 s | 292.6 s | 884 MiB | 1,500 train rows (2.81 MB prompts, 0.12 MB labels); 3,000 eval rows (5.61 MB prompts) | `tfidf_lr` 1.53 MB pickled, 141,090 parameters over 3 domains; `flat_tree` 0.17 MB, 285 nodes |
-| Null simulation | 1,246.4 s | 1,171.2 s | 738 MiB | none (simulated errors on 3,000 task layouts) | none |
+| Positive control | 85.4 s | 316.3 s | 884 MiB | 1,500 train rows (2.81 MB prompts, 0.12 MB labels); 3,000 eval rows (5.61 MB prompts) | `tfidf_lr` 1.53 MB pickled, 141,090 parameters over 3 domains; `flat_tree` 0.17 MB, 285 nodes |
+| Null simulation (5 scenarios) | 534.2 s | 2,026.1 s | 738 MiB | none (simulated errors on 3,000 task layouts) | none |
 
 Of the control's CPU time, fitting and 3-fold out-of-fold prediction for the
-logistic regression take about 90% (265 of 293 CPU-s). Zero model calls, zero network calls,
+logistic regression take about 91% (289 of 316 CPU-s). Zero model calls, zero network calls,
 0 USD, zero purchased labels, no GPU.
 
 ## What the real run needs
@@ -141,7 +169,7 @@ Protocol: D005. Not executed; no key or GPU is available here.
 | External cost | 3.13 x price_in + completion_M x price_out; about 4.3 USD at 1 and 4 USD per million | estimated; no price was verified |
 | Wall-clock for calls | about 8.3 h sequential at 5 s per call | estimated; the latency is assumed |
 | GPU | none for a hosted endpoint; one GPU that can serve the chosen models if self-hosted | not measured |
-| Scoring after the calls | 79.7 CPU-s, 126 s wall, 753 MiB peak RSS for `scripts/full_run.py` at this size (2 arms + 3 reference arms, 3,000 tasks, 1 trial, 40 comparisons) | observed on a stub run, which makes no calls |
+| Scoring after the calls | 53.9 CPU-s, 44.5 s wall, 753 MiB peak RSS for `scripts/full_run.py` at this size (2 arms + 3 reference arms, 3,000 tasks, 1 trial, 40 comparisons) | observed on a stub run, which makes no calls and keeps no completions; the 3,000-task scripted-endpoint run in `tests/test_paid_run_provenance.py` peaked at 998 MiB for the whole test process, so allow 1 GiB |
 | Labels | 0; gold comes from the generator | exact |
 
 The cost row is an example, not a quote. No provider price was read by

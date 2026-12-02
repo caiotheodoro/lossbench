@@ -7,6 +7,44 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed (instrument validity; these change numbers)
 
+- **Provider failures could decide H1.** A call that fails after its retries
+  scores as an error, and nothing stopped a pattern of provider failures
+  from producing `supported` with `evidence: model`. A pair now gets
+  `no_verdict` when either arm's runner error rate is above 0.01, and the
+  verdict must also hold with every task on which a provider call failed
+  counted as a tie (`runner_error_sensitivity` on the pair row). The claims
+  gate rejects an artifact with an arm above the threshold
+  (`docs/DECISIONS.md` D007, which supersedes D006's "reported and not
+  gated on").
+- **A `principal_risk` flip could rest on a CRITICAL band the cheaper arm
+  was never seen to err in.** The task bootstrap gives such a band zero
+  variance. With an arm expecting one CRITICAL error, the rule called a
+  false flip in 574 of 2,000 simulated runs. A flip under a profile now
+  counts only if the loss interval clears zero by the cost of the exact 95%
+  upper bound on the cheaper arm's error count in every band where it made
+  none; a withheld flip is `no_verdict`. With the guard: 0 of 2,000, and 2
+  of 2,000 at three expected CRITICAL errors
+  (`experiments/h1_control/results/null_sim_n3000_draws2000.json`). The
+  positive control stays `supported` under `reconciliation`; its
+  `principal_risk` cell is now withheld.
+- **A completion without `usage` was thrown away, sent three times, scored
+  as an error and charged nothing.** It is now kept, sent once, and charged
+  an upper bound (prompt bytes + 64 prompt tokens, `max_tokens` completion
+  tokens), so `--max-cost` fires. Failed attempts that may have been billed
+  (timeout, dropped connection, 5xx) are charged the same bound; a 4xx
+  rejection is charged nothing and, except 408/409/429, is not retried.
+  `runconfig.endpoint` records `spend_upper_bound_part_usd`,
+  `n_completions_without_usage` and `n_possibly_billed_failures`. Spend
+  figures for a run with failed calls are higher than before.
+- **The claims gate did not count completions and read the arm declaration
+  from the working tree.** It now requires 3,000 rows per arm in
+  `completions.jsonl`, no duplicates, the recorded call count and the H1
+  block's failure counts to agree with the rows, and the `H1-RUN-MODELS:`
+  line to name the arms at the revision the run recorded.
+- **`make artifact-check` raised when `artifacts/` held more than one run
+  directory, and its replay did not compare H1 pair verdicts.** It now
+  checks every run directory and, for a model-evidence artifact, compares
+  every pair row with a re-score of the stored completions.
 - **`--max-cost` never fired for a model without a registry price, and the
   registry prices were 1,000 times too high.** An unpriced model id was
   charged 0, so a 1,800-call probe under `--max-cost 0.01` reported $0.00
@@ -126,9 +164,9 @@ All notable changes to this project are documented here. The format is based on
   the point differences have opposite signs; Holm over the family; gates on
   the modal floor and on 20 erring tasks per arm. Floors, the ceiling and the
   stub are `ineligible`, so a stub run reports "H1 is not tested by this
-  run". In simulation with equal-accuracy arms the rule called a flip in at
-  most 0.9% of runs (Wilson upper bound 1.42%) where the flag it replaces
-  did so in 13.1% with five arms
+  run". In simulation with equal-accuracy arms the rule (as amended by
+  D007) called a flip in at most 0.8% of runs (Wilson upper bound 1.30%)
+  where the flag it replaces did so in 13.1% with five arms
   (`experiments/h1_control/results/null_sim_n3000_draws2000.json`).
 - **Trained-local positive control** (`experiments/h1_control`, D003). Two
   scikit-learn arms scored through `EvalHarness`; the H1 rule returns
