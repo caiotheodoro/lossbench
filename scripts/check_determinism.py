@@ -51,8 +51,69 @@ def _normalized(text: str) -> str:
     )
 
 
+# Files whose bytes legitimately differ between two runs of one configuration.
+BINARY_RUNTIME_FILES = frozenset({"workload.duckdb"})
+# runconfig.json keys that describe when and where a run happened, not what
+# it computed. The lock hash is checked against uv.lock by check_artifact.
+RUNCONFIG_RUNTIME_KEYS = frozenset({"run_id", "git_revision", "git_dirty", "uv_lock_sha256"})
+
+
+def _files(run_dir: Path) -> set[str]:
+    return {
+        p.relative_to(run_dir).as_posix()
+        for p in run_dir.rglob("*")
+        if p.is_file() and p.name not in BINARY_RUNTIME_FILES
+    }
+
+
+def _runconfig(run_dir: Path) -> dict:
+    doc = json.loads((run_dir / "runconfig.json").read_text())
+    return {k: v for k, v in doc.items() if k not in RUNCONFIG_RUNTIME_KEYS}
+
+
 def compare(a_dir: Path, b_dir: Path) -> bool:
+    """Every file in the two run directories must agree.
+
+    The file sets must be equal (a card or file present on one side only is
+    a violation), every model card must be byte-identical, and runconfig.json
+    must agree outside its runtime keys. Before this, model cards and
+    runconfig were not read, so an edited committed card passed the gate.
+    """
     ok = True
+    a_files, b_files = _files(a_dir), _files(b_dir)
+    if a_files != b_files:
+        print(
+            "file sets differ: only in first "
+            f"{sorted(a_files - b_files)}, only in second {sorted(b_files - a_files)}"
+        )
+        ok = False
+    else:
+        print(f"file set: identical ({len(a_files)} files)")
+    cards = sorted(n for n in a_files & b_files if n.startswith("model_cards/"))
+    bad_cards = [
+        n
+        for n in cards
+        if _normalized((a_dir / n).read_text()) != _normalized((b_dir / n).read_text())
+    ]
+    if bad_cards:
+        print(f"determinism violation in model cards: {bad_cards}")
+        ok = False
+    else:
+        print(f"model cards: {len(cards)} byte-identical")
+    if _runconfig(a_dir) != _runconfig(b_dir):
+        print("runconfig.json differs beyond runtime keys")
+        ok = False
+    else:
+        print("runconfig.json: identical modulo runtime keys")
+    handled = {"report.md", "contamination_certificate.json", "intervals.json",
+               "leaderboard.json", "runconfig.json", *cards}
+    unchecked = sorted((a_files & b_files) - handled)
+    for name in unchecked:
+        if (a_dir / name).read_bytes() != (b_dir / name).read_bytes():
+            print(f"determinism violation in {name}")
+            ok = False
+        else:
+            print(f"{name}: byte-identical")
     for name in ("report.md", "contamination_certificate.json", "intervals.json"):
         a = _normalized((a_dir / name).read_text())
         b = _normalized((b_dir / name).read_text())
