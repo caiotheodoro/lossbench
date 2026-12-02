@@ -69,3 +69,19 @@ def test_the_committed_power_file_is_labelled_and_complete():
         assert 0 <= row["supported"] <= 100
         lo, hi = row["supported_wilson95"]
         assert lo - 1e-9 <= row["supported_rate"] <= hi + 1e-9
+
+
+def test_c14_states_the_gap_in_overall_pass_rate_points():
+    """D011: `gap` is on LOW+HIGH tasks; C14 must quote overall points."""
+    cells = json.loads(RESULT.read_text())["cells"]
+    points = sorted(
+        {round((c["expected_errors_per_arm"][1] - c["expected_errors_per_arm"][0]) / 30, 2)
+         for c in cells}
+    )
+    assert points == [0.61, 1.21, 2.43]
+    claims = (REPO / "docs/CLAIMS.md").read_text()
+    c14 = next(line for line in claims.splitlines() if line.startswith("| C14 |"))
+    assert "2.43 points of overall pass rate" in c14 and "1.21 points or less" in c14
+    assert "four accuracy points" not in c14
+    readme = (REPO / "experiments/h1_control/README.md").read_text()
+    assert "0.61, 1.21 and 2.43" in readme

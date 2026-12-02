@@ -9,7 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))  # scripts/ is not installed
 
-from lossbench.eval.h1_protocol import declared_models  # noqa: E402
+from lossbench.eval.h1_protocol import declared_models_at_revision  # noqa: E402
 from scripts import check_artifact  # noqa: E402
 
 SMOKE = REPO / "experiments/local_llm/results/smoke-seed101-2026-12-02"
@@ -23,7 +23,13 @@ def _runconfig() -> dict:
 def test_the_smoke_ran_the_declared_arms_from_the_declaring_commit():
     config = _runconfig()
     assert config["model_ids"] == ARMS
-    assert declared_models((REPO / "docs/DECISIONS.md").read_text()) == ARMS
+    # The arms the smoke ran are the ones declared at the commit it ran from
+    # (D009). D011 later replaced one of them, so the working tree's last
+    # declaration is no longer this pair.
+    declared, problem = declared_models_at_revision(REPO, config["git_revision"])
+    if problem is None:  # the commit is unreadable in a shallow or exported tree
+        assert declared == ARMS
+    assert config.get("prompt_version", 1) == 1  # recorded before D011
     assert config["git_dirty"] is False
     assert config["seed"] == 101 and config["n_tasks"] == 120 and config["trials"] == 1
     endpoint = config["endpoint"]

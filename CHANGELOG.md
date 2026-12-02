@@ -5,6 +5,25 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 3 of the quality campaign (2026-12-02)
+
+- **Prompt version 2** (`docs/DECISIONS.md` D011). The reconciliation prompt
+  now prints the verifier's checks in order, with the 0.01 amount tolerance
+  and the value-date rule, and every answer template shows enum values in
+  double quotes. Version 1 is still rendered byte for byte with
+  `LOSSBENCH_PROMPT_VERSION=1`; `runconfig.json` records `prompt_version`.
+  The scorer is unchanged.
+- **Power figure corrected.** C14 and the power README said "four accuracy
+  points"; the gap is 2.43 points of overall pass rate. A test derives it.
+- **Replacement arm declared** for the failed Qwen 3B arm:
+  `llama-3.2-3b-instruct-q4_k_m` (D011).
+- **Checkpointed local runs.** `experiments/local_llm/serve.py --cache`
+  stores temperature-0 responses; `prefetch.py` fills the cache and can be
+  stopped and restarted; `repeat_check.py` regenerates a fixed sample.
+- **H1 validity annex** (`python -m lossbench.scoring.h1_validity RUN_DIR`):
+  strict and representation-lenient readings side by side, the D002 rule on
+  both, and the lookup comparator in the same table. Never the verdict.
+
 ### Round 1 of the quality campaign (2026-12-02)
 
 - **The policy engine no longer reads an unknown severity as LOW.**

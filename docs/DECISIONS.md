@@ -593,3 +593,139 @@ and in at most 27 of 100 at two points or less.
 
 This entry changes no protocol. It declares no arms: the declaration in
 D009 stands until a replacement entry is written.
+
+## D011 (2026-12-02): instrument revision before the decisive run: prompt version 2, replacement arm, checkpointed generation, validity annex, and a corrected power figure
+
+Written before any seed-7 model call and before any call to the replacement
+arm on any lossbench prompt. H1 is `unmeasured` when this entry is written.
+The scorer, the verifiers, the gold answers, the D002 rule and the D005,
+D007 and D008 thresholds are not changed by this entry.
+
+**1. Correction to D010 and C14 (power figure).** D010's last paragraph,
+C14 and `experiments/h1_control/README.md` said the power simulation finds a
+flip "at a four-point accuracy gap". The simulation's `gap` applies to LOW
+and HIGH tasks only (1,820 of 3,000). In overall pass rate its three
+settings are 0.61, 1.21 and 2.43 points (expected errors 305.5 against
+323.7, 341.9 and 378.3 of 3,000, from the committed result file). The
+correct statement: 70 to 79 of 100 at 2.43 points with strongly skewed
+errors, at most 27 of 100 at 1.21 points or less. The earlier wording
+understated the rule's power. D010 is left as written; this paragraph is
+its correction. `tests/test_h1_power.py` now derives the figures in C14
+from the result file.
+
+**2. Prompt version 2.** Two defects of the prompt were confirmed on real
+completions by the round-1 verification of the smoke:
+
+- The reconciliation rules said only "if every field agrees ... MATCH". The
+  verifier allows an amount difference of 0.01, has a value-date rule and
+  applies its checks in a fixed order. On seed 7, 153 of 458 MATCH-gold
+  reconciliation tasks have ledger and statement amounts that differ; a
+  model that applied the printed rule was scored wrong on them.
+- The answer template listed enum values without quotes
+  (`"verdict": one of MATCH, EXCEPTION`). The 3B arm copied that form in 55
+  of 120 completions, which is not JSON. Quoting those bare words by hand
+  moves it from 31 to 51 passes of 120 and reverses the order of the two
+  arms. Format was confounded with competence, and the template invited it.
+
+Version 2 prints the reconciliation verifier's checks in its own order,
+shows every enum value in double quotes and adds one sentence asking for
+quoted strings. Nothing else moves: the INPUT block, the gold, the
+verifiers, the scorer and the other two domains' rules are the same.
+Version 1 remains renderable byte for byte (`LOSSBENCH_PROMPT_VERSION=1`)
+so the D010 smoke still replays; `runconfig.json` records `prompt_version`.
+
+What this costs, stated: every task's prompt text and prompt hash change
+(ids, inputs, gold and contamination signatures do not; the stub artifact
+is regenerated and differs only by the new `prompt_version` key); any
+dataset published before this entry carries version 1 prompts; the D010 smoke (version 1) no longer describes the prompt the
+decisive run uses, so **both** arms are smoked again under version 2 (part
+4). The scorer is as strict as before: a bare word is still no answer.
+
+This change was made after seeing train-seed completions. That is what the
+smoke is for (D005: "its only purposes are parse rate and cost per call"),
+and no seed-7 completion exists. It is still a change informed by model
+output, and a reader may weigh it as such.
+
+**3. Replacement arm.** D010 found that `qwen2.5-3b-instruct-q4_k_m` failed
+the smoke gate. D005 allows one replacement by the alternate D009 named.
+This is that replacement, and it uses up the allowance:
+
+| Id | Weights | File sha256 |
+|---|---|---|
+| `llama-3.2-3b-instruct-q4_k_m` | `bartowski/Llama-3.2-3B-Instruct-GGUF` at revision `5ab33fa94d1d04e903623ae72c95d1696f09f9e8`, `Llama-3.2-3B-Instruct-Q4_K_M.gguf`, 2,019,377,696 bytes (Hugging Face, Llama 3.2 Community License) | `6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff` |
+
+H1-RUN-MODELS: qwen2.5-1.5b-instruct-q4_k_m, llama-3.2-3b-instruct-q4_k_m
+
+The Qwen 3B arm is not brought back under version 2. It might pass now;
+running it would be a second replacement, which D005 does not allow.
+
+**4. Smoke under version 2.** Seed 101, 40 tasks per domain, both declared
+arms, 240 calls, temperature 0, `max_tokens` 96, as D005 and D009. Go only
+if both arms parse at least 95% and pass above the modal floor. If either
+fails, the attempt ends and H1 stays `unmeasured` (D005).
+
+**5. Checkpointed generation (supersedes D009 "order of work" point 2).**
+The decisive run is 6,000 calls and about 300,000 CPU-seconds on this
+machine. D009 said a run that cannot finish in one session is not committed
+partial. That stands: no partial run is committed or read. What changes is
+that the run can be stopped and continued:
+
+- `experiments/local_llm/serve.py --cache FILE` stores every temperature-0
+  response under a key made of the weights' sha256 and the request, and
+  answers an identical later request from the file.
+- Stage 1, `experiments/local_llm/prefetch.py`: for each arm, send the
+  request `full_run` will send for each of the 3,000 seed-7 tasks to a
+  caching server. One server per arm, so both arms generate at once. It
+  scores nothing and prints no completion. It may be stopped and restarted
+  any number of times; each restart is a session in the server log.
+- Stage 2, the scored run: `scripts.full_run` once, with the D005/D009
+  arguments, from a clean checkout of the commit that carries the go
+  decision, against a server that reads both cache files. A request not in
+  the cache is generated on the spot. Only this stage's artifact is read.
+- Repeat check, fixed now (`experiments/local_llm/repeat_check.py`): after
+  stage 2, 30 seed-7 requests per arm (the tasks at positions
+  `random.Random(20261202).sample(range(3000), 30)` in suite order) are
+  generated again by a fresh server with no cache, and the texts compared
+  with the cached ones. The count of differences is
+  reported. A difference does not change the artifact (the first response
+  is the record); more than 3 of 60 means the run is not repeatable from
+  the weights at this thread count and the write-up must say so.
+- No completion is read, scored or summarised before stage 2 finishes. If
+  stage 1 cannot finish, nothing is committed from it but its cost and its
+  call count, and H1 stays `unmeasured`.
+
+Every stage-1 and stage-2 call is in the server logs with wall time, CPU
+seconds, tokens, session and cache status; those logs are the effort record.
+
+**6. Validity annex (declared now, computed after).**
+`python -m lossbench.scoring.h1_validity RUN_DIR` reads the finished run and
+writes, beside the verdict: each arm's pass rate and loss under the frozen
+scorer and under a reading that changes representation only (letter case,
+quote style, string booleans and nulls, and a bare word in a value position
+put in quotes); the D002 rule applied to the lenient error vectors; the
+zero-parameter lookup comparator (C11) and the three reference arms on the
+same 3,000 tasks, in the same table; and pass rates per domain.
+
+How it is read, fixed now:
+
+- The H1 verdict is the `h1` block of `intervals.json`, from the frozen
+  scorer. The annex never replaces it.
+- A verdict is called **format robust** when the lenient reading gives the
+  same verdict word. A `supported` that is not format robust is reported as
+  format sensitive in every place that quotes it, and `docs/CLAIMS.md` then
+  says so in the H1 row.
+- The lookup comparator's pass rate and loss are printed next to the model
+  arms. If it passes more tasks than both arms (it did on the smoke), the
+  write-up says that the verdict concerns two models that are below a
+  lookup table on this suite.
+- Whatever the verdict, it is about one pair of small quantised models from
+  two families on one suite seed. `not_observed` or `no_verdict` is weak
+  evidence of absence (part 1: the rule's power is below 80% even at 2.43
+  points with strongly skewed errors).
+
+**Reversal.** Any change to parts 2 to 6 after the first seed-7 call makes
+the verdict post hoc.
+
+**Checked by.** `tests/test_prompt_v2.py`, `tests/test_local_llm_cache.py`,
+`tests/test_h1_validity.py`, `tests/test_h1_power.py`,
+`tests/test_local_smoke_evidence.py`.

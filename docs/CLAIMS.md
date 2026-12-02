@@ -37,7 +37,7 @@ that. The trained-local control under `experiments/h1_control` can only back
 | C11 | A lookup table from the signal named in the input to an answer, with no arithmetic and no fitted parameter, passes 0.72 to 0.74 of tasks with no error on a CRITICAL task (four seeds, 1,000 tasks per domain). Post hoc comparator; not a reference arm of the D005 run. | measured | `experiments/baselines/results/cheap_lookup_n3000.json`, `tests/test_cheap_lookup_comparator.py` |
 | C12 | The policy engine escalates to a human when the supplied severity is not a recognised band, and reads a band in any letter case. A request with no severity key is still LOW. | measured | `tests/test_engine_fail_closed.py` |
 | C13 | The artifact gate fails when any committed model card, the file set, a non-runtime `runconfig.json` key or the recorded lock hash differs from what HEAD produces. | measured | `tests/test_artifact_gate_coverage.py` |
-| C14 | At the D005 size the H1 rule finds a true flip between two independent constructed arms in 70 to 79 of 100 draws when the arms differ by four accuracy points with a strong concentration of errors on HIGH tasks, in at most 27 of 100 at two points or less, and in 0 of 300 with a mild concentration. Post hoc simulation; not model evidence. | control only | `experiments/h1_control/results/power_n3000_draws100.json`, `tests/test_h1_power.py` |
+| C14 | At the D005 size the H1 rule finds a true flip between two independent constructed arms in 70 to 79 of 100 draws when the arms differ by 2.43 points of overall pass rate with a strong concentration of errors on HIGH tasks, in at most 27 of 100 at 1.21 points or less, and in 0 of 300 with a mild concentration. Post hoc simulation; not model evidence. | control only | `experiments/h1_control/results/power_n3000_draws100.json`, `tests/test_h1_power.py` |
 | C15 | On the D005 smoke (train seed 101, 120 tasks, temperature 0) the 1.5B local arm parses 1.000 and passes 0.333 against a modal floor of 0.208; the 3B local arm parses 0.542 and fails the smoke gate. No seed-7 call was made. This is not H1 evidence (D010). | measured | `experiments/local_llm/results/smoke-seed101-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-2026-12-02/completions.jsonl`, `tests/test_local_smoke_evidence.py` |
 
 ## Known gaps that bound these claims
@@ -45,9 +45,13 @@ that. The trained-local control under `experiments/h1_control` can only back
 - The rule oracle scores 1.0 from the prompt's INPUT block alone, so the suite
   is solvable by a short rule program. A model's score measures whether it
   applies stated and unstated rules, not open-ended judgement.
-- The reconciliation prompt does not state every rule its verifier applies
-  (amount tolerance, value-date rule). Fixing that changes task signatures and
-  the published dataset, so it is left as a maintainer decision.
+- Until D011 the reconciliation prompt did not state every rule its verifier
+  applies (amount tolerance, value-date rule, order of the checks) and the
+  answer template listed enum values without quotes. Prompt version 2
+  (`src/lossbench/generate/prompt.py`, `tests/test_prompt_v2.py`) states the
+  rules and quotes the values. Prompt hashes changed with it; any dataset
+  published before D011 carries version 1 prompts. C15 was measured on
+  version 1.
 - Intervals resample tasks inside one suite seed. Across eval seeds 7, 101,
   777 and 2024 the modal floor moved between 0.2367 and 0.2933 (100 tasks per
   domain), which the intervals do not include.

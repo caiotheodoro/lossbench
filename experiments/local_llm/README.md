@@ -37,3 +37,36 @@ Files: `completions.jsonl` (all 240 completions; replay with
 `intervals.json`, `report.md`, `model_cards/`, `server_calls.jsonl`
 (per-call wall, CPU, tokens, load average), `full_run.log`,
 `format_audit.json`. `workload.duckdb` is not committed.
+
+## Long runs: cache, prefetch, repeat check (D011)
+
+A 3,000-task run is 6,000 calls and tens of CPU-hours. It is generated in
+a way that can be stopped and continued, and scored once.
+
+```bash
+# Stage 1. One caching server per arm; both generate at the same time.
+python experiments/local_llm/serve.py --port 18742 --threads 4 \
+    --log arm-a.calls.jsonl --cache arm-a.cache.jsonl --model ID_A=a.gguf@<sha256>
+uv run python -m experiments.local_llm.prefetch --seed 7 --n-tasks 3000 \
+    --model ID_A --base-url http://127.0.0.1:18742/v1 --max-tokens 96
+# Stop either process at any time. Start both again with the same arguments:
+# requests already answered come back from the cache file.
+
+# Stage 2. The scored run, from a clean checkout, against a server that
+# reads both cache files. A request missing from the cache is generated.
+python experiments/local_llm/serve.py --port 18741 --threads 6 --log run.calls.jsonl \
+    --cache run.cache.jsonl --cache arm-a.cache.jsonl --cache arm-b.cache.jsonl \
+    --model ID_A=a.gguf@<sha256> --model ID_B=b.gguf@<sha256>
+LOSSBENCH_API_KEY=local-no-key uv run python -m scripts.full_run --out artifacts \
+    --seed 7 --n-tasks 3000 --trials 1 --models ID_A,ID_B \
+    --base-url http://127.0.0.1:18741/v1 --unmetered --temperature 0 --max-tokens 96
+
+# Afterwards: regenerate a fixed sample of 30 requests per arm with no cache.
+uv run python -m experiments.local_llm.repeat_check --seed 7 --n-tasks 3000 \
+    --model ID_A --weights-sha256 <sha256> --base-url http://127.0.0.1:18760/v1 \
+    --max-tokens 96 --cache arm-a.cache.jsonl
+# And the validity annex, which sits beside the verdict and never replaces it.
+uv run python -m lossbench.scoring.h1_validity artifacts/<run>
+```
+
+The prefetch prints counts only. Nothing is scored before stage 2.
