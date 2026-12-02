@@ -1,6 +1,8 @@
 """Committed-artifact gate: the artifact in the tree is what HEAD produces.
 
-Checks, for the single run directory under artifacts/:
+Checks, for EVERY run directory under artifacts/ (a paid run written with
+``--out artifacts`` sits next to the stub run; requiring exactly one
+directory made this gate raise at the moment it mattered most):
 
 1. ``runconfig.git_revision`` is recorded and the run was not made from a
    dirty tree. If the revision is not in this history (a squash-merge
@@ -12,10 +14,12 @@ Checks, for the single run directory under artifacts/:
 3. For a real-inference artifact, which cannot be re-run without paying
    again: completions.jsonl matches the hash the run recorded, and re-scoring
    from it (full_run --replay-completions, zero calls) reproduces every
-   leaderboard row, every paired comparison and the per-arm H1 figures.
+   leaderboard row, every paired comparison, the per-arm H1 figures and,
+   for a run whose H1 block is model evidence, every H1 pair row including
+   its verdict.
 
 Usage: python -m scripts.check_artifact --regenerate-into <empty tmp dir>
-Exit 0 when both hold, 1 otherwise.
+Exit 0 when all hold for every run directory, 1 otherwise.
 """
 
 from __future__ import annotations
@@ -27,13 +31,29 @@ import sys
 from pathlib import Path
 
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
-from scripts.check_determinism import _run_dir, compare
+from scripts.check_determinism import _run_dir, _run_dirs, compare
 
 REPO = Path(__file__).resolve().parent.parent
 
 
+def committed_run_dirs() -> list[Path]:
+    """Every committed run directory. At least one must exist."""
+    dirs = _run_dirs(REPO / "artifacts")
+    if not dirs:
+        raise RuntimeError(f"no run directory under {REPO / 'artifacts'}")
+    return dirs
+
+
 def committed_run_dir() -> Path:
-    return _run_dir(REPO / "artifacts")
+    """The committed stub run (the regenerable pipeline artifact)."""
+    stubs = [
+        d
+        for d in committed_run_dirs()
+        if json.loads((d / "runconfig.json").read_text()).get("runner") == "stub"
+    ]
+    if len(stubs) != 1:
+        raise RuntimeError(f"expected exactly one committed stub run, found {len(stubs)}")
+    return stubs[0]
 
 
 def _git(*argv: str) -> subprocess.CompletedProcess:
@@ -96,6 +116,12 @@ def compare_replay(original: Path, replayed: Path) -> bool:
         "comparison families": int_a["families"] == int_b["families"],
         "H1 arm rows": arm_rows(int_a) == arm_rows(int_b),
     }
+    if int_a["h1"].get("evidence") == "model":
+        # The replay's own h1 block tests nothing (a replay is not a run).
+        # full_run also re-scores the replayed arms under the endpoint-arm
+        # rule so the pair rows and verdicts can be compared.
+        rescored = int_b.get("h1_rescored_for_comparison") or {}
+        checks["H1 pair rows and verdicts"] = int_a["h1"]["pairs"] == rescored.get("pairs")
     for name, same in checks.items():
         print(f"replay, {name}: {'reproduced' if same else 'DIFFER'}")
         ok = ok and same
@@ -134,7 +160,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--regenerate-into", type=Path, required=True)
     args = parser.parse_args()
-    committed = committed_run_dir()
+    results = []
+    for number, committed in enumerate(committed_run_dirs()):
+        print(f"== {committed.name}")
+        into = args.regenerate_into / f"check-{number}"
+        into.mkdir(parents=True, exist_ok=False)
+        results.append(check_one(committed, into))
+    return max(results)
+
+
+def check_one(committed: Path, into: Path) -> int:
+    """Check one committed run directory; 0 when it holds, 1 otherwise."""
     runconfig = json.loads((committed / "runconfig.json").read_text())
     status, message = revision_status(runconfig)
     print(message)
@@ -142,7 +178,7 @@ def main() -> int:
         return 1
     if runconfig.get("runner") != "stub":
         print("committed artifact is a real-inference run; re-scoring its stored completions")
-        same = check_real_artifact(committed, runconfig, args.regenerate_into)
+        same = check_real_artifact(committed, runconfig, into)
         return 0 if same and status == "ok" else 1
     if status == "unresolved":
         print(
@@ -153,7 +189,7 @@ def main() -> int:
     subprocess.run(
         [
             sys.executable, "-m", "scripts.full_run",
-            "--out", str(args.regenerate_into),
+            "--out", str(into),
             "--seed", str(runconfig["seed"]),
             "--n-tasks", str(runconfig["n_tasks"]),
             "--trials", str(runconfig["trials"]),
@@ -164,7 +200,7 @@ def main() -> int:
         check=True,
         cwd=REPO,
     )
-    same = compare(committed, _run_dir(args.regenerate_into))
+    same = compare(committed, _run_dir(into))
     return 0 if same else 1
 
 

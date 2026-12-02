@@ -42,6 +42,26 @@ Gates, per pair:
 * power: both arms need at least ``MIN_ERRING_TASKS`` erring tasks, else
   ``no_verdict``.
 
+* runner errors (docs/DECISIONS.md D007): a provider failure is scored as
+  an error, so a failure pattern can imitate a severity skew. Two guards.
+  An arm whose runner error rate is above ``MAX_RUNNER_ERROR_RATE`` gets
+  ``no_verdict``. Below it, the rule is run a second time with every task
+  on which either arm's call failed at the provider counted as a tie (zero
+  difference for both arms, which for these sign tests is the same as
+  dropping the task from both). A pair keeps ``supported`` or
+  ``not_observed`` only when both analyses give it; otherwise
+  ``no_verdict``.
+* tail (D007): a bootstrap that saw zero errors at a severity gives that
+  term zero variance. When the arm with the LOWER loss under a profile has
+  zero observed errors at a severity, a flip under that profile counts only
+  if the loss interval clears zero by ``K_s`` times the one-sided
+  ``1 - TAIL_ALPHA`` upper bound on the expected error count given zero
+  observed in ``n_s`` tasks (about three errors), summed over such
+  severities. A flip that fails this is withheld; if no other profile
+  flips the pair gets ``no_verdict``. The guard covers the zero-observed
+  case only; with one or more observed errors the interval is the
+  bootstrap's.
+
 Verdicts: ``supported``, ``not_observed``, ``no_verdict``, ``ineligible``.
 
 Severity is a fixed property of the task, so the loss difference under any
@@ -78,6 +98,11 @@ from lossbench.schema import CostProfile, Severity
 # identically and would only add a duplicate test to the family.
 H1_PROFILES = ("reconciliation", "principal_risk")
 MIN_ERRING_TASKS = 20
+# docs/DECISIONS.md D007. An arm with a higher share of trials that failed at
+# the provider (after retries) gets no verdict.
+MAX_RUNNER_ERROR_RATE = 0.01
+# One-sided level of the zero-observed tail bound (the "rule of three").
+TAIL_ALPHA = 0.05
 # Arm classes whose result can count toward H1. ``llm_endpoint`` is an
 # OpenAI-compatible endpoint (hosted or locally served).
 MODEL_CLASSES = ("llm_endpoint",)
@@ -99,8 +124,25 @@ RULE_TEXT = (
     "opposite signs, else 1. Holm step-down over (class-eligible pairs) x "
     f"{list(H1_PROFILES)}. A pair is 'supported' when any of its profiles has "
     "Holm-adjusted p_flip < alpha and both arms clear the modal floor and have "
-    f">= {MIN_ERRING_TASKS} erring tasks."
+    f">= {MIN_ERRING_TASKS} erring tasks. D007: no verdict for an arm whose runner "
+    f"error rate exceeds {MAX_RUNNER_ERROR_RATE}; the verdict must also hold with "
+    "tasks on which either arm's provider call failed counted as ties; a flip "
+    "under a profile is withheld when the lower-loss arm has zero observed errors "
+    "at a severity and the loss interval does not clear zero by the cost of the "
+    f"{1 - TAIL_ALPHA:.0%} upper bound on its unobserved error count there."
 )
+
+
+def zero_count_upper_bound(n_tasks: int, alpha: float = TAIL_ALPHA) -> float:
+    """Upper bound on the expected error count given zero errors in ``n_tasks``.
+
+    One-sided ``1 - alpha`` Clopper-Pearson bound on the rate, times
+    ``n_tasks``: ``n * (1 - alpha ** (1 / n))``, which tends to
+    ``-ln(alpha)`` (3.0 at 0.05) as n grows.
+    """
+    if n_tasks <= 0:
+        return 0.0
+    return float(n_tasks * (1.0 - alpha ** (1.0 / n_tasks)))
 
 
 def flip_p_value(
@@ -120,14 +162,22 @@ def _pair_statistics(
     trials: int,
     idx: np.ndarray,
     alpha: float,
+    keep: np.ndarray | None = None,
 ) -> dict:
+    """Paired statistics for one pair. ``keep`` (bool per task) marks the
+    tasks that count; the others contribute a zero difference for both arms
+    and are left out of the per-severity task counts."""
+    if keep is None:
+        keep = np.ones(err_a.shape[0], dtype=bool)
+    err_a = np.where(keep, err_a, 0.0)
+    err_b = np.where(keep, err_b, 0.0)
     d_err = err_a - err_b
     err_samples = _resampled(d_err, idx, mean=True)
     err_p = _two_sided_p(err_samples)
     point_err = float(d_err.mean())
     by_severity = {}
     for sev in _SEVERITIES:
-        mask = severities == sev
+        mask = (severities == sev) & keep
         d_count = np.where(mask, d_err * trials, 0.0)
         lo, hi = _interval(_resampled(d_count, idx, mean=False), alpha)
         by_severity[sev] = {
@@ -147,6 +197,25 @@ def _pair_statistics(
         loss_p = _two_sided_p(loss_samples)
         point_loss = float(d_loss.sum())
         disagree = np.count_nonzero(np.sign(loss_samples) * np.sign(err_samples) < 0)
+        # Tail guard (D007). The arm with the lower loss is the one whose
+        # unobserved errors would shrink or reverse the difference.
+        lower = None if point_loss == 0.0 else ("arm_b" if point_loss > 0.0 else "arm_a")
+        zero_sevs = [
+            s
+            for s in _SEVERITIES
+            if lower is not None
+            and by_severity[s]["n_tasks"] > 0
+            and by_severity[s]["errors_" + lower[-1]] == 0.0
+        ]
+        margin = float(
+            sum(
+                profile.severity_costs[s]
+                * trials
+                * zero_count_upper_bound(by_severity[s]["n_tasks"])
+                for s in zero_sevs
+            )
+        )
+        clears = margin == 0.0 or (lo > margin if point_loss > 0.0 else hi < -margin)
         per_profile[profile_id] = {
             "loss_diff": point_loss,
             "loss_diff_ci": [lo, hi],
@@ -156,6 +225,13 @@ def _pair_statistics(
             "p_flip": flip_p_value(point_loss, point_err, loss_p, err_p),
             "p_flip_holm": None,
             "flip": None,
+            "flip_before_tail_guard": None,
+            "tail_guard": {
+                "lower_loss_arm": lower,
+                "zero_error_severities": zero_sevs,
+                "margin": margin,
+                "clears": bool(clears),
+            },
         }
     lo, hi = _interval(err_samples, alpha)
     return {
@@ -166,6 +242,42 @@ def _pair_statistics(
         "severity_diff_mixed_sign": len(signs) == 2,
         "profiles": per_profile,
     }
+
+
+def _apply_holm(rows: list[dict], profile_ids: Sequence[str], alpha: float, can_fire: bool):
+    """Holm over (rows x profiles); sets p_flip_holm and the two flip flags."""
+    flat = [(row, pid) for row in rows for pid in profile_ids]
+    adjusted = holm_adjust([row["profiles"][pid]["p_flip"] for row, pid in flat])
+    for (row, pid), p_adj in zip(flat, adjusted, strict=True):
+        cell = row["profiles"][pid]
+        cell["p_flip_holm"] = p_adj
+        if can_fire:
+            raw = bool(p_adj < alpha)
+            cell["flip_before_tail_guard"] = raw
+            cell["flip"] = raw and cell["tail_guard"]["clears"]
+
+
+def _outcome(profiles: Mapping[str, dict]) -> tuple[str, str]:
+    """(verdict, reason) from one analysis' profile cells, gates aside."""
+    flipped = [pid for pid, cell in profiles.items() if cell["flip"]]
+    if flipped:
+        return VERDICT_SUPPORTED, "Holm-adjusted p_flip < alpha under " + ", ".join(flipped)
+    withheld = [
+        pid
+        for pid, cell in profiles.items()
+        if cell["flip_before_tail_guard"] and not cell["tail_guard"]["clears"]
+    ]
+    if withheld:
+        return VERDICT_NO_VERDICT, (
+            "flip under " + ", ".join(withheld) + " withheld by the tail guard: the "
+            "lower-loss arm has zero observed errors at "
+            + ", ".join(
+                sorted({s for p in withheld for s in profiles[p]["tail_guard"][
+                    "zero_error_severities"]})
+            )
+            + " and the loss interval does not clear the bound on what it could not see"
+        )
+    return VERDICT_NOT_OBSERVED, "no profile has Holm-adjusted p_flip < alpha"
 
 
 def h1_report(
@@ -183,6 +295,7 @@ def h1_report(
     n_resamples: int | None = None,
     indices: np.ndarray | None = None,
     arm_diagnostics: Mapping[str, Mapping[str, float]] | None = None,
+    runner_errors: Mapping[str, Sequence[bool]] | None = None,
 ) -> dict:
     """H1 verdict for every pair of arms, with one Holm family.
 
@@ -203,7 +316,14 @@ def h1_report(
     provider-error rate and parse rate) that are copied into the arm rows.
     A provider failure is scored as an error, so an arm's error count is
     only a statement about the model when its runner error rate is read
-    next to it. The fields are reported, never gated on.
+    next to it. An arm whose ``runner_error_rate`` is above
+    ``MAX_RUNNER_ERROR_RATE`` gets ``no_verdict`` (D007).
+
+    ``runner_errors`` maps arm id -> per-task flag, true when any trial of
+    that task failed at the provider. When given, every pair is also scored
+    with the tasks flagged for either arm counted as ties, and a verdict
+    stands only if both analyses agree (D007). When it is None the block
+    says so and ``lossbench.eval.h1_protocol`` rejects it for a model run.
     """
     missing = [p for p in H1_PROFILES if p not in profiles]
     if missing:
@@ -218,6 +338,11 @@ def h1_report(
     arrays = {a: np.asarray(errors[a], dtype=float) for a in arm_ids}
     if sev.size != n or any(v.size != n for v in arrays.values()):
         raise ValueError("every arm, severities and strata must have equal length")
+    failed = None
+    if runner_errors is not None:
+        failed = {a: np.asarray(runner_errors.get(a, [False] * n), dtype=bool) for a in arm_ids}
+        if any(v.size != n for v in failed.values()):
+            raise ValueError("runner_errors must have one flag per task for every arm")
     evidence = (
         EVIDENCE_MODEL if set(eligible_classes) <= set(MODEL_CLASSES) else EVIDENCE_CONTROL
     )
@@ -251,12 +376,43 @@ def h1_report(
                 arrays[a], arrays[b], sev, h1_profiles, trials, idx, alpha
             )
             rows.append({"arm_a": a, "arm_b": b, **stats})
-        flat = [(row, pid) for row in rows for pid in h1_profiles]
-        adjusted = holm_adjust([row["profiles"][pid]["p_flip"] for row, pid in flat])
-        for (row, pid), p_adj in zip(flat, adjusted, strict=True):
-            cell = row["profiles"][pid]
-            cell["p_flip_holm"] = p_adj
-            cell["flip"] = bool(p_adj < alpha) if can_fire else None
+        _apply_holm(rows, list(h1_profiles), alpha, can_fire)
+        if failed is not None:
+            # D007 sensitivity: same family, same indices, with every task on
+            # which either arm's provider call failed counted as a tie.
+            sens_rows = []
+            for row in rows:
+                a, b = row["arm_a"], row["arm_b"]
+                keep = ~(failed[a] | failed[b])
+                dropped = int(n - np.count_nonzero(keep))
+                if dropped == 0:
+                    stats = {k: row[k] for k in ("error_rate_diff", "error_rate_diff_p")}
+                    stats["profiles"] = {
+                        pid: dict(cell, tail_guard=dict(cell["tail_guard"]))
+                        for pid, cell in row["profiles"].items()
+                    }
+                else:
+                    full = _pair_statistics(
+                        arrays[a], arrays[b], sev, h1_profiles, trials, idx, alpha, keep
+                    )
+                    stats = {
+                        k: full[k]
+                        for k in ("error_rate_diff", "error_rate_diff_p", "profiles")
+                    }
+                sens_rows.append(
+                    {
+                        "dropped_tasks": dropped,
+                        "erring_tasks_a": int(np.count_nonzero((arrays[a] > 0.0) & keep)),
+                        "erring_tasks_b": int(np.count_nonzero((arrays[b] > 0.0) & keep)),
+                        **stats,
+                    }
+                )
+            _apply_holm(sens_rows, list(h1_profiles), alpha, can_fire)
+            for row, sens in zip(rows, sens_rows, strict=True):
+                row["runner_error_sensitivity"] = sens
+        else:
+            for row in rows:
+                row["runner_error_sensitivity"] = None
     for row in rows:
         gates = []
         for arm in (row["arm_a"], row["arm_b"]):
@@ -271,20 +427,43 @@ def h1_report(
                 gates.append(
                     (VERDICT_NO_VERDICT, f"{arm} has fewer than {MIN_ERRING_TASKS} erring tasks")
                 )
+            elif (info.get("runner_error_rate") or 0.0) > MAX_RUNNER_ERROR_RATE:
+                gates.append(
+                    (
+                        VERDICT_NO_VERDICT,
+                        f"{arm} runner error rate {info['runner_error_rate']:.4f} exceeds "
+                        f"{MAX_RUNNER_ERROR_RATE} (D007): its errors are not all the model's",
+                    )
+                )
         blocking = sorted(gates, key=lambda g: g[0] != VERDICT_INELIGIBLE)
         if blocking:
             row["verdict"], row["verdict_reason"] = blocking[0]
         elif not can_fire:
             row["verdict"] = VERDICT_NO_VERDICT
             row["verdict_reason"] = "family too large for the resample count"
-        elif any(cell["flip"] for cell in row["profiles"].values()):
-            row["verdict"] = VERDICT_SUPPORTED
-            row["verdict_reason"] = "Holm-adjusted p_flip < alpha under " + ", ".join(
-                pid for pid, cell in row["profiles"].items() if cell["flip"]
-            )
         else:
-            row["verdict"] = VERDICT_NOT_OBSERVED
-            row["verdict_reason"] = "no profile has Holm-adjusted p_flip < alpha"
+            row["verdict"], row["verdict_reason"] = _outcome(row["profiles"])
+            sens = row["runner_error_sensitivity"]
+            if sens is not None:
+                if min(sens["erring_tasks_a"], sens["erring_tasks_b"]) < MIN_ERRING_TASKS:
+                    sens["verdict"] = VERDICT_NO_VERDICT
+                    sens["verdict_reason"] = (
+                        f"fewer than {MIN_ERRING_TASKS} erring tasks for an arm once "
+                        "provider-failed tasks are set aside"
+                    )
+                else:
+                    sens["verdict"], sens["verdict_reason"] = _outcome(sens["profiles"])
+                if (
+                    row["verdict"] in (VERDICT_SUPPORTED, VERDICT_NOT_OBSERVED)
+                    and sens["verdict"] != row["verdict"]
+                ):
+                    row["verdict_reason"] = (
+                        f"all tasks: {row['verdict']}; with the {sens['dropped_tasks']} "
+                        "tasks on which a provider call failed counted as ties: "
+                        f"{sens['verdict']} ({sens['verdict_reason']}). The two must "
+                        "agree (D007)"
+                    )
+                    row["verdict"] = VERDICT_NO_VERDICT
     verdicts = [row["verdict"] for row in rows]
     return {
         "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
@@ -294,6 +473,11 @@ def h1_report(
         "eligible_classes": list(eligible_classes),
         "alpha": alpha,
         "min_erring_tasks": MIN_ERRING_TASKS,
+        "max_runner_error_rate": MAX_RUNNER_ERROR_RATE,
+        "runner_error_sensitivity": (
+            "computed" if failed is not None else "not computed: no per-task runner errors given"
+        ),
+        "tail_guard_alpha": TAIL_ALPHA,
         "modal_floor_pass_rate": floor_pass_rate,
         "unit": "task (trials clustered within task; resampling stratified by domain)",
         "n_tasks": n,
@@ -324,13 +508,16 @@ __all__ = [
     "EVIDENCE_MODEL",
     "EVIDENCE_NONE",
     "H1_PROFILES",
+    "MAX_RUNNER_ERROR_RATE",
     "MIN_ERRING_TASKS",
     "MODEL_CLASSES",
     "RULE_TEXT",
+    "TAIL_ALPHA",
     "VERDICT_INELIGIBLE",
     "VERDICT_NOT_OBSERVED",
     "VERDICT_NO_VERDICT",
     "VERDICT_SUPPORTED",
     "flip_p_value",
     "h1_report",
+    "zero_count_upper_bound",
 ]

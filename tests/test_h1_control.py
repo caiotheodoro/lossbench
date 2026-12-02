@@ -104,3 +104,45 @@ def test_wilson_interval():
     assert lo == pytest.approx(0.0, abs=1e-12) and hi == pytest.approx(0.0126, abs=1e-3)
     lo, hi = null_sim.wilson(15, 300)
     assert lo < 0.05 < hi
+
+
+# D007: the CRITICAL-tail null scenarios ----------------------------------------
+
+RESULTS = Path(__file__).resolve().parent.parent / "experiments" / "h1_control" / "results"
+
+
+def test_in_the_tail_scenarios_no_flip_is_true():
+    """Arm A is more accurate AND cheaper in expectation under both H1
+    profiles, so every `supported` there is false. With no CRITICAL error
+    observed for B, B looks cheaper under principal_risk: the trap."""
+    from lossbench.costs.registry import load_cost_profile
+    from lossbench.metrics.h1 import H1_PROFILES
+
+    for lam in null_sim.TAIL_LAMBDAS.values():
+        a = dict(null_sim.TAIL_COUNTS_A)
+        b = {**null_sim.TAIL_COUNTS_B, "CRITICAL": lam}
+        assert sum(a.values()) < sum(b.values())
+        for pid in H1_PROFILES:
+            cost = load_cost_profile(pid).severity_costs
+            loss_a = sum(cost[s] * n for s, n in a.items())
+            loss_b = sum(cost[s] * n for s, n in b.items())
+            assert loss_a < loss_b, (pid, lam)
+        risk = load_cost_profile("principal_risk").severity_costs
+        seen_b = sum(risk[s] * n for s, n in null_sim.TAIL_COUNTS_B.items())
+        assert seen_b < sum(risk[s] * n for s, n in a.items())
+
+
+def test_committed_null_simulation_covers_the_tail_and_the_guard_closes_it():
+    doc = json.loads((RESULTS / "null_sim_n3000_draws2000.json").read_text())
+    rows = {row["scenario"]: row for row in doc["scenarios"]}
+    assert list(rows) == list(null_sim.SCENARIOS)
+    assert doc["passes_5pct"] is True
+    for row in rows.values():
+        assert row["cross_check_mismatches"] == 0 and row["cross_checked_against_h1_report"] > 0
+        assert row["false_supported_new_rule_wilson95"][1] <= 0.05
+        assert row["false_supported_new_rule"] <= row["false_supported_without_tail_guard"]
+    for scenario in null_sim.TAIL_LAMBDAS:
+        row = rows[scenario]
+        # without the guard the D004 criterion fails; this is the defect
+        assert row["false_supported_without_tail_guard_wilson95"][1] > 0.05
+        assert row["draws_with_a_flip_cell_new_rule"]["principal_risk"] == 0

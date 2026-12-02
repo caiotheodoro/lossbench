@@ -228,7 +228,7 @@ error, as before. The H1 block now carries each arm's `runner_error_rate`,
 `runner_errored_trials` and `parse_rate`. They are reported and not gated
 on: D005 sets no threshold for the decisive run and none is added after the
 fact. A reader should discount a verdict from an arm with a material runner
-error rate.
+error rate. (Superseded by D007, part 1, before any model run.)
 
 **What the gate cannot do.** It cannot tell a language model from a
 scripted server that follows the protocol and whose ids someone declared.
@@ -243,3 +243,107 @@ a protocol change and needs its own entry before the run.
 **Checked by.** `tests/test_paid_run_provenance.py` (the scripted client
 there is a test probe; its outputs are not results), `tests/test_claims.py`.
 
+
+## D007 (2026-12-02): provider failures, an unseen CRITICAL tail, and what an unmetered call costs
+
+Written after two further independent checks of the D005 path. No model has
+been called and no arms are declared; H1 stays `unmeasured`. This entry
+changes the decision rule of D002 and the gate of D006 BEFORE any model
+run, so no model result exists that it could have been fitted to. The
+positive control and the null simulation were re-run under it; their
+earlier outputs are in git history. D005's suite, arms, smoke and stop rule
+are unchanged.
+
+**1. Provider failures (supersedes D006, "reported and not gated on").** A
+call that fails after its retries is still scored as an error. Two rules
+now stop such errors from deciding H1:
+
+- *Threshold.* A pair gets `no_verdict` when either arm's
+  `runner_error_rate` is above `MAX_RUNNER_ERROR_RATE` = 0.01. The claims
+  gate rejects an artifact with a model arm above it.
+- *Sensitivity, stated in advance.* When any call failed, the pair is
+  scored a second time with every task on which either arm's provider call
+  failed counted as a tie (zero difference in error and in loss). The family
+  is Holm-adjusted again and the 20-erring-task gate is applied to what is
+  left. A pair is `supported` or `not_observed` only if both scorings say
+  so; otherwise `no_verdict`. The second scoring is in
+  `runner_error_sensitivity` on each pair row.
+
+The threshold alone is not enough: 30 failures on HIGH tasks is 1% of
+3,000 and can make a flip by itself. 0.01 was chosen as the level at which
+a D005 run loses at most 30 tasks per arm; it is a judgement, not a
+derived figure.
+
+**2. A severity band where the cheaper arm made no error.** The task
+bootstrap gives zero variance to a severity band in which an arm made no
+error. Under `principal_risk` one CRITICAL error costs 100,000, so an arm
+whose expected loss is carried by one or two expected CRITICAL errors looks
+cheaper, with a tight interval, in every draw where it happened to make
+none. The second check measured this at 137 of 400 draws.
+
+Rule (the tail guard): for each profile, take the arm with the lower point
+loss. For each severity band in which that arm made zero errors on `n`
+tasks, the exact one-sided 95% upper bound on its expected error count is
+`n * (1 - 0.05^(1/n))` (about 3). The margin is the sum over those bands of
+that bound times the band's cost times the trial count. A flip under that
+profile counts only if the loss-difference interval clears zero by more
+than the margin. A flip the guard withholds does not count; if no other
+profile flips, the pair is `no_verdict`, not `not_observed`. Each profile
+cell carries `tail_guard` and `flip_before_tail_guard`.
+
+This is a bound, not a model of the tail. It covers only bands with zero
+observed errors. An arm with one observed CRITICAL error still has a wide,
+skewed loss distribution that 10,000 task resamples describe poorly; that
+case is not guarded and is a stated limit.
+
+**3. What a call is charged, and what is retried.**
+
+| Outcome of one HTTP call | Retried | Charged to `--max-cost` |
+|---|---|---|
+| Completion with token usage | no | metered cost |
+| Completion without token usage | no | upper bound |
+| Response with no `choices[0].message.content` | no | upper bound |
+| Timeout, dropped connection, HTTP 5xx | yes | upper bound, per attempt |
+| HTTP 408, 409, 429 | yes | nothing |
+| Any other HTTP 4xx | no | nothing |
+
+The upper bound is (UTF-8 bytes of the prompt + 64) prompt tokens and
+`max_tokens` completion tokens at the `--price` given. It assumes a token is
+at least one byte, at most 64 chat-template tokens, and that the provider
+bills at most `max_tokens` completion tokens. `runconfig.endpoint` records
+`spend_usd` (metered plus bound), `spend_upper_bound_part_usd`,
+`n_completions_without_usage` and `n_possibly_billed_failures`. Before this
+entry a completion without `usage` raised after the provider had answered:
+it was discarded, sent again twice, scored as an error and charged nothing.
+
+**4. The claims gate (adds to D006).** `protocol_violations` now also
+requires: exactly 3,000 rows per arm in `completions.jsonl`, no duplicate
+(arm, task, seed, step), no rows for other arms, the recorded call count
+equal to the row count, the provider-failure rows per arm equal to the H1
+block's `runner_errored_trials`; the D007 threshold, sensitivity scoring
+and tail guard present in the H1 block; and the `H1-RUN-MODELS:` line naming
+the run's arms in this file AT `runconfig.git_revision`, read with
+`git show`. A declaration added after the run no longer counts. Outside a
+git checkout the working-tree file is all there is and is used.
+
+The gate reads; it does not re-score. `make artifact-check` re-scores, and
+now also compares every H1 pair row and verdict of a model-evidence
+artifact with a re-score of its stored completions
+(`h1_rescored_for_comparison` in the replay's `intervals.json`, never
+evidence). It checks every run directory under `artifacts/` instead of
+requiring exactly one.
+
+**Not changed, and still open.** No circuit breaker stops a run whose
+endpoint is failing; the ceiling and the `no_verdict` are the only stops.
+The gate still cannot tell a model from a scripted server. C6 and C7 keep
+their older gate. D001's open question is the maintainer's.
+
+**Reversal.** Any of the four parts can be reversed only by a later dated
+entry made before the arms are declared. After a model run, a change to
+the threshold, the sensitivity rule or the tail guard makes every H1
+verdict from that run post hoc.
+
+**Checked by.** `tests/test_h1_rule.py`, `tests/test_d007_paid_path.py`,
+`tests/test_paid_run_provenance.py`, `tests/test_check_artifact.py`,
+`experiments/h1_control/null_sim.py` (scenarios `critical_tail_lambda1`,
+`critical_tail_lambda3`).

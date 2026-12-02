@@ -6,8 +6,9 @@ only way to re-check its scores is to keep what the endpoint returned.
 the arm, the task id, the trial seed, the step, the SHA-256 of the prompt that
 was sent, the completion text exactly as returned (``null`` when the provider
 returned no content), the model id the PROVIDER reported, the finish reason,
-token usage and cost. A call that failed after its retries is recorded with
-``error`` set and no text.
+token usage, whether the provider reported usage, and cost. A call that
+failed after its retries is recorded with ``error`` set, no text, and the
+upper bound on what it may have been billed.
 
 ``ReplayRunner`` serves those lines back in place of the endpoint, so
 ``scripts/full_run.py --replay-completions`` re-scores a run with zero calls.
@@ -24,7 +25,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from lossbench.runners.base import ModelRunner, RunnerResult
+from lossbench.runners.base import ModelRunner, RunnerResult, possible_charge
 
 COMPLETIONS_FILE = "completions.jsonl"
 
@@ -53,12 +54,15 @@ class CompletionLog:
         self.path.touch()
         self.n_calls = 0
         self.n_errors = 0
+        self.n_without_usage = 0
         self._provider_models: dict[str, set[str]] = {}
 
     def append(self, record: dict) -> None:
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, sort_keys=True) + "\n")
         self.n_calls += 1
+        if record.get("error") is None and record.get("usage_reported") is False:
+            self.n_without_usage += 1
         if record.get("error") is not None:
             self.n_errors += 1
         elif record.get("provider_model"):
@@ -95,7 +99,12 @@ class RecordingRunner:
             result = self._runner.decide(prompt, **params)
         except Exception as exc:
             self._log.append(
-                {**base, "error": f"{type(exc).__name__}: {exc}"[:500], "text": None}
+                {
+                    **base,
+                    "error": f"{type(exc).__name__}: {exc}"[:500],
+                    "text": None,
+                    "possible_charge": possible_charge(exc),
+                }
             )
             raise
         raw = result.raw if isinstance(result.raw, dict) else {}
@@ -110,7 +119,9 @@ class RecordingRunner:
                 "provider_model": raw.get("model"),
                 "finish_reason": first.get("finish_reason"),
                 "token_usage": dict(result.token_usage or {}),
+                "usage_reported": bool(result.usage_reported),
                 "cost": result.cost,
+                "failed_attempt_charge": result.failed_attempt_charge,
             }
         )
         return result
@@ -188,6 +199,7 @@ class ReplayRunner:
             token_usage=dict(record.get("token_usage") or {}),
             cost=float(record.get("cost") or 0.0),
             raw={"model": record.get("provider_model")},
+            usage_reported=bool(record.get("usage_reported", True)),
         )
 
 

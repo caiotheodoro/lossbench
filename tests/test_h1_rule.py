@@ -15,9 +15,12 @@ from lossbench.metrics.h1 import (
     EVIDENCE_MODEL,
     EVIDENCE_NONE,
     H1_PROFILES,
+    MAX_RUNNER_ERROR_RATE,
     MIN_ERRING_TASKS,
+    TAIL_ALPHA,
     flip_p_value,
     h1_report,
+    zero_count_upper_bound,
 )
 
 PROFILES = {p: load_cost_profile(p) for p in list_cost_profiles()}
@@ -41,7 +44,9 @@ def _report(errors, classes=None, floor=FLOOR, **kwargs):
 def test_a_built_in_flip_is_supported_under_both_asymmetric_profiles():
     # A errs often on LOW tasks and never on HIGH; B the reverse. A has the
     # higher error rate and the lower loss.
-    report = _report({"a": _arm(0.45, 0.05, 0.0, 0.0, 1), "b": _arm(0.02, 0.05, 0.35, 0.0, 2)})
+    # Both arms err on HIGH and on CRITICAL tasks, so the D007 tail guard has
+    # nothing to bound (the zero-error case is tested below).
+    report = _report({"a": _arm(0.45, 0.05, 0.02, 0.1, 1), "b": _arm(0.02, 0.05, 0.35, 0.7, 2)})
     (pair,) = report["pairs"]
     assert report["evidence"] == EVIDENCE_MODEL
     assert report["family_size"] == len(H1_PROFILES) == 2
@@ -49,6 +54,8 @@ def test_a_built_in_flip_is_supported_under_both_asymmetric_profiles():
     for profile_id in H1_PROFILES:
         cell = pair["profiles"][profile_id]
         assert cell["loss_diff"] < 0 and cell["flip"] is True
+        assert cell["tail_guard"]["zero_error_severities"] == []
+        assert cell["tail_guard"]["margin"] == 0.0 and cell["tail_guard"]["clears"] is True
         assert cell["p_flip"] == max(cell["loss_diff_p"], pair["error_rate_diff_p"])
         assert cell["p_flip_holm"] >= cell["p_flip"]
     assert pair["verdict"] == "supported"
@@ -179,3 +186,145 @@ def test_review_heavy_is_a_multiple_of_reconciliation_so_it_adds_no_test():
     recon = PROFILES["reconciliation"].severity_costs
     heavy = PROFILES["review_heavy"].severity_costs
     assert {round(heavy[s] / recon[s], 9) for s in recon} == {5.0}
+
+
+# D007: the tail guard ---------------------------------------------------------
+
+
+def test_zero_count_upper_bound_is_the_exact_binomial_bound():
+    assert zero_count_upper_bound(0) == 0.0
+    for n in (1, 30, 309, 3000):
+        bound = zero_count_upper_bound(n)
+        # zero errors in n tasks has probability exactly TAIL_ALPHA at rate bound/n
+        assert (1.0 - bound / n) ** n == pytest.approx(TAIL_ALPHA)
+    assert zero_count_upper_bound(309) == pytest.approx(2.98, abs=0.01)  # the "rule of three"
+
+
+def test_a_flip_that_rests_on_zero_observed_tail_errors_is_bounded_not_trusted():
+    """The cheaper arm made no HIGH and no CRITICAL error. Its bootstrap
+    gives those terms zero variance. The flip counts under a profile only if
+    the interval clears what the unseen errors could cost."""
+    report = _report({"a": _arm(0.45, 0.05, 0.0, 0.0, 1), "b": _arm(0.02, 0.05, 0.35, 0.0, 2)})
+    (pair,) = report["pairs"]
+    recon, risk = pair["profiles"]["reconciliation"], pair["profiles"]["principal_risk"]
+    for cell in (recon, risk):
+        assert cell["flip_before_tail_guard"] is True
+        assert cell["tail_guard"]["lower_loss_arm"] == "arm_a"
+        assert cell["tail_guard"]["zero_error_severities"] == ["HIGH", "CRITICAL"]
+    n_high, n_crit = SEVS.count("HIGH"), SEVS.count("CRITICAL")
+    assert risk["tail_guard"]["margin"] == pytest.approx(
+        1000.0 * zero_count_upper_bound(n_high) + 100000.0 * zero_count_upper_bound(n_crit)
+    )
+    assert recon["tail_guard"]["margin"] == pytest.approx(
+        10.0 * zero_count_upper_bound(n_high) + 50.0 * zero_count_upper_bound(n_crit)
+    )
+    assert recon["tail_guard"]["clears"] is True and recon["flip"] is True
+    assert -risk["loss_diff_ci"][1] < risk["tail_guard"]["margin"]
+    assert risk["tail_guard"]["clears"] is False and risk["flip"] is False
+    assert pair["verdict"] == "supported"
+    assert pair["verdict_reason"].endswith("reconciliation")
+
+
+def _tail_arms():
+    """B is cheaper under principal_risk only because it made no CRITICAL
+    error; under reconciliation nothing separates. The verifier's probe
+    (note 14, section 4.1) in miniature."""
+    a = np.zeros(len(SEVS))
+    b = np.zeros(len(SEVS))
+    low = [i for i, s in enumerate(SEVS) if s == "LOW"]
+    medium = [i for i, s in enumerate(SEVS) if s == "MEDIUM"]
+    high = [i for i, s in enumerate(SEVS) if s == "HIGH"]
+    a[low[:30]] = 1.0
+    a[high[:20]] = 1.0  # 20 HIGH errors: 20,000 under principal_risk, 200 under reconciliation
+    b[low[:300]] = 1.0
+    b[medium[:150]] = 1.0  # no HIGH and no CRITICAL error
+    return {"a": a.tolist(), "b": b.tolist()}
+
+
+def test_a_flip_only_the_unseen_tail_could_undo_gets_no_verdict():
+    report = _report(_tail_arms())
+    (pair,) = report["pairs"]
+    assert pair["error_rate_diff"] < 0  # a is the more accurate arm
+    risk = pair["profiles"]["principal_risk"]
+    assert risk["loss_diff"] > 0 and risk["flip_before_tail_guard"] is True
+    assert risk["tail_guard"]["lower_loss_arm"] == "arm_b"
+    assert risk["tail_guard"]["clears"] is False and risk["flip"] is False
+    assert pair["profiles"]["reconciliation"]["flip"] is False
+    assert pair["verdict"] == "no_verdict"
+    assert "tail guard" in pair["verdict_reason"]
+    assert report["n_supported"] == 0 and report["n_not_observed"] == 0
+
+
+# D007: runner errors ----------------------------------------------------------
+
+
+def _provider_failure_arms():
+    """A is the more accurate arm. Its only costly errors are 10 CRITICAL
+    tasks on which the PROVIDER call failed (10 of 1,200 trials, under the
+    threshold). Without them A is also the cheaper arm."""
+    a = np.zeros(len(SEVS))
+    b = np.zeros(len(SEVS))
+    failed = np.zeros(len(SEVS), dtype=bool)
+    low = [i for i, s in enumerate(SEVS) if s == "LOW"]
+    high = [i for i, s in enumerate(SEVS) if s == "HIGH"]
+    crit = [i for i, s in enumerate(SEVS) if s == "CRITICAL"]
+    a[low[:30]] = 1.0
+    a[crit[:11]] = 1.0  # one CRITICAL error is the arm's own
+    failed[crit[:10]] = True
+    b[low[100:400]] = 1.0
+    b[high[:6]] = 1.0
+    b[crit[29:]] = 1.0
+    return {"a": a.tolist(), "b": b.tolist()}, failed.tolist()
+
+
+def _diagnostics(rate_a: float) -> dict:
+    return {
+        "a": {"runner_error_rate": rate_a, "parse_rate": 1.0},
+        "b": {"runner_error_rate": 0.0, "parse_rate": 1.0},
+    }
+
+
+def test_provider_failures_under_the_threshold_cannot_make_the_flip():
+    errors, failed = _provider_failure_arms()
+    rate = sum(failed) / len(failed)
+    assert 0 < rate <= MAX_RUNNER_ERROR_RATE
+    # Scored without the per-task failures (as before D007) the pair flips.
+    blind = _report(errors, arm_diagnostics=_diagnostics(rate))
+    assert blind["runner_error_sensitivity"].startswith("not computed")
+    assert blind["pairs"][0]["verdict"] == "supported"
+    # With them, the tasks on which a call failed count as ties, the flip is
+    # gone, and the pair gets no verdict.
+    report = _report(
+        errors,
+        arm_diagnostics=_diagnostics(rate),
+        runner_errors={"a": failed, "b": [False] * len(failed)},
+    )
+    (pair,) = report["pairs"]
+    sens = pair["runner_error_sensitivity"]
+    assert report["runner_error_sensitivity"] == "computed"
+    assert sens["dropped_tasks"] == 10 and sens["verdict"] == "not_observed"
+    assert pair["verdict"] == "no_verdict" and "must agree (D007)" in pair["verdict_reason"]
+    assert report["evidence"] == EVIDENCE_MODEL and report["n_supported"] == 0
+
+
+def test_an_arm_over_the_runner_error_threshold_gets_no_verdict():
+    errors = {"a": _arm(0.45, 0.05, 0.02, 0.1, 1), "b": _arm(0.02, 0.05, 0.35, 0.7, 2)}
+    at = _report(errors, arm_diagnostics=_diagnostics(MAX_RUNNER_ERROR_RATE))
+    assert at["pairs"][0]["verdict"] == "supported"
+    over = _report(errors, arm_diagnostics=_diagnostics(MAX_RUNNER_ERROR_RATE + 0.001))
+    (pair,) = over["pairs"]
+    assert pair["verdict"] == "no_verdict" and "exceeds 0.01 (D007)" in pair["verdict_reason"]
+    assert over["n_supported"] == 0
+    assert over["family_size"] == at["family_size"]  # gated pairs stay in the family
+
+
+def test_no_provider_failures_leaves_the_sensitivity_equal_to_the_primary():
+    errors = {"a": _arm(0.45, 0.05, 0.02, 0.1, 1), "b": _arm(0.02, 0.05, 0.35, 0.7, 2)}
+    none = [False] * len(SEVS)
+    report = _report(
+        errors, arm_diagnostics=_diagnostics(0.0), runner_errors={"a": none, "b": none}
+    )
+    (pair,) = report["pairs"]
+    sens = pair["runner_error_sensitivity"]
+    assert sens["dropped_tasks"] == 0 and sens["verdict"] == pair["verdict"] == "supported"
+    assert sens["profiles"] == pair["profiles"]

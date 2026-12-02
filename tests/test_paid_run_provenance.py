@@ -20,6 +20,10 @@ What is pinned:
 7. The claims gate (lossbench.eval.h1_protocol) rejects a run that is not the
    D005 run: wrong size, undeclared arms, replay, retry-assisted, missing or
    altered completions.
+8. D007: an arm whose provider calls fail on about 10% of tasks gets no H1
+   verdict and cannot pass the gate; a failed call that may have been billed
+   is charged at its upper bound; the gate counts completions rows and reads
+   the declaration at the recorded revision.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,6 +44,7 @@ import scripts.full_run as full_run  # noqa: E402
 from lossbench.eval.h1_protocol import (  # noqa: E402
     D005_N_TASKS,
     declared_models,
+    declared_models_at_revision,
     protocol_violations,
 )
 from lossbench.generate import DOMAINS, generate_suite  # noqa: E402
@@ -69,6 +75,10 @@ class _ScriptedClient:
 
     calls: list = []
     by_prompt: dict = {}
+    # probe-a's provider call fails on 1 task in ``fail_modulus`` (and returns
+    # no content on another). 20 is the flaky provider of the attack fixture;
+    # the conforming 3,000-task fixture uses 500.
+    fail_modulus = 20
 
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -81,10 +91,11 @@ class _ScriptedClient:
         type(self).calls.append({"model": model, "task_id": task.id, "params": params})
         severity = task.severity.value
         bucket = _bucket(task.id, 20)
-        if model == "probe-a" and bucket == 0:
+        fails = _bucket(task.id + "#fail", type(self).fail_modulus)
+        if model == "probe-a" and fails == 0:
             raise RuntimeError("503 upstream unavailable")
         content: str | None = json.dumps(task.gold, sort_keys=True)
-        if model == "probe-a" and bucket == 1:
+        if model == "probe-a" and fails == 1:
             content = None  # the provider returned no content
         elif model == "probe-a" and severity == "HIGH" and bucket < 10:
             content = json.dumps({"answer": "wrong"})
@@ -223,8 +234,17 @@ def test_spend_is_priced_per_million_tokens(real_run):
         "probe-b": (PROMPT_TOKENS * 2 + COMPLETION_TOKENS * 8) / 1e6,
     }
     records = [json.loads(x) for x in (run_dir / COMPLETIONS_FILE).read_text().splitlines()]
-    expected = sum(per_call[r["arm"]] for r in records if r["error"] is None)
-    assert endpoint["spend_usd"] == pytest.approx(expected)
+    metered = sum(per_call[r["arm"]] for r in records if r["error"] is None)
+    # D007: a failed call with no HTTP status may have been billed, so each of
+    # its three attempts is charged at the upper bound (prompt bytes + 64
+    # prompt tokens, max_tokens completion tokens). Metered spend is exact.
+    failed = [r for r in records if r["error"] is not None]
+    assert failed and all(r["possible_charge"] > 0 for r in failed)
+    bound = sum(r["possible_charge"] for r in failed)
+    assert endpoint["spend_upper_bound_part_usd"] == pytest.approx(bound)
+    assert endpoint["spend_usd"] - endpoint["spend_upper_bound_part_usd"] == pytest.approx(metered)
+    assert endpoint["n_possibly_billed_failures"] == len(failed)
+    assert endpoint["n_completions_without_usage"] == 0
     assert 0.0 < endpoint["spend_usd"] < 1.0  # 600 calls of ~540 tokens are cents, not dollars
 
 
@@ -332,6 +352,11 @@ def test_rescoring_from_stored_completions_reproduces_the_run(real_run, tmp_path
     assert replayed["intervals"]["runner"] == "replay"
     assert set(replayed["intervals"]["arm_class"][a] for a in ARMS) == {"replayed_completions"}
     assert replayed["intervals"]["h1"]["evidence"] == "none"
+    # D007: the replay also re-scores the pairs under the endpoint-arm rule so
+    # the original's pair rows and verdicts can be checked; never as evidence.
+    rescored = replayed["intervals"]["h1_rescored_for_comparison"]
+    assert rescored["evidence"] == "none" and "never cite" in rescored["status"]
+    assert rescored["pairs"] == original["intervals"]["h1"]["pairs"]
     assert "endpoint" not in replayed["runconfig"]
     assert replayed["runconfig"]["replay"]["completions_sha256"] == file_sha256(
         run_dir / COMPLETIONS_FILE
@@ -363,6 +388,33 @@ def test_artifact_check_rejects_a_real_artifact_whose_completions_changed(
     (tampered / COMPLETIONS_FILE).write_text("\n".join(lines[:-1]) + "\n")
     assert check_real_artifact(tampered, runconfig, tmp_path / "out") is False
     assert check_real_artifact(tmp_path, {**runconfig, "endpoint": None}, tmp_path / "o2") is False
+
+
+def test_artifact_check_rejects_an_h1_verdict_the_completions_do_not_give(
+    d005_run, tmp_path, monkeypatch
+):
+    """D007. The replay compared arm rows only, so an edited pair verdict in
+    intervals.json survived `make artifact-check`."""
+    monkeypatch.delenv("LOSSBENCH_API_KEY")
+    full_run.main(
+        [
+            "--out", str(tmp_path / "replay"), "--seed", str(SEED),
+            "--n-tasks", str(D005_N_TASKS), "--trials", "1", "--models", ",".join(ARMS),
+            "--replay-completions", str(d005_run / COMPLETIONS_FILE),
+        ]
+    )
+    replayed = _only_run_dir(tmp_path / "replay")
+    assert compare_replay(d005_run, replayed)
+    forged = tmp_path / "forged"
+    forged.mkdir()
+    for name in ("leaderboard", "runconfig", "intervals"):
+        doc = json.loads((d005_run / f"{name}.json").read_text())
+        if name == "intervals":
+            pair = _pair({"intervals": doc})
+            assert pair["verdict"] == "supported"
+            pair["verdict"] = "not_observed"
+        (forged / f"{name}.json").write_text(json.dumps(doc))
+    assert compare_replay(forged, replayed) is False
 
 
 # 5. runner errors in the H1 block ------------------------------------------------
@@ -413,6 +465,13 @@ def test_a_retry_assisted_run_is_not_h1_evidence(patched, tmp_path):
 # 7. the claims gate ----------------------------------------------------------------
 
 
+def _pair(docs: dict) -> dict:
+    (pair,) = [
+        p for p in docs["intervals"]["h1"]["pairs"] if {p["arm_a"], p["arm_b"]} == set(ARMS)
+    ]
+    return pair
+
+
 def test_declared_models_reads_the_last_declaration():
     assert declared_models("no declaration here") is None
     text = "x\nH1-RUN-MODELS: `a/b`, c\n\ny\nH1-RUN-MODELS: a/b, d\n"
@@ -427,34 +486,188 @@ def test_a_scripted_300_task_run_cannot_measure_h1(real_run):
     assert docs["leaderboard"]["runner"] == "openai_compat"
     assert docs["leaderboard"]["partial"] is False
     h1 = docs["intervals"]["h1"]
-    assert h1["evidence"] == "model" and h1["n_supported"] + h1["n_not_observed"] > 0
+    assert h1["evidence"] == "model"
     undeclared = protocol_violations(run_dir, None)
     assert any("n_tasks" in v for v in undeclared)
     assert any("H1-RUN-MODELS" in v for v in undeclared)
     assert any("n_tasks" in v for v in protocol_violations(run_dir, list(ARMS)))
 
 
-def _conforming_copy(run_dir: Path, dest: Path) -> Path:
-    """The scripted run with its recorded size and git state EDITED to D005's.
+def test_a_flaky_provider_cannot_yield_a_model_verdict(real_run):
+    """D007. probe-a's provider call fails on about 1 task in 20. Those
+    failures score as errors, so before D007 this run reached a verdict with
+    ``evidence: model`` on an error pattern that is partly the provider's."""
+    run_dir, _calls = real_run
+    h1 = _docs(run_dir)["intervals"]["h1"]
+    assert h1["max_runner_error_rate"] == 0.01
+    assert h1["arms"]["probe-a"]["runner_error_rate"] > h1["max_runner_error_rate"]
+    assert h1["evidence"] == "model"
+    assert h1["n_supported"] == 0 and h1["n_not_observed"] == 0
+    (pair,) = [p for p in h1["pairs"] if {p["arm_a"], p["arm_b"]} == set(ARMS)]
+    assert pair["verdict"] == "no_verdict"
+    assert "exceeds 0.01 (D007)" in pair["verdict_reason"]
+    assert pair["runner_error_sensitivity"]["dropped_tasks"] > 0
+    violations = protocol_violations(run_dir, list(ARMS))
+    assert any("above the D007 threshold" in v for v in violations)
+    assert any("no pair reached a verdict" in v for v in violations)
 
-    Used only to show which single departures the gate catches. The edit is
-    what a forged artifact would look like; it is not a run.
+
+@pytest.fixture(scope="module")
+def d005_run(patched, tmp_path_factory):
+    """A complete seed-7, 3,000-task, two-arm scripted run: the D005 shape.
+
+    probe-a's provider fails on about 1 task in 500, under the D007
+    threshold. STILL A LOOKUP TABLE, NOT A MODEL: the gate cannot tell, which
+    is why docs/DECISIONS.md also asks for the arms to be declared.
+    """
+    out = tmp_path_factory.mktemp("d005")
+    _index_suite(SEED, D005_N_TASKS)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(_ScriptedClient, "fail_modulus", 500)
+        full_run.main(
+            [
+                "--out", str(out), "--seed", str(SEED), "--n-tasks", str(D005_N_TASKS),
+                "--trials", "1", "--models", ",".join(ARMS),
+                "--base-url", "http://127.0.0.1:9/v1",
+                "--max-cost", "50", "--price", "probe-a=1,4", "--price", "probe-b=2,8",
+                "--temperature", "0", "--max-tokens", "64",
+            ]
+        )
+    return _only_run_dir(out)
+
+
+def _conforming_copy(run_dir: Path, dest: Path) -> Path:
+    """The 3,000-task scripted run with its git state EDITED to clean.
+
+    The test tree is dirty whenever work is in progress; nothing else is
+    edited. Used only to show which single departures the gate catches.
     """
     dest.mkdir()
     docs = _docs(run_dir)
-    for name in ("leaderboard", "runconfig"):
-        docs[name]["n_tasks"] = D005_N_TASKS
     docs["runconfig"]["git_dirty"] = False
-    docs["intervals"]["h1"]["n_tasks"] = D005_N_TASKS
     for name, doc in docs.items():
         (dest / f"{name}.json").write_text(json.dumps(doc))
     (dest / COMPLETIONS_FILE).write_bytes((run_dir / COMPLETIONS_FILE).read_bytes())
     return dest
 
 
-def test_the_gate_passes_only_the_declared_d005_configuration(real_run, tmp_path):
-    run_dir, _calls = real_run
-    good = _conforming_copy(run_dir, tmp_path / "good")
+def test_the_d005_shaped_run_has_few_provider_failures_and_a_guarded_verdict(d005_run):
+    h1 = _docs(d005_run)["intervals"]["h1"]
+    rate = h1["arms"]["probe-a"]["runner_error_rate"]
+    assert 0.0 < rate <= h1["max_runner_error_rate"]
+    (pair,) = [p for p in h1["pairs"] if {p["arm_a"], p["arm_b"]} == set(ARMS)]
+    sens = pair["runner_error_sensitivity"]
+    assert sens["dropped_tasks"] == h1["arms"]["probe-a"]["runner_errored_trials"] > 0
+    assert pair["verdict"] == sens["verdict"] == "supported"
+    # Neither scripted arm errs on a CRITICAL task, so the tail guard applies:
+    # the principal_risk interval has to clear what about three unseen
+    # CRITICAL errors would cost. Here probe-a's HIGH errors are enough.
+    risk = pair["profiles"]["principal_risk"]
+    guard = risk["tail_guard"]
+    assert "CRITICAL" in guard["zero_error_severities"] and guard["margin"] > 290_000
+    assert guard["clears"] is True and min(map(abs, risk["loss_diff_ci"])) > guard["margin"]
+    assert risk["flip"] is risk["flip_before_tail_guard"] is True
+
+
+def _rewrite_completions(run_dir: Path, lines: list[str]) -> None:
+    """Replace completions.jsonl and make runconfig agree with it, as someone
+    hiding the change would."""
+    (run_dir / COMPLETIONS_FILE).write_text("\n".join(lines) + "\n")
+    runconfig = json.loads((run_dir / "runconfig.json").read_text())
+    runconfig["endpoint"]["completions"].update(
+        sha256=file_sha256(run_dir / COMPLETIONS_FILE), n_calls=len(lines)
+    )
+    (run_dir / "runconfig.json").write_text(json.dumps(runconfig))
+
+
+def test_the_gate_counts_completions_rows(d005_run, tmp_path):
+    """D007. The hash check alone passed a truncated completions.jsonl whose
+    recorded hash had been rewritten to match."""
+    lines = (d005_run / COMPLETIONS_FILE).read_text().splitlines()
+    assert len(lines) == 2 * D005_N_TASKS
+    rows = [json.loads(x) for x in lines]
+    first_b = next(i for i, r in enumerate(rows) if r["arm"] == "probe-b")
+    first_error = next(i for i, r in enumerate(rows) if r["error"] is not None)
+    healed = {**rows[first_error], "error": None, "text": "{}", "text_was_string": True}
+    cases = {
+        "truncated": (lines[:-1], "2999 rows for probe-b"),
+        "short": (lines[:300], "rows for probe-a"),
+        "duplicated": (lines[:-1] + [lines[first_b]], "duplicate (arm, task, seed, step)"),
+        "stray arm": (
+            lines[:-1] + [json.dumps({**rows[-1], "arm": "probe-c"})],
+            "arms that are not in the run",
+        ),
+        "healed failure": (
+            lines[:first_error] + [json.dumps(healed)] + lines[first_error + 1 :],
+            "provider-failure rows for probe-a",
+        ),
+        "not json": (lines[:-1] + ["{not json"], "not readable JSON lines"),
+    }
+    for name, (new_lines, expected) in cases.items():
+        bad = _conforming_copy(d005_run, tmp_path / name.replace(" ", "_"))
+        assert protocol_violations(bad, list(ARMS)) == []
+        _rewrite_completions(bad, new_lines)
+        violations = protocol_violations(bad, list(ARMS))
+        assert any(expected in v for v in violations), (name, violations)
+        assert not any("does not match the hash" in v for v in violations), name
+
+
+def _git(repo: Path, *argv: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", *argv],
+        capture_output=True, text=True, check=True,
+    )
+    return done.stdout.strip()
+
+
+def test_the_arms_must_be_declared_at_the_recorded_revision(d005_run, tmp_path):
+    """D007. The declaration was read from the working tree only, so a line
+    added after the run made the run look declared in advance."""
+    repo = tmp_path / "repo"
+    (repo / "docs").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    decisions = repo / "docs" / "DECISIONS.md"
+    decisions.write_text("# Decisions\n\nNo arms yet.\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "before")
+    before = _git(repo, "rev-parse", "HEAD")
+    decisions.write_text(f"# Decisions\n\nH1-RUN-MODELS: {', '.join(ARMS)}\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "declare")
+    declared_at = _git(repo, "rev-parse", "HEAD")
+    decisions.write_text("# Decisions\n\nH1-RUN-MODELS: probe-a, someone-else\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "redeclare")
+    redeclared = _git(repo, "rev-parse", "HEAD")
+
+    assert declared_models_at_revision(repo, before) == (None, None)
+    assert declared_models_at_revision(repo, declared_at) == (list(ARMS), None)
+    assert declared_models_at_revision(tmp_path, before) == (None, "not a git checkout")
+
+    def violations(revision, name: str) -> list[str]:
+        run = _conforming_copy(d005_run, tmp_path / name)
+        runconfig = json.loads((run / "runconfig.json").read_text())
+        runconfig["git_revision"] = revision
+        (run / "runconfig.json").write_text(json.dumps(runconfig))
+        return protocol_violations(run, list(ARMS), repo=repo)
+
+    assert violations(declared_at, "ok") == []
+    assert any("declared after the run" in v for v in violations(before, "late"))
+    assert any(
+        "not the arms declared at the recorded revision" in v
+        for v in violations(redeclared, "other")
+    )
+    assert any("not in this repository" in v for v in violations("0" * 40, "unknown"))
+    assert any("not a full commit id" in v for v in violations("abc1234", "short"))
+    assert any("not a full commit id" in v for v in violations(None, "none"))
+    # Outside a git checkout there is no revision to read; the working tree stands.
+    run = _conforming_copy(d005_run, tmp_path / "archive")
+    assert protocol_violations(run, list(ARMS), repo=tmp_path / "archive") == []
+
+
+def test_the_gate_passes_only_the_declared_d005_configuration(d005_run, tmp_path):
+    good = _conforming_copy(d005_run, tmp_path / "good")
     assert protocol_violations(good, list(ARMS)) == []
     assert protocol_violations(good, ["probe-a", "someone-else"])
     assert protocol_violations(good, None)
@@ -490,6 +703,24 @@ def test_the_gate_passes_only_the_declared_d005_configuration(real_run, tmp_path
         ),
         "hash": lambda d: d["runconfig"]["endpoint"]["completions"].update(sha256="0" * 64),
         "threearms": lambda d: d["runconfig"]["model_ids"].append("probe-c"),
+        "ntasks": lambda d: d["runconfig"].update(n_tasks=300),
+        # D007
+        "errrate": lambda d: d["intervals"]["h1"]["arms"]["probe-a"].update(
+            runner_error_rate=0.05
+        ),
+        "nothreshold": lambda d: d["intervals"]["h1"].pop("max_runner_error_rate"),
+        "nosensitivity": lambda d: _pair(d).update(runner_error_sensitivity=None),
+        "sensitivitydiffers": lambda d: _pair(d)["runner_error_sensitivity"].update(
+            verdict="not_observed"
+        ),
+        "notailguard": lambda d: _pair(d)["profiles"]["principal_risk"].pop("tail_guard"),
+        "tailoverride": lambda d: _pair(d)["profiles"]["principal_risk"]["tail_guard"].update(
+            clears=False
+        ),
+        "ncalls": lambda d: d["runconfig"]["endpoint"]["completions"].update(n_calls=600),
+        "errcount": lambda d: d["intervals"]["h1"]["arms"]["probe-a"].update(
+            runner_errored_trials=0
+        ),
     }
     for name, mutate in mutations.items():
         assert broken(name, mutate), f"gate did not catch: {name}"

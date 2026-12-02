@@ -59,10 +59,13 @@ def _h1_model_verdicts() -> list[Path]:
     single-shot, seed 7 / 3,000 tasks / 1 trial, two arms declared in
     docs/DECISIONS.md before the run, arm class, a tested model-evidence H1
     block with a verdict and per-arm runner error rates, endpoint
-    provenance, and stored completions matching their recorded hash.
+    provenance, and stored completions matching their recorded hash. Since
+    D007 also: the arms declared at the revision the run recorded, one
+    completions row per arm and task, runner error rates at or below the
+    threshold, and the sensitivity analysis and tail guard on record.
     """
     declared = declared_models(DECISIONS.read_text(encoding="utf-8"))
-    return [d for d in _model_artifacts() if not protocol_violations(d, declared)]
+    return [d for d in _model_artifacts() if not protocol_violations(d, declared, repo=ROOT)]
 
 
 def test_model_claims_are_not_marked_measured_on_a_stub_artifact():

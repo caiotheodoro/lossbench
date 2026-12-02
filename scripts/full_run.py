@@ -410,9 +410,15 @@ def _h1(
     arm_ids = list(arms)
     tasks = arms[arm_ids[0]][0] if arm_ids else []
     errors = {}
+    runner_errors = {}
     for arm_id, (_tasks, results) in arms.items():
         errors[arm_id] = [
             sum(not r.success for r in results[i * trials : (i + 1) * trials]) / trials
+            for i in range(len(tasks))
+        ]
+        # D007: a task counts as provider-failed when any of its trials did.
+        runner_errors[arm_id] = [
+            any(r.errored for r in results[i * trials : (i + 1) * trials])
             for i in range(len(tasks))
         ]
     floor = errors.get("modal_constant")
@@ -427,6 +433,7 @@ def _h1(
         trials=trials,
         alpha=alpha,
         arm_diagnostics=_arm_diagnostics(arms),
+        runner_errors=runner_errors,
     )
     if not report["pairs"] and model_class == CLASS_LLM_RETRY:
         report["status"] = (
@@ -583,6 +590,18 @@ def _paired_intervals(
         "h1": _h1(arms, trials, references, use_stub, alpha, model_class),
         "comparisons": comparisons,
     }
+    if model_class == CLASS_REPLAY:
+        # A replay is never H1 evidence, so its own h1 block tests nothing.
+        # This second block applies the rule to the replayed arms as if they
+        # were endpoint arms, so `make artifact-check` can compare every pair
+        # verdict with the original run's. It is a re-score, labelled as one.
+        rescored = _h1(arms, trials, references, use_stub, alpha, CLASS_LLM)
+        rescored["evidence"] = "none"
+        rescored["status"] = (
+            "re-score of stored completions under the endpoint-arm rule, for "
+            "comparison with the original artifact only; never cite this block"
+        )
+        doc["h1_rescored_for_comparison"] = rescored
     if use_stub:
         # Same marker the leaderboard, certificate and model cards carry, so
         # this file cannot be read on its own as a set of model results.
@@ -1070,7 +1089,21 @@ def main(argv: Sequence[str] | None = None) -> None:
             "n_provider_errors": log.n_errors,
             "status": "complete" if budget_abort_msg is None else "budget-aborted",
         }
+        runconfig["endpoint"]["completions"]["n_without_usage"] = log.n_without_usage
         runconfig["endpoint"]["spend_usd"] = tracker.spent
+        # D007. spend_usd includes upper bounds for completions that came
+        # back without token usage and for failed calls or attempts that may
+        # have been billed. The metered part is the difference.
+        runconfig["endpoint"]["spend_upper_bound_part_usd"] = tracker.spent_upper_bound
+        runconfig["endpoint"]["n_completions_without_usage"] = tracker.n_unmetered_completions
+        runconfig["endpoint"]["n_possibly_billed_failures"] = (
+            tracker.n_possibly_billed_failures
+        )
+        runconfig["endpoint"]["spend_note"] = (
+            "spend_usd is metered cost plus spend_upper_bound_part_usd; the "
+            "bound is (prompt bytes + 64) prompt tokens and max_tokens "
+            "completion tokens per unmetered or possibly billed call"
+        )
         (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
     intervals = _paired_intervals(
         arms, args.trials, FLOOR_ARMS, use_stub,

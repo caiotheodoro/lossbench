@@ -31,6 +31,11 @@ def _run_dir(root: Path) -> Path:
     return dirs[0]
 
 
+def _run_dirs(root: Path) -> list[Path]:
+    """Every run directory under ``root``, sorted by name."""
+    return [p for p in sorted(root.iterdir()) if p.is_dir()]
+
+
 def _strip_runtime(doc: dict) -> dict:
     doc.pop("generated_at", None)
     for key in ("models", "floors"):
