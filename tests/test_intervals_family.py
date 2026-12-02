@@ -47,7 +47,7 @@ def _tasks(per_domain: int = 20):
 
 def _arm(tasks, wrong: set[int]):
     return tasks, [
-        SimpleNamespace(success=i not in wrong, errored=False, parse_ok=True)
+        SimpleNamespace(success=i not in wrong, errored=False, parse_ok=True, answered=True)
         for i in range(len(tasks))
     ]
 

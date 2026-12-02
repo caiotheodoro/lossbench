@@ -59,7 +59,9 @@ def test_other_provider_failures_still_end_only_the_trial():
 
 
 @pytest.mark.parametrize("empty", [None, 17, {"choices": []}])
-def test_a_non_string_completion_is_a_parse_failure_not_a_crash(empty, tmp_path):
+def test_a_non_string_completion_is_a_provider_failure_not_a_crash(empty, tmp_path):
+    """Until D008 this was scored as the model's parse failure (errored False).
+    A completion with no content is the provider's failure, not an answer."""
     tasks = generate_suite("settlement", seed=3, n_tasks=3)
     good = json.dumps(tasks[1].gold)
     runner = _Scripted([empty, good, empty])
@@ -67,13 +69,14 @@ def test_a_non_string_completion_is_a_parse_failure_not_a_crash(empty, tmp_path)
     results = EvalHarness(runner, cache=cache).run_suite(tasks, trials=1)
     assert [r.parse_ok for r in results] == [False, True, False]
     assert [r.success for r in results] == [False, True, False]
-    assert [r.errored for r in results] == [False, False, False]
+    assert [r.errored for r in results] == [True, False, True]
+    assert [r.answered for r in results] == [False, True, False]
     first = results[0].events[-1]
     assert first.observed_outcome["error"] is True
     assert first.calibrated_probability is None
     summary = summarize_suite(results)
     assert summary["parse_rate"] == pytest.approx(1 / 3)
-    assert summary["error_rate"] == 0.0
+    assert summary["error_rate"] == pytest.approx(2 / 3)
 
 
 def test_the_model_cannot_choose_the_severity_its_error_is_priced_at():
