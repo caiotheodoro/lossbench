@@ -25,6 +25,7 @@ Exit 0 when all hold for every run directory, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -180,6 +181,14 @@ def check_one(committed: Path, into: Path) -> int:
         print("committed artifact is a real-inference run; re-scoring its stored completions")
         same = check_real_artifact(committed, runconfig, into)
         return 0 if same and status == "ok" else 1
+    lock_now = hashlib.sha256((REPO / "uv.lock").read_bytes()).hexdigest()
+    if runconfig.get("uv_lock_sha256") != lock_now:
+        print(
+            f"recorded uv_lock_sha256 {runconfig.get('uv_lock_sha256')} is not the "
+            f"sha256 of uv.lock at HEAD ({lock_now}): regenerate the artifact"
+        )
+        return 1
+    print("uv.lock: sha256 matches the recorded lock hash")
     if status == "unresolved":
         print(
             "WARNING: recorded revision is not in this history (expected after a "

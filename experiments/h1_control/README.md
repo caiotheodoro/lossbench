@@ -192,3 +192,44 @@ took 427 bytes per call in the scripted 600-call test run (256,443 bytes;
 `tests/test_paid_run_provenance.py`, observed), so about 2.6 MB for 6,000
 short completions (estimated); a model that emits a reasoning trace writes
 more.
+
+## Power at the D005 size (post hoc, constructed arms)
+
+`power.py` asks the question the null simulation does not: when a flip is
+true, how often does the unmodified rule say `supported` on the seed-7
+layout (3,000 tasks, one trial, two arms)? It was written after the arms
+were declared (D009) and changes nothing in the rule or the run.
+
+Arm A errs on 12% of LOW+HIGH tasks with a share `skew` of those errors on
+HIGH tasks. Arm B errs on `12% + gap` with a share `1 - skew` on HIGH. Errors
+are independent across tasks and arms. In every cell B makes more errors in
+expectation and A has the higher expected loss under both tested profiles,
+so every cell is a true flip. 100 draws per cell, 10,000 resamples per draw.
+
+| Share of A's errors on HIGH | Accuracy gap | `supported` | Wilson 95% |
+|---|---|---|---|
+| 0.90 | 0.01 | 8/100 | 0.04 to 0.15 |
+| 0.90 | 0.02 | 16/100 | 0.10 to 0.24 |
+| 0.90 | 0.04 | 70/100 | 0.60 to 0.78 |
+| 0.75 | 0.01 | 5/100 | 0.02 to 0.11 |
+| 0.75 | 0.02 | 27/100 | 0.19 to 0.36 |
+| 0.75 | 0.04 | 79/100 | 0.70 to 0.86 |
+| 0.60 | 0.01 | 0/100 | 0.00 to 0.04 |
+| 0.60 | 0.02 | 0/100 | 0.00 to 0.04 |
+| 0.60 | 0.04 | 0/100 | 0.00 to 0.04 |
+
+What this means for the registered run: a true flip is found most of the
+time only when the two arms differ by about four accuracy points and the
+more accurate arm's errors are strongly concentrated on HIGH tasks. With a
+gap of two points or less the rule finds it at most about a quarter of the
+time, and with a mild concentration (0.60) it did not find it in 300 draws.
+A `not_observed` verdict from the D005 run is therefore weak evidence that
+no flip exists. The limiting side is the accuracy difference: the rule needs
+the error-rate difference itself to be separated from zero.
+
+Limits: independent errors (real arms share hard tasks, which helps a paired
+test); one error budget; no CRITICAL errors in either arm; 100 draws per
+cell. Result and observed effort (866.9 CPU-seconds):
+`results/power_n3000_draws100.json`, `results/power_n3000_draws100.effort.json`.
+
+    uv run python -m experiments.h1_control.power --out experiments/h1_control/results --draws 100

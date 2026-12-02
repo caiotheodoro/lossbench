@@ -1,0 +1,39 @@
+# Local open-weight arms
+
+`serve.py` puts GGUF models behind the one endpoint shape
+`scripts/full_run.py` speaks, on `llama-cpp-python`, CPU only. It checks each
+file's SHA-256 before it opens the port and logs wall seconds, CPU seconds
+and token counts for every call. The arms and files are fixed in
+`docs/DECISIONS.md` D009; the outcome of the first smoke is D010.
+
+    # models: see D009 for repositories, file names and hashes
+    python experiments/local_llm/serve.py --port 18741 --threads 6 \
+        --log calls.jsonl \
+        --model qwen2.5-1.5b-instruct-q4_k_m=q15.gguf@6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e \
+        --model qwen2.5-3b-instruct-q4_k_m=q3.gguf@626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
+
+    LOSSBENCH_API_KEY=local-no-key uv run python -m scripts.full_run \
+        --out OUT --seed 101 --n-tasks 120 --trials 1 \
+        --models qwen2.5-1.5b-instruct-q4_k_m,qwen2.5-3b-instruct-q4_k_m \
+        --base-url http://127.0.0.1:18741/v1 --unmetered --temperature 0 --max-tokens 96
+
+`serve.py` needs `llama-cpp-python` (0.3.38 was used), which is not in
+`uv.lock`; run it from its own environment.
+
+## `results/smoke-seed101-2026-12-02/`
+
+The D005 smoke, run once from a clean clone at commit `3373c87` (the commit
+that declares the arms). Seed 101 is the train seed: nothing here is H1
+evidence, and the contamination certificate is `valid: false` for that
+reason.
+
+| Arm | Parse rate | pass@1 | Modal floor | Smoke gate |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 | 0.333 (40/120) | 0.208 | pass |
+| `qwen2.5-3b-instruct-q4_k_m` | 0.542 | 0.258 (31/120) | 0.208 | fail (parse < 0.95) |
+
+Files: `completions.jsonl` (all 240 completions; replay with
+`--replay-completions`), `runconfig.json`, `leaderboard.json`,
+`intervals.json`, `report.md`, `model_cards/`, `server_calls.jsonl`
+(per-call wall, CPU, tokens, load average), `full_run.log`,
+`format_audit.json`. `workload.duckdb` is not committed.

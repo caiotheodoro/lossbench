@@ -44,7 +44,10 @@ class PolicyEngine:
         cases are escalated (step 2b, fail-safe) and LOW/MEDIUM cases
         proceed as if p = 0. requires_human is True iff ESCALATE.
         expected_loss = calibrated_p * cost_profile.cost(severity) where
-        severity comes from request.trajectory_state['severity'] or LOW.
+        severity comes from request.trajectory_state['severity'] (case-
+        insensitive). A severity that is present but unrecognised (``None``,
+        ``"SEV1"``, a number) is escalated to a human after the deny rules
+        (fail closed). Only a request with no severity key is LOW.
 
         Step 3 (and 2b) is ``policy.escalation.escalation_verdict``, the
         same function ReplayLab and fit_escalation_threshold call, so a
@@ -54,6 +57,11 @@ class PolicyEngine:
         risk_unknown = raw_p is None
         calibrated_p = 0.0 if risk_unknown else raw_p
         severity = self._severity(request)
+        unknown_severity = severity is None
+        if unknown_severity:
+            # Priced at the worst band so the figure on a DENY is an upper
+            # bound; the request itself is escalated below, never routed.
+            severity = Severity.CRITICAL
         k = self.cost_profile.cost(severity)
         expected_loss = calibrated_p * k
         tool = request.proposed_action.get("tool")
@@ -70,6 +78,22 @@ class PolicyEngine:
                 request,
                 expected_loss=expected_loss,
                 rationale=f"denied: tool '{tool}' is not on the allowlist",
+            )
+        if unknown_severity:
+            # Fail closed: a supplied but unrecognised severity is not LOW.
+            # Defaulting it to LOW routed a mislabelled CRITICAL case with no
+            # human (round-0 audit).
+            return self._respond(
+                DecisionKind.ESCALATE,
+                request,
+                requires_human=True,
+                expected_loss=None,
+                rationale=(
+                    "escalated: trajectory_state['severity'] is not one of "
+                    f"{[s.value for s in Severity]} (got "
+                    f"{request.trajectory_state.get('severity')!r}); unknown severity "
+                    "is not LOW"
+                ),
             )
         verdict = escalation_verdict(
             raw_p, severity, self.bundle.escalation_threshold, self.cost_profile
@@ -134,12 +158,30 @@ class PolicyEngine:
             rationale="allowed: no policy rule applies",
         )
 
-    def _severity(self, request: DecisionRequest) -> Severity:
-        raw = request.trajectory_state.get("severity", Severity.LOW.value)
-        try:
-            return Severity(raw)
-        except ValueError:
+    def _severity(self, request: DecisionRequest) -> Severity | None:
+        """The request's severity band, or None when it cannot be read.
+
+        A string is matched after stripping and upper-casing, so
+        ``"critical"`` is CRITICAL. Anything else (``None``, a
+        non-string, an unknown label such as ``"SEV1"``) is None, and
+        ``decide`` escalates it. Only a request with no ``severity`` key at
+        all is LOW.
+        """
+        if "severity" not in request.trajectory_state:
+            # An un-annotated request is LOW by documented default (the
+            # adapters send none for plain calls). A caller that knows the
+            # severity must send it; a value that is present but unreadable
+            # is never downgraded to this default.
             return Severity.LOW
+        raw = request.trajectory_state["severity"]
+        if isinstance(raw, Severity):
+            return raw
+        if not isinstance(raw, str):
+            return None
+        try:
+            return Severity(raw.strip().upper())
+        except ValueError:
+            return None
 
     def _risk_by_tier(self, calibrated_p: float, tiers: dict[str, float]) -> dict[str, float]:
         min_cost = min(tiers.values())

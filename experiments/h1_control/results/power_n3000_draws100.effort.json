@@ -1,0 +1,97 @@
+{
+  "result_file": "power_n3000_draws100.json",
+  "provenance": "observed (OS counters for this process); nothing here is estimated",
+  "total_wall_s": 1503.324,
+  "total_cpu_s": 866.893,
+  "peak_rss_mb": 544.1,
+  "cpu_count": 8,
+  "gpu": "none (nvidia-smi not on PATH); not used",
+  "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+  "python": "3.11.18",
+  "model_calls": 0,
+  "network_calls": 0,
+  "external_cost_usd": 0.0,
+  "labels_purchased": 0,
+  "command": "/home/ubuntu/repos/lossbench/experiments/h1_control/power.py --out experiments/h1_control/results --draws 100",
+  "stages": [
+    {
+      "stage": "layout_and_indices",
+      "wall_s": 1.697,
+      "cpu_s": 0.771,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 9.73
+    },
+    {
+      "stage": "cell:skew=0.9,gap=0.01",
+      "wall_s": 107.589,
+      "cpu_s": 98.554,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 9.73,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.9,gap=0.02",
+      "wall_s": 113.489,
+      "cpu_s": 105.9,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 8.98,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.9,gap=0.04",
+      "wall_s": 114.818,
+      "cpu_s": 97.516,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 8.57,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.75,gap=0.01",
+      "wall_s": 271.062,
+      "cpu_s": 95.974,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 8.82,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.75,gap=0.02",
+      "wall_s": 271.699,
+      "cpu_s": 94.608,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 10.12,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.75,gap=0.04",
+      "wall_s": 146.489,
+      "cpu_s": 98.008,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 9.51,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.6,gap=0.01",
+      "wall_s": 138.518,
+      "cpu_s": 92.352,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 9.57,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.6,gap=0.02",
+      "wall_s": 159.912,
+      "cpu_s": 91.66,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 10.9,
+      "draws": 100
+    },
+    {
+      "stage": "cell:skew=0.6,gap=0.04",
+      "wall_s": 178.05,
+      "cpu_s": 91.55,
+      "peak_rss_mb_so_far": 544.1,
+      "loadavg_1m_at_start": 8.9,
+      "draws": 100
+    }
+  ]
+}

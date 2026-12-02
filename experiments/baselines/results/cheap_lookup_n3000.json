@@ -1,0 +1,314 @@
+{
+  "label": "post hoc comparator; not a reference arm of the D005 run; 0 model calls",
+  "seeds": {
+    "101": {
+      "cheap_lookup": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 266,
+          "LOW": 321,
+          "MEDIUM": 231
+        },
+        "loss": {
+          "flat": 818.0,
+          "principal_risk": 268631.0,
+          "reconciliation": 2955.2
+        },
+        "pass_rate": 0.7273333333333334,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.817,
+          "reconciliation": 0.681,
+          "settlement": 0.684
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 274,
+          "HIGH": 805,
+          "LOW": 999,
+          "MEDIUM": 922
+        }
+      },
+      "modal_constant": {
+        "errors_by_severity": {
+          "CRITICAL": 274,
+          "HIGH": 634,
+          "LOW": 417,
+          "MEDIUM": 922
+        },
+        "loss": {
+          "flat": 2247.0,
+          "principal_risk": 28043637.0,
+          "reconciliation": 21045.4
+        },
+        "pass_rate": 0.251,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.129,
+          "reconciliation": 0.453,
+          "settlement": 0.171
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 274,
+          "HIGH": 805,
+          "LOW": 999,
+          "MEDIUM": 922
+        }
+      },
+      "rule_oracle": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "LOW": 0,
+          "MEDIUM": 0
+        },
+        "loss": {
+          "flat": 0,
+          "principal_risk": 0,
+          "reconciliation": 0
+        },
+        "pass_rate": 1.0,
+        "pass_rate_by_domain": {
+          "payment_repair": 1.0,
+          "reconciliation": 1.0,
+          "settlement": 1.0
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 274,
+          "HIGH": 805,
+          "LOW": 999,
+          "MEDIUM": 922
+        }
+      }
+    },
+    "2024": {
+      "cheap_lookup": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 290,
+          "LOW": 299,
+          "MEDIUM": 237
+        },
+        "loss": {
+          "flat": 826.0,
+          "principal_risk": 292669.0,
+          "reconciliation": 3196.8
+        },
+        "pass_rate": 0.7246666666666667,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.805,
+          "reconciliation": 0.697,
+          "settlement": 0.672
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 312,
+          "HIGH": 842,
+          "LOW": 954,
+          "MEDIUM": 892
+        }
+      },
+      "modal_constant": {
+        "errors_by_severity": {
+          "CRITICAL": 312,
+          "HIGH": 688,
+          "LOW": 390,
+          "MEDIUM": 892
+        },
+        "loss": {
+          "flat": 2282.0,
+          "principal_risk": 31897310.0,
+          "reconciliation": 23450.0
+        },
+        "pass_rate": 0.23933333333333334,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.136,
+          "reconciliation": 0.428,
+          "settlement": 0.154
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 312,
+          "HIGH": 842,
+          "LOW": 954,
+          "MEDIUM": 892
+        }
+      },
+      "rule_oracle": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "LOW": 0,
+          "MEDIUM": 0
+        },
+        "loss": {
+          "flat": 0,
+          "principal_risk": 0,
+          "reconciliation": 0
+        },
+        "pass_rate": 1.0,
+        "pass_rate_by_domain": {
+          "payment_repair": 1.0,
+          "reconciliation": 1.0,
+          "settlement": 1.0
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 312,
+          "HIGH": 842,
+          "LOW": 954,
+          "MEDIUM": 892
+        }
+      }
+    },
+    "7": {
+      "cheap_lookup": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 301,
+          "LOW": 283,
+          "MEDIUM": 211
+        },
+        "loss": {
+          "flat": 795.0,
+          "principal_risk": 303393.0,
+          "reconciliation": 3277.6
+        },
+        "pass_rate": 0.735,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.8,
+          "reconciliation": 0.726,
+          "settlement": 0.679
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 309,
+          "HIGH": 873,
+          "LOW": 947,
+          "MEDIUM": 871
+        }
+      },
+      "modal_constant": {
+        "errors_by_severity": {
+          "CRITICAL": 309,
+          "HIGH": 708,
+          "LOW": 369,
+          "MEDIUM": 871
+        },
+        "loss": {
+          "flat": 2257.0,
+          "principal_risk": 31617079.0,
+          "reconciliation": 23474.8
+        },
+        "pass_rate": 0.24766666666666667,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.12,
+          "reconciliation": 0.458,
+          "settlement": 0.165
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 309,
+          "HIGH": 873,
+          "LOW": 947,
+          "MEDIUM": 871
+        }
+      },
+      "rule_oracle": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "LOW": 0,
+          "MEDIUM": 0
+        },
+        "loss": {
+          "flat": 0,
+          "principal_risk": 0,
+          "reconciliation": 0
+        },
+        "pass_rate": 1.0,
+        "pass_rate_by_domain": {
+          "payment_repair": 1.0,
+          "reconciliation": 1.0,
+          "settlement": 1.0
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 309,
+          "HIGH": 873,
+          "LOW": 947,
+          "MEDIUM": 871
+        }
+      }
+    },
+    "777": {
+      "cheap_lookup": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 269,
+          "LOW": 293,
+          "MEDIUM": 237
+        },
+        "loss": {
+          "flat": 799.0,
+          "principal_risk": 271663.0,
+          "reconciliation": 2985.6
+        },
+        "pass_rate": 0.7336666666666667,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.822,
+          "reconciliation": 0.705,
+          "settlement": 0.674
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 306,
+          "HIGH": 815,
+          "LOW": 990,
+          "MEDIUM": 889
+        }
+      },
+      "modal_constant": {
+        "errors_by_severity": {
+          "CRITICAL": 306,
+          "HIGH": 644,
+          "LOW": 379,
+          "MEDIUM": 889
+        },
+        "loss": {
+          "flat": 2218.0,
+          "principal_risk": 31253269.0,
+          "reconciliation": 22704.8
+        },
+        "pass_rate": 0.26066666666666666,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.136,
+          "reconciliation": 0.475,
+          "settlement": 0.171
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 306,
+          "HIGH": 815,
+          "LOW": 990,
+          "MEDIUM": 889
+        }
+      },
+      "rule_oracle": {
+        "errors_by_severity": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "LOW": 0,
+          "MEDIUM": 0
+        },
+        "loss": {
+          "flat": 0,
+          "principal_risk": 0,
+          "reconciliation": 0
+        },
+        "pass_rate": 1.0,
+        "pass_rate_by_domain": {
+          "payment_repair": 1.0,
+          "reconciliation": 1.0,
+          "settlement": 1.0
+        },
+        "tasks_by_severity": {
+          "CRITICAL": 306,
+          "HIGH": 815,
+          "LOW": 990,
+          "MEDIUM": 889
+        }
+      }
+    }
+  },
+  "tasks_per_domain": 1000
+}

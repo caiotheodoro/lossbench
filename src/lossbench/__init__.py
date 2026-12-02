@@ -1,5 +1,7 @@
 """LossBench: expected-loss evaluation and control for agentic back-office."""
 
+from lossbench.adapters.langgraph import LossGuardMiddleware  # noqa: E402
+from lossbench.policy.engine import PolicyEngine  # noqa: E402
 from lossbench.schema import (
     CostProfile,
     DecisionEvent,
@@ -12,6 +14,8 @@ from lossbench.schema import (
 )
 
 __all__ = [
+    "LossGuardMiddleware",
+    "PolicyEngine",
     "CostProfile",
     "DecisionEvent",
     "DecisionKind",

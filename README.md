@@ -19,12 +19,17 @@ plane that acts on it — with the same trajectory contracts on both sides.
 
 ```
 LossBench Control exposes five integration surfaces:
-  CLI        lossbench record/decide/simulate/evaluate/report
+  CLI        lossbench costs/decide/metrics/simulate/version
   Library    from lossbench import PolicyEngine, LossGuardMiddleware
   OTel/proxy OpenAI-compatible capture, zero code change
-  Service    POST /v1/decide (multitenant, policy-isolated)
+  Service    POST /v1/decide (development only: no authentication)
   Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
 ```
+
+Not for production use. The HTTP service has no authentication and trusts
+the tenant id in the request, the ledger detects a naive edit but not a
+truncation or a full rewrite, and nothing is redacted. See
+[SECURITY.md](SECURITY.md).
 
 ## Install
 
