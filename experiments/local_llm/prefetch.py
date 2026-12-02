@@ -52,6 +52,15 @@ def suite_prompts(seed: int, n_tasks: int) -> list[tuple[str, str]]:
     ]
 
 
+def shard(prompts: list[tuple[str, str]], spec: str) -> list[tuple[str, str]]:
+    """The tasks of shard ``I/N``: suite positions p with p % N == I."""
+    index, _, count = spec.partition("/")
+    i, n = int(index), int(count)
+    if not 0 <= i < n:
+        raise ValueError(f"--shard must be I/N with 0 <= I < N, got {spec!r}")
+    return prompts[i::n]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, required=True)
@@ -61,9 +70,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-tokens", type=int, required=True)
     parser.add_argument("--timeout", type=float, default=1800.0)
     parser.add_argument("--progress-every", type=int, default=50)
+    parser.add_argument(
+        "--shard",
+        default="0/1",
+        help="I/N: send only the tasks at suite positions p with p %% N == I, so "
+        "N servers with N cache files can generate one arm at the same time",
+    )
     args = parser.parse_args(argv)
     url = args.base_url.rstrip("/") + "/chat/completions"
-    prompts = suite_prompts(args.seed, args.n_tasks)
+    prompts = shard(suite_prompts(args.seed, args.n_tasks), args.shard)
     start = time.time()
     for done, (task_id, prompt) in enumerate(prompts, start=1):
         data = json.dumps(request_body(args.model, prompt, args.max_tokens)).encode()

@@ -73,3 +73,17 @@ def test_the_repeat_sample_is_fixed():
     assert len(positions) == 30 == len(set(positions))
     assert positions == repeat_check.sample_positions(3000)
     assert positions[:3] == sorted(positions)[:3]
+
+
+def test_shards_partition_the_suite():
+    prompts = prefetch.suite_prompts(7, 30)
+    parts = [prefetch.shard(prompts, f"{i}/4") for i in range(4)]
+    assert sorted(sum(parts, [])) == sorted(prompts)
+    assert sum(len(p) for p in parts) == len(prompts)
+    assert prefetch.shard(prompts, "0/1") == prompts
+    for bad in ("4/4", "-1/2"):
+        try:
+            prefetch.shard(prompts, bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
