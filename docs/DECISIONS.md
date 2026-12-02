@@ -463,3 +463,76 @@ from that run post hoc.
 request counts, null/empty/blank content, four soft-failure providers that
 yield `supported` without this entry), `tests/test_h1_rule.py`,
 `tests/test_paid_run_provenance.py` (gate mutations).
+
+## D009 (2026-12-02): the arms are two local open-weight models; temperature 0; smoke before anything else
+
+Written before any call to either model below on any lossbench prompt. The
+only earlier model call in this project's history was the instrument check
+of Qwen2.5-0.5B on seed 101, which failed the D005 smoke gate (parse rate
+0.667, pass rate 0) and is why that model is not an arm. H1 is `unmeasured`
+when this entry is written.
+
+**Why local models.** No hosted-model key exists for this project and none
+will be bought for this step. The machine is an 8-vCPU CPU-only VM. The
+largest open-weight instruct models that it can serve at a useful rate are
+in the 1.5B to 3B range, 4-bit quantised. They are real language models and
+legitimate arms for H1 as worded ("for real models"), but they are small:
+a verdict on them says nothing about frontier models, and the write-up must
+say so.
+
+**Arms.** Ids are the strings sent to the endpoint.
+
+| Id | Weights | File sha256 |
+|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | `Qwen/Qwen2.5-1.5B-Instruct-GGUF`, `qwen2.5-1.5b-instruct-q4_k_m.gguf` (Hugging Face, Apache-2.0) | `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` |
+| `qwen2.5-3b-instruct-q4_k_m` | `Qwen/Qwen2.5-3B-Instruct-GGUF`, `qwen2.5-3b-instruct-q4_k_m.gguf` (Hugging Face, Qwen Research licence: research use) | `626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d` |
+
+H1-RUN-MODELS: qwen2.5-1.5b-instruct-q4_k_m, qwen2.5-3b-instruct-q4_k_m
+
+Alternate, named now as D005 requires, used once if an arm fails the smoke:
+`llama-3.2-3b-instruct-q4_k_m` (`bartowski/Llama-3.2-3B-Instruct-GGUF`,
+`Llama-3.2-3B-Instruct-Q4_K_M.gguf`). Its hash is recorded in the entry
+that makes the replacement, before its first call.
+
+**Endpoint.** `experiments/local_llm/serve.py` on `llama-cpp-python`
+0.3.38: llama.cpp on CPU behind an OpenAI-compatible route on 127.0.0.1.
+It refuses to start unless each file's sha256 equals the one given, adds no
+system prompt, no grammar and no sampling override, and logs wall time, CPU
+seconds and token usage per call.
+
+**Protocol change: temperature 0, max tokens 96.** D005 left temperature to
+the endpoint default and D006 said fixing it needs an entry before the run.
+This is that entry: `--temperature 0 --max-tokens 96 --unmetered`. Reasons:
+greedy decoding makes the single trial per task repeatable from the weights,
+and 96 tokens is twice the longest gold answer (46 tokens), so a cap cannot
+truncate a correct answer. Nothing else in D002, D005, D007 or D008 changes:
+suite, sizes, smoke gate, verdict rule, thresholds, scorer.
+
+**Order of work.**
+
+1. Smoke, exactly as D005: seed 101, 40 tasks per domain, both arms, 240
+   calls. Go only if both arms parse at least 95% of completions and pass
+   above the modal floor. Never scored for H1.
+2. The smoke log gives CPU seconds per call. The decisive run is 6,000
+   calls. It is started only if the smoke passes, and it is reported
+   whatever the verdict. If it cannot finish in the working session that
+   starts it, it is not committed partial: H1 stays `unmeasured` and the
+   measured cost is reported instead.
+
+**Known before the run, stated so it cannot be discovered afterwards.**
+
+- The scorer compares enum strings exactly. A correct answer in lower case
+  or with `"true"` for `true` is scored wrong (round-0 audit). This is not
+  changed here, because the scorer is part of the frozen protocol. A
+  separate format audit (`lossbench.scoring.format_audit`) re-reads the
+  completions and counts how many failures are format-only. It is a
+  diagnostic labelled post hoc; it never feeds the H1 block.
+- The two arms are one model family at two sizes. A flip between them is a
+  statement about that pair.
+- Round-0 audit simulated the D002 rule at roughly 50% power at the positive
+  control's effect size with independent-error arms. `not_observed` or
+  `no_verdict` on this run is therefore weak evidence of absence.
+
+**Reversal.** A change of arms is the single replacement D005 allows, by a
+dated entry before the replacement's first call. Any other change after the
+first seed-7 call makes the verdict post hoc.
