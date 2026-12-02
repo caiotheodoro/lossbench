@@ -1,0 +1,325 @@
+{
+  "banner": "CONSTRUCTED-ARM POWER SIMULATION, POST HOC \u2014 NOT MODEL EVIDENCE",
+  "cells": [
+    {
+      "accuracy_gap": 0.01,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        323.7
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          197452.84,
+          24743.94
+        ],
+        "reconciliation": [
+          2057.07,
+          366.29
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 92,
+        "supported": 8
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.9,
+      "supported": 8,
+      "supported_rate": 0.08,
+      "supported_wilson95": [
+        0.041093461484380624,
+        0.14998107700948735
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.02,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        341.9
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          197452.84,
+          26580.32
+        ],
+        "reconciliation": [
+          2057.07,
+          387.76
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 84,
+        "supported": 16
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.9,
+      "supported": 16,
+      "supported_rate": 0.16,
+      "supported_wilson95": [
+        0.10095288488804782,
+        0.24420269389270244
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.04,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        378.3
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          197452.84,
+          30253.08
+        ],
+        "reconciliation": [
+          2057.07,
+          430.72
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 30,
+        "supported": 70
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.9,
+      "supported": 70,
+      "supported_rate": 0.7,
+      "supported_wilson95": [
+        0.6041514536665332,
+        0.7810511470506724
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.01,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        323.7
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          164725.6,
+          60198.45
+        ],
+        "reconciliation": [
+          1736.02,
+          714.09
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 95,
+        "supported": 5
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.75,
+      "supported": 5,
+      "supported_rate": 0.05,
+      "supported_wilson95": [
+        0.02154367915436796,
+        0.11175046923191913
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.02,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        341.9
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          164725.6,
+          64762.1
+        ],
+        "reconciliation": [
+          1736.02,
+          762.32
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 73,
+        "supported": 27
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.75,
+      "supported": 27,
+      "supported_rate": 0.27,
+      "supported_wilson95": [
+        0.1926958414957634,
+        0.36432116767944994
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.04,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        378.3
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          164725.6,
+          73889.4
+        ],
+        "reconciliation": [
+          1736.02,
+          858.78
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "not_observed": 21,
+        "supported": 79
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.75,
+      "supported": 79,
+      "supported_rate": 0.79,
+      "supported_wilson95": [
+        0.7002003116591013,
+        0.858343459380847
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.01,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        323.7
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          131998.36,
+          95652.96
+        ],
+        "reconciliation": [
+          1414.97,
+          1061.89
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "no_verdict": 1,
+        "not_observed": 99
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.6,
+      "supported": 0,
+      "supported_rate": 0.0,
+      "supported_wilson95": [
+        3.469446951953614e-18,
+        0.03699349820698568
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.02,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        341.9
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          131998.36,
+          102943.88
+        ],
+        "reconciliation": [
+          1414.97,
+          1136.88
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "no_verdict": 1,
+        "not_observed": 99
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.6,
+      "supported": 0,
+      "supported_rate": 0.0,
+      "supported_wilson95": [
+        3.469446951953614e-18,
+        0.03699349820698568
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    },
+    {
+      "accuracy_gap": 0.04,
+      "draws": 100,
+      "expected_errors_per_arm": [
+        305.5,
+        378.3
+      ],
+      "expected_loss_per_arm": {
+        "principal_risk": [
+          131998.36,
+          117525.72
+        ],
+        "reconciliation": [
+          1414.97,
+          1286.84
+        ]
+      },
+      "is_true_flip": true,
+      "pair_verdicts": {
+        "no_verdict": 2,
+        "not_observed": 98
+      },
+      "skew_share_of_arm_a_errors_on_high": 0.6,
+      "supported": 0,
+      "supported_rate": 0.0,
+      "supported_wilson95": [
+        3.469446951953614e-18,
+        0.03699349820698568
+      ],
+      "true_flip_profiles": [
+        "reconciliation",
+        "principal_risk"
+      ]
+    }
+  ],
+  "error_budget_arm_a": 0.12,
+  "question": "when a loss/accuracy flip of a stated size is true between two arms with independent errors, how often does the H1 rule return 'supported' at the D005 size?",
+  "rule": "lossbench.metrics.h1.h1_report, unmodified",
+  "sim_seed": 20261203,
+  "suite_layout": {
+    "by_severity": {
+      "CRITICAL": 309,
+      "HIGH": 873,
+      "LOW": 947,
+      "MEDIUM": 871
+    },
+    "seed": 7,
+    "tasks": 3000
+  }
+}

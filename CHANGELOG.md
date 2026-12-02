@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 1 of the quality campaign (2026-12-02)
+
+- **The policy engine no longer reads an unknown severity as LOW.**
+  `PolicyEngine.decide` used to turn any unrecognised
+  `trajectory_state["severity"]` (`"critical"`, `"SEV1"`, `4`) into LOW and
+  route to the cheapest model. A supplied severity is now read in any letter
+  case, and one that is still not a band is escalated to a human. A request
+  with no severity key is LOW as before (`SECURITY.md`).
+- **`make artifact-check` compares every file.** It used to compare four
+  files, so an edited model card passed. It now fails on a different file
+  set, any differing model card, a differing non-runtime `runconfig.json`
+  key, and a `uv.lock` whose hash is not the one the artifact records.
+- **README interface block matches the code.** The CLI verbs listed are the
+  ones that exist; `from lossbench import PolicyEngine, LossGuardMiddleware`
+  works; the service is labelled development-only. A test reads the block.
+- **Blog no longer states a measured divergence.** A test reads the blog.
+- **`SECURITY.md`** lists what the service and ledger do not protect.
+- **Cheap lookup comparator** (`lossbench.runners.comparators`,
+  `experiments/baselines/`): a table lookup with no arithmetic passes 0.72 to
+  0.74 of tasks with no CRITICAL error. Post hoc; not a reference arm.
+- **Format audit** (`python -m lossbench.scoring.format_audit RUN_DIR`):
+  splits an arm's failures into wrong content and right content in a form
+  the frozen scorer rejects. Diagnostic only; the scorer is unchanged.
+- **Power simulation** (`experiments/h1_control/power.py`), post hoc.
+- **D009, D010**: two local open-weight arms were declared and the D005
+  smoke was run on them. H1 is still `unmeasured`; see D010 for the outcome.
+
 ### Fixed (instrument validity; these change numbers)
 
 - **A failing call was nine HTTP requests, three of them charged.** The
