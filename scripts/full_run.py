@@ -61,6 +61,7 @@ from lossbench.metrics.bootstrap import (
     resample_indices,
 )
 from lossbench.metrics.calibration import ece
+from lossbench.metrics.h1 import H1_PROFILES, h1_report
 from lossbench.metrics.loss import severity_weighted_loss
 from lossbench.report.frontier import frontier_report
 from lossbench.runners import make_runner, make_stub_runner
@@ -222,6 +223,43 @@ def _kind(a: str, b: str, reference_arms: set[str]) -> str:
     return ("model_vs_model", "model_vs_reference", "reference_vs_reference")[n_ref]
 
 
+def _arm_classes(arm_ids: Sequence[str], references: set[str], use_stub: bool) -> dict:
+    """Class of every arm: what kind of thing produced its answers.
+
+    ``reference`` arms are the key-free floors and ceiling, ``stub`` is the
+    gold-keyed smoke runner and ``llm_endpoint`` is an OpenAI-compatible
+    endpoint. Only the last can count toward H1 (``metrics.h1``).
+    """
+    return {
+        a: "reference" if a in references else ("stub" if use_stub else "llm_endpoint")
+        for a in arm_ids
+    }
+
+
+def _h1(arms: dict, trials: int, references: set[str], use_stub: bool, alpha: float) -> dict:
+    """H1 verdict block for intervals.json (``metrics.h1.h1_report``)."""
+    arm_ids = list(arms)
+    tasks = arms[arm_ids[0]][0] if arm_ids else []
+    errors = {}
+    for arm_id, (_tasks, results) in arms.items():
+        errors[arm_id] = [
+            sum(not r.success for r in results[i * trials : (i + 1) * trials]) / trials
+            for i in range(len(tasks))
+        ]
+    floor = errors.get("modal_constant")
+    floor_pass = None if not floor else 1.0 - sum(floor) / len(floor)
+    return h1_report(
+        errors,
+        _arm_classes(arm_ids, references, use_stub),
+        [t.severity for t in tasks],
+        [t.domain for t in tasks],
+        {p: load_cost_profile(p) for p in H1_PROFILES},
+        floor_pass,
+        trials=trials,
+        alpha=alpha,
+    )
+
+
 def _paired_intervals(
     arms: dict,
     trials: int,
@@ -358,6 +396,8 @@ def _paired_intervals(
             "the flag cannot fire."
         ),
         "families": families,
+        "arm_class": _arm_classes(arm_ids, references, use_stub),
+        "h1": _h1(arms, trials, references, use_stub, alpha),
         "comparisons": comparisons,
     }
     if use_stub:
@@ -536,6 +576,17 @@ def _interval_notes(intervals: dict) -> list[str]:
         )
     if not intervals["families"]:
         notes.append("paired intervals: no comparison in this run is a measurement")
+    h1 = intervals["h1"]
+    if h1["pairs"]:
+        notes.append(
+            f"H1 ({h1['evidence']}): {h1['family_size']} tests (pairs x "
+            f"{', '.join(h1['profiles'])}), Holm-adjusted intersection-union "
+            f"p_flip; supported {h1['n_supported']}, not observed "
+            f"{h1['n_not_observed']}, no verdict {h1['n_no_verdict']}, "
+            f"ineligible {h1['n_ineligible']}."
+        )
+    else:
+        notes.append(f"H1: {h1['status']} (arm classes: {intervals['arm_class']}).")
     return notes
 
 
