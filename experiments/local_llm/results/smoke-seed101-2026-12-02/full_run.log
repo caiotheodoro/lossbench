@@ -1,0 +1,36 @@
+  [floor] modal_constant: pass=0.2083 loss=983.4000
+  [floor] blind_enumerator: pass=0.2083 loss=983.4000
+  [floor] rule_oracle: pass=1.0000 loss=0.0000
+  qwen2.5-1.5b-instruct-q4_k_m: pass=0.333 pass^k=0.333 parse=1.000 err=0.000 loss=753.6000
+  qwen2.5-3b-instruct-q4_k_m: pass=0.258 pass^k=0.258 parse=0.542 err=0.000 loss=486.8000
+artifacts written to /tmp/lbq/smoke/2026-12-02T161110-openai_compat-seed101-steps1/
+  run_id                        2026-12-02T161110-openai_compat-seed101-steps1
+  leaderboard.json              2 models, 3 floors
+  intervals.json                40 comparisons
+  report.md                     120 lines
+  contamination certificate:    valid=False
+  ledger verify:                {'valid': True, 'head': '00542687218a6da4865ef883c6a5aa3dd571c9efeeae01b51731fe015d0a848b', 'n_events': 240, 'first_bad_seq': None}
+  spend:                        $0.0000
+	Command being timed: "uv run python -m scripts.full_run --out /tmp/lbq/smoke --seed 101 --n-tasks 120 --trials 1 --models qwen2.5-1.5b-instruct-q4_k_m,qwen2.5-3b-instruct-q4_k_m --base-url http://127.0.0.1:18741/v1 --unmetered --temperature 0 --max-tokens 96"
+	User time (seconds): 7.24
+	System time (seconds): 1.06
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 38:33.54
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 224412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 240922
+	Voluntary context switches: 10967
+	Involuntary context switches: 945
+	Swaps: 0
+	File system inputs: 16
+	File system outputs: 55336
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

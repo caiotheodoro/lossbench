@@ -38,6 +38,7 @@ that. The trained-local control under `experiments/h1_control` can only back
 | C12 | The policy engine escalates to a human when the supplied severity is not a recognised band, and reads a band in any letter case. A request with no severity key is still LOW. | measured | `tests/test_engine_fail_closed.py` |
 | C13 | The artifact gate fails when any committed model card, the file set, a non-runtime `runconfig.json` key or the recorded lock hash differs from what HEAD produces. | measured | `tests/test_artifact_gate_coverage.py` |
 | C14 | At the D005 size the H1 rule finds a true flip between two independent constructed arms in 70 to 79 of 100 draws when the arms differ by four accuracy points with a strong concentration of errors on HIGH tasks, in at most 27 of 100 at two points or less, and in 0 of 300 with a mild concentration. Post hoc simulation; not model evidence. | control only | `experiments/h1_control/results/power_n3000_draws100.json`, `tests/test_h1_power.py` |
+| C15 | On the D005 smoke (train seed 101, 120 tasks, temperature 0) the 1.5B local arm parses 1.000 and passes 0.333 against a modal floor of 0.208; the 3B local arm parses 0.542 and fails the smoke gate. No seed-7 call was made. This is not H1 evidence (D010). | measured | `experiments/local_llm/results/smoke-seed101-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-2026-12-02/completions.jsonl`, `tests/test_local_smoke_evidence.py` |
 
 ## Known gaps that bound these claims
 

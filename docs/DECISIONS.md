@@ -536,3 +536,60 @@ suite, sizes, smoke gate, verdict rule, thresholds, scorer.
 **Reversal.** A change of arms is the single replacement D005 allows, by a
 dated entry before the replacement's first call. Any other change after the
 first seed-7 call makes the verdict post hoc.
+
+## D010 (2026-12-02): smoke outcome: one arm passes, one fails on parse rate; H1 stays unmeasured
+
+The D005 smoke was run once, as D009 ordered, from a clean clone at commit
+`3373c87` (the commit that carries D009), before any seed-7 call. Seed 101,
+40 tasks per domain, both arms, 240 calls, temperature 0, `max_tokens` 96.
+Evidence: `experiments/local_llm/results/smoke-seed101-2026-12-02/`.
+
+| Arm | Parse rate | pass@1 | Modal floor | Gate (parse >= 0.95 and pass above the floor) |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 | 0.333 (40/120) | 0.208 | pass |
+| `qwen2.5-3b-instruct-q4_k_m` | 0.542 (65/120) | 0.258 (31/120) | 0.208 | **fail** |
+
+Why the 3B arm fails: 55 of its 120 completions write the enum values
+without quotes (`"verdict": EXCEPTION`), which is not JSON. All 40
+reconciliation completions do this. The scorer is not changed to accept
+them (D009, point 3 of what was known before the run); the format audit
+also counts them as no answer, because a bare word is not a value it can
+read without guessing.
+
+Consequences, by the rules already written:
+
+1. No go. D005 requires both arms to pass. No seed-7 call has been made.
+   H1 stays `unmeasured`.
+2. The 3B arm may be replaced once by the alternate D009 named
+   (`llama-3.2-3b-instruct-q4_k_m`). That needs a dated entry that records
+   the file's SHA-256 and re-declares the arms, then a smoke of the
+   replacement. It has not been done; the one replacement is unused. If the
+   replacement also fails, the attempt ends (D005).
+3. Nothing from the smoke is H1 evidence. It is the train seed, 120 tasks,
+   and its contamination certificate is `valid: false` for that reason. The
+   smoke's own H1 block reads `no_verdict`. The smoke shows the 3B arm with
+   a lower pass rate and a lower loss than the 1.5B arm; that is one
+   observation on 120 train-seed tasks from an arm that failed the gate,
+   and is not cited for H1 anywhere.
+
+Observed cost (server log, this machine, 8 vCPU shared with other jobs, 6
+threads, load average 8 to 9, no GPU, USD 0):
+
+| Arm | Calls | CPU-seconds | Wall seconds | Median wall per call | Prompt / completion tokens |
+|---|---|---|---|---|---|
+| 1.5B | 120 | 3,849.5 | 684.6 | 5.2 s | 66,171 / 4,881 |
+| 3B | 120 | 8,394.8 | 1,621.1 | 10.8 s | 66,171 / 4,444 |
+
+Estimate, not a measurement: at these per-call figures the decisive run of
+3,000 calls per arm is about 96,000 + 210,000 = 306,000 CPU-seconds, about
+16 hours of wall time on this machine under the same load. It does not fit
+a working session here; D009 point 2 applies (no partial run is committed).
+
+Also known now, and relevant to what a verdict would mean: the post hoc
+power simulation (`experiments/h1_control/results/power_n3000_draws100.json`)
+finds a true flip between independent arms in 70 to 79 of 100 draws at a
+four-point accuracy gap with errors strongly concentrated on HIGH tasks,
+and in at most 27 of 100 at two points or less.
+
+This entry changes no protocol. It declares no arms: the declaration in
+D009 stands until a replacement entry is written.
