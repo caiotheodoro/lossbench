@@ -381,6 +381,10 @@ def _arm_classes(
     return {a: "reference" if a in references else model for a in arm_ids}
 
 
+def _no_answer(result) -> bool:
+    return bool(result.errored or not result.answered)
+
+
 def _arm_diagnostics(arms: dict) -> dict:
     """Per-arm runner error rate and parse rate, over trials.
 
@@ -394,6 +398,10 @@ def _arm_diagnostics(arms: dict) -> dict:
             "runner_error_rate": sum(r.errored for r in results) / n if n else None,
             "runner_errored_trials": sum(r.errored for r in results),
             "parse_rate": sum(r.parse_ok for r in results) / n if n else None,
+            # D008: a trial without an answer (failed call, empty content, no
+            # JSON object, or an object with no verdict field).
+            "no_answer_rate": sum(_no_answer(r) for r in results) / n if n else None,
+            "no_answer_trials": sum(_no_answer(r) for r in results),
         }
     return out
 
@@ -421,6 +429,14 @@ def _h1(
             any(r.errored for r in results[i * trials : (i + 1) * trials])
             for i in range(len(tasks))
         ]
+    # D008: ... and as unanswered when any of its trials gave no answer.
+    no_answer = {
+        arm_id: [
+            any(_no_answer(r) for r in results[i * trials : (i + 1) * trials])
+            for i in range(len(tasks))
+        ]
+        for arm_id, (_tasks, results) in arms.items()
+    }
     floor = errors.get("modal_constant")
     floor_pass = None if not floor else 1.0 - sum(floor) / len(floor)
     report = h1_report(
@@ -434,6 +450,7 @@ def _h1(
         alpha=alpha,
         arm_diagnostics=_arm_diagnostics(arms),
         runner_errors=runner_errors,
+        no_answer=no_answer,
     )
     if not report["pairs"] and model_class == CLASS_LLM_RETRY:
         report["status"] = (
@@ -746,9 +763,9 @@ def _honest_limits(use_stub: bool, max_steps: int) -> list[str]:
         limits.insert(
             1,
             "single run, one seed; parse failures count as misses, and so do "
-            "provider failures that survive the retries (per-arm "
-            "runner_error_rate and parse_rate are in the H1 block of "
-            "intervals.json)",
+            "provider failures that survive the retries, a completion with "
+            "no content among them (per-arm runner_error_rate, parse_rate and "
+            "no_answer_rate are in the H1 block of intervals.json)",
         )
     if max_steps > 1:
         limits.insert(

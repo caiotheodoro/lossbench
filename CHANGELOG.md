@@ -7,6 +7,24 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed (instrument validity; these change numbers)
 
+- **A failing call was nine HTTP requests, three of them charged.** The
+  `openai` client retried twice by itself inside each of the wrapper's three
+  attempts. It is now built with `max_retries=0`: a call that keeps failing
+  is three requests (one for a 4xx that is not 408/409/429), each charged
+  as D007's table says (`docs/DECISIONS.md` D008).
+- **A provider that failed with HTTP 200 could decide H1.** A completion
+  with null or blank content, or with an error message instead of an
+  answer, was a parse failure and counted as the model's own error. Null or
+  blank content is now a provider failure (`runner_error_rate`). A task
+  without an answer (failed call, no JSON object, or no `verdict` field)
+  is counted per arm; a pair gets `no_verdict` when either arm's
+  `no_answer_rate` is above 0.05, and the verdict must also hold with those
+  tasks counted as ties (`no_answer_sensitivity`). The H1 block and the
+  stub artifact gain these fields; no verdict in the stub changes (D008).
+- **The claims gate passed a NaN error rate and an H1 block whose counts
+  did not match its pair rows.** Rates must be finite, in [0, 1] and equal
+  to the count of completions rows; the verdict counts are recounted from
+  `pairs`, which must hold exactly the one pair of the declared arms.
 - **Provider failures could decide H1.** A call that fails after its retries
   scores as an error, and nothing stopped a pattern of provider failures
   from producing `supported` with `evidence: model`. A pair now gets

@@ -42,6 +42,10 @@ class TrialResult:
     cost: float
     parse_ok: bool = True
     errored: bool = False
+    # False when the final completion is not an answer: the call failed, the
+    # content was empty, no JSON object could be read, or the object carries
+    # no ``verdict`` field (docs/DECISIONS.md D008).
+    answered: bool = True
 
 
 def domain_verifier(task: Task, outcome: dict[str, Any]) -> bool:
@@ -159,6 +163,7 @@ class EvalHarness:
         success = False
         parse_ok = False
         errored = False
+        answered = False
         for step in range(self.max_steps):
             prompt_hash = _sha256(prompt)
             params = {"task_id": task.id, "step": step}
@@ -171,12 +176,16 @@ class EvalHarness:
                 raise
             except Exception:  # noqa: BLE001 - provider failures end this trial only
                 errored = True
+                answered = False
                 break
-            # A provider can return no content (None) on a refusal or a
-            # length stop. That is an unparseable completion, recorded as
-            # one; it is never repaired and never ends the run.
-            parsed = parse_outcome(result.text) if isinstance(result.text, str) else None
+            # A provider can return no content (None or blank) on a refusal,
+            # a length stop or an upstream fault. Nothing was answered, so it
+            # is a provider failure like a raised one (D008): never repaired,
+            # never retried, and it never ends the run.
+            blank = is_blank_completion(result.text)
+            parsed = None if blank else parse_outcome(result.text)
             parse_ok = parsed is not None
+            answered = is_answer(parsed)
             outcome = parsed if parsed is not None else {}
             matched = parse_ok and domain_verifier(task, outcome)
             success = matched
@@ -193,6 +202,9 @@ class EvalHarness:
                     matched or step == self.max_steps - 1,
                 )
             )
+            if blank:
+                errored = True
+                break
             if matched:
                 break
             prompt = _corrective_prompt(task)
@@ -206,6 +218,7 @@ class EvalHarness:
             cost=sum(event.model_cost for event in events),
             parse_ok=parse_ok,
             errored=errored,
+            answered=answered,
         )
 
     def run_suite(
@@ -324,6 +337,22 @@ def _confidence(outcome: dict[str, Any]) -> float | None:
     if value != value or not 0.0 <= value <= 1.0:  # NaN or out of range
         return None
     return value
+
+
+# The field every domain verifier reads first. A JSON object without it is
+# not an answer to the task (docs/DECISIONS.md D008).
+ANSWER_FIELD = "verdict"
+
+
+def is_blank_completion(text: Any) -> bool:
+    """True when the provider returned no content: not a string, or only
+    whitespace. Scored as a provider failure, not as a model answer (D008)."""
+    return not isinstance(text, str) or not text.strip()
+
+
+def is_answer(parsed: Any) -> bool:
+    """True when a parsed completion is shaped like an answer to a task."""
+    return isinstance(parsed, dict) and ANSWER_FIELD in parsed
 
 
 def parse_outcome(text: str) -> dict[str, Any] | None:

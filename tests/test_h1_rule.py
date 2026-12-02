@@ -15,6 +15,7 @@ from lossbench.metrics.h1 import (
     EVIDENCE_MODEL,
     EVIDENCE_NONE,
     H1_PROFILES,
+    MAX_NO_ANSWER_RATE,
     MAX_RUNNER_ERROR_RATE,
     MIN_ERRING_TASKS,
     TAIL_ALPHA,
@@ -328,3 +329,87 @@ def test_no_provider_failures_leaves_the_sensitivity_equal_to_the_primary():
     sens = pair["runner_error_sensitivity"]
     assert sens["dropped_tasks"] == 0 and sens["verdict"] == pair["verdict"] == "supported"
     assert sens["profiles"] == pair["profiles"]
+
+
+# D008: completions that are not answers -------------------------------------------
+
+
+def _no_answer_diagnostics(rate_a: float) -> dict:
+    return {
+        "a": {"runner_error_rate": 0.0, "parse_rate": 1.0 - rate_a, "no_answer_rate": rate_a},
+        "b": {"runner_error_rate": 0.0, "parse_rate": 1.0, "no_answer_rate": 0.0},
+    }
+
+
+def test_unanswered_tasks_under_the_threshold_cannot_make_the_flip():
+    """The D007 fixture again, but the provider did not raise: it answered
+    HTTP 200 with an error message on the 10 CRITICAL tasks. No runner error
+    is on record, so D007 alone lets the flip through."""
+    errors, unanswered = _provider_failure_arms()
+    none = [False] * len(unanswered)
+    rate = sum(unanswered) / len(unanswered)
+    assert 0 < rate <= MAX_NO_ANSWER_RATE
+    d007_only = _report(
+        errors,
+        arm_diagnostics=_no_answer_diagnostics(rate),
+        runner_errors={"a": none, "b": none},
+    )
+    assert d007_only["pairs"][0]["verdict"] == "supported"
+    assert "no_answer_sensitivity" not in d007_only  # the block says nothing about D008
+    assert "no_answer_sensitivity" not in d007_only["pairs"][0]
+    report = _report(
+        errors,
+        arm_diagnostics=_no_answer_diagnostics(rate),
+        runner_errors={"a": none, "b": none},
+        no_answer={"a": unanswered, "b": none},
+    )
+    (pair,) = report["pairs"]
+    assert report["no_answer_sensitivity"] == "computed"
+    assert report["max_no_answer_rate"] == MAX_NO_ANSWER_RATE
+    assert pair["runner_error_sensitivity"]["verdict"] == "supported"  # D007 sees nothing
+    sens = pair["no_answer_sensitivity"]
+    assert sens["dropped_tasks"] == 10 and sens["verdict"] == "not_observed"
+    assert pair["verdict"] == "no_verdict" and "must agree (D008)" in pair["verdict_reason"]
+    assert report["evidence"] == EVIDENCE_MODEL and report["n_supported"] == 0
+
+
+def test_a_failed_call_is_also_a_call_without_an_answer():
+    errors, failed = _provider_failure_arms()
+    none = [False] * len(failed)
+    report = _report(
+        errors,
+        arm_diagnostics=_diagnostics(sum(failed) / len(failed)),
+        runner_errors={"a": failed, "b": none},
+        no_answer={"a": none, "b": none},  # the caller forgot to flag them
+    )
+    assert report["pairs"][0]["no_answer_sensitivity"]["dropped_tasks"] == 10
+
+
+def test_an_arm_over_the_no_answer_threshold_gets_no_verdict():
+    errors = {"a": _arm(0.45, 0.05, 0.02, 0.1, 1), "b": _arm(0.02, 0.05, 0.35, 0.7, 2)}
+    none = {"a": [False] * len(SEVS), "b": [False] * len(SEVS)}
+    at = _report(
+        errors, arm_diagnostics=_no_answer_diagnostics(MAX_NO_ANSWER_RATE), no_answer=none
+    )
+    assert at["pairs"][0]["verdict"] == "supported"
+    over = _report(
+        errors,
+        arm_diagnostics=_no_answer_diagnostics(MAX_NO_ANSWER_RATE + 0.001),
+        no_answer=none,
+    )
+    (pair,) = over["pairs"]
+    assert pair["verdict"] == "no_verdict" and "exceeds 0.05 (D008)" in pair["verdict_reason"]
+    assert over["n_supported"] == 0 and over["family_size"] == at["family_size"]
+
+
+@pytest.mark.parametrize("field", ["runner_error_rate", "no_answer_rate"])
+@pytest.mark.parametrize("bad", [float("nan"), "0", True])
+def test_a_rate_that_is_not_a_finite_number_gets_no_verdict(field, bad):
+    """NaN compares false with every threshold and used to pass."""
+    errors = {"a": _arm(0.45, 0.05, 0.02, 0.1, 1), "b": _arm(0.02, 0.05, 0.35, 0.7, 2)}
+    none = {"a": [False] * len(SEVS), "b": [False] * len(SEVS)}
+    diagnostics = _no_answer_diagnostics(0.0)
+    diagnostics["a"][field] = bad
+    report = _report(errors, arm_diagnostics=diagnostics, no_answer=none)
+    assert report["pairs"][0]["verdict"] == "no_verdict"
+    assert report["n_supported"] == 0

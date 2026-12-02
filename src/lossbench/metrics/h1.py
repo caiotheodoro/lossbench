@@ -51,6 +51,15 @@ Gates, per pair:
   dropping the task from both). A pair keeps ``supported`` or
   ``not_observed`` only when both analyses give it; otherwise
   ``no_verdict``.
+* no answer (docs/DECISIONS.md D008): a provider can fail without raising,
+  by returning HTTP 200 with empty content or with an error message as the
+  completion. Empty content is a provider failure and falls under the two
+  guards above. A completion that is not an answer (no JSON object, or an
+  object with no ``verdict`` field) cannot be told from a provider message,
+  so, when the caller passes ``no_answer``: an arm whose no-answer rate is
+  above ``MAX_NO_ANSWER_RATE`` gets ``no_verdict``, and the rule is run a
+  third time with every task on which either arm failed or gave no answer
+  counted as a tie. All analyses must agree.
 * tail (D007): a bootstrap that saw zero errors at a severity gives that
   term zero variance. When the arm with the LOWER loss under a profile has
   zero observed errors at a severity, a flip under that profile counts only
@@ -101,6 +110,17 @@ MIN_ERRING_TASKS = 20
 # docs/DECISIONS.md D007. An arm with a higher share of trials that failed at
 # the provider (after retries) gets no verdict.
 MAX_RUNNER_ERROR_RATE = 0.01
+# docs/DECISIONS.md D008. An arm with a higher share of trials that ended
+# without an answer (provider failure, empty content, no JSON object, or an
+# object without a verdict) gets no verdict. Equal to the share the D005
+# smoke already allows (parse rate at least 95%).
+MAX_NO_ANSWER_RATE = 0.05
+NO_ANSWER_RULE_TEXT = (
+    f"D008: no verdict for an arm whose no-answer rate exceeds {MAX_NO_ANSWER_RATE} "
+    "(no answer: the provider call failed, the content was empty, no JSON object "
+    "could be read, or the object has no verdict field); the verdict must also "
+    "hold with every task on which either arm gave no answer counted as a tie."
+)
 # One-sided level of the zero-observed tail bound (the "rule of three").
 TAIL_ALPHA = 0.05
 # Arm classes whose result can count toward H1. ``llm_endpoint`` is an
@@ -280,6 +300,81 @@ def _outcome(profiles: Mapping[str, dict]) -> tuple[str, str]:
     return VERDICT_NOT_OBSERVED, "no profile has Holm-adjusted p_flip < alpha"
 
 
+def _shown(value: object) -> str:
+    """A rate as the gate reasons print it; a value that is no number, as it is."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return repr(value)
+    return f"{value:.4f}"
+
+
+def _exceeds(value: object, limit: float) -> bool:
+    """Is a stated rate above ``limit``? None means "not stated" and does
+    not gate; anything else that is not a finite number does (a NaN compares
+    false with everything and would otherwise pass)."""
+    if value is None:
+        return False
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return True
+    return not value <= limit
+
+
+def _tie_sensitivity(
+    rows: list[dict],
+    arrays: Mapping[str, np.ndarray],
+    drop: Mapping[str, np.ndarray],
+    sev: np.ndarray,
+    profiles: Mapping[str, CostProfile],
+    trials: int,
+    idx: np.ndarray,
+    alpha: float,
+    can_fire: bool,
+) -> list[dict]:
+    """Every pair scored again, same family and indices, with each task
+    flagged in ``drop`` for either arm counted as a tie."""
+    n = sev.size
+    sens_rows = []
+    for row in rows:
+        a, b = row["arm_a"], row["arm_b"]
+        keep = ~(drop[a] | drop[b])
+        dropped = int(n - np.count_nonzero(keep))
+        if dropped == 0:
+            stats = {k: row[k] for k in ("error_rate_diff", "error_rate_diff_p")}
+            stats["profiles"] = {
+                pid: dict(cell, tail_guard=dict(cell["tail_guard"]))
+                for pid, cell in row["profiles"].items()
+            }
+        else:
+            full = _pair_statistics(arrays[a], arrays[b], sev, profiles, trials, idx, alpha, keep)
+            stats = {k: full[k] for k in ("error_rate_diff", "error_rate_diff_p", "profiles")}
+        sens_rows.append(
+            {
+                "dropped_tasks": dropped,
+                "erring_tasks_a": int(np.count_nonzero((arrays[a] > 0.0) & keep)),
+                "erring_tasks_b": int(np.count_nonzero((arrays[b] > 0.0) & keep)),
+                **stats,
+            }
+        )
+    _apply_holm(sens_rows, list(profiles), alpha, can_fire)
+    return sens_rows
+
+
+# (pair-row key, what was set aside, what counted as ties, decision entry)
+_SENSITIVITIES = (
+    (
+        "runner_error_sensitivity",
+        "provider-failed tasks are set aside",
+        "tasks on which a provider call failed counted as ties",
+        "D007",
+    ),
+    (
+        "no_answer_sensitivity",
+        "tasks without an answer are set aside",
+        "tasks on which an arm gave no answer counted as ties",
+        "D008",
+    ),
+)
+
+
 def h1_report(
     errors: Mapping[str, Sequence[float]],
     arm_class: Mapping[str, str],
@@ -296,6 +391,7 @@ def h1_report(
     indices: np.ndarray | None = None,
     arm_diagnostics: Mapping[str, Mapping[str, float]] | None = None,
     runner_errors: Mapping[str, Sequence[bool]] | None = None,
+    no_answer: Mapping[str, Sequence[bool]] | None = None,
 ) -> dict:
     """H1 verdict for every pair of arms, with one Holm family.
 
@@ -324,6 +420,16 @@ def h1_report(
     with the tasks flagged for either arm counted as ties, and a verdict
     stands only if both analyses agree (D007). When it is None the block
     says so and ``lossbench.eval.h1_protocol`` rejects it for a model run.
+
+    ``no_answer`` maps arm id -> per-task flag, true when any trial of that
+    task ended without an answer (D008; a provider failure is one such
+    case). When given, every pair is scored once more with the tasks flagged
+    for either arm counted as ties, an arm whose ``no_answer_rate`` is above
+    ``MAX_NO_ANSWER_RATE`` gets ``no_verdict``, and the block carries the
+    D008 fields. When it is None the block carries none of them (so a
+    family that has no completions, such as the trained-local control, is
+    scored exactly as before D008) and ``h1_protocol`` rejects it for a
+    model run.
     """
     missing = [p for p in H1_PROFILES if p not in profiles]
     if missing:
@@ -343,6 +449,13 @@ def h1_report(
         failed = {a: np.asarray(runner_errors.get(a, [False] * n), dtype=bool) for a in arm_ids}
         if any(v.size != n for v in failed.values()):
             raise ValueError("runner_errors must have one flag per task for every arm")
+    unanswered = None
+    if no_answer is not None:
+        unanswered = {a: np.asarray(no_answer.get(a, [False] * n), dtype=bool) for a in arm_ids}
+        if any(v.size != n for v in unanswered.values()):
+            raise ValueError("no_answer must have one flag per task for every arm")
+        if failed is not None:  # a failed call is a call without an answer
+            unanswered = {a: unanswered[a] | failed[a] for a in arm_ids}
     evidence = (
         EVIDENCE_MODEL if set(eligible_classes) <= set(MODEL_CLASSES) else EVIDENCE_CONTROL
     )
@@ -380,39 +493,21 @@ def h1_report(
         if failed is not None:
             # D007 sensitivity: same family, same indices, with every task on
             # which either arm's provider call failed counted as a tie.
-            sens_rows = []
-            for row in rows:
-                a, b = row["arm_a"], row["arm_b"]
-                keep = ~(failed[a] | failed[b])
-                dropped = int(n - np.count_nonzero(keep))
-                if dropped == 0:
-                    stats = {k: row[k] for k in ("error_rate_diff", "error_rate_diff_p")}
-                    stats["profiles"] = {
-                        pid: dict(cell, tail_guard=dict(cell["tail_guard"]))
-                        for pid, cell in row["profiles"].items()
-                    }
-                else:
-                    full = _pair_statistics(
-                        arrays[a], arrays[b], sev, h1_profiles, trials, idx, alpha, keep
-                    )
-                    stats = {
-                        k: full[k]
-                        for k in ("error_rate_diff", "error_rate_diff_p", "profiles")
-                    }
-                sens_rows.append(
-                    {
-                        "dropped_tasks": dropped,
-                        "erring_tasks_a": int(np.count_nonzero((arrays[a] > 0.0) & keep)),
-                        "erring_tasks_b": int(np.count_nonzero((arrays[b] > 0.0) & keep)),
-                        **stats,
-                    }
-                )
-            _apply_holm(sens_rows, list(h1_profiles), alpha, can_fire)
+            sens_rows = _tie_sensitivity(
+                rows, arrays, failed, sev, h1_profiles, trials, idx, alpha, can_fire
+            )
             for row, sens in zip(rows, sens_rows, strict=True):
                 row["runner_error_sensitivity"] = sens
         else:
             for row in rows:
                 row["runner_error_sensitivity"] = None
+        if unanswered is not None:
+            # D008 sensitivity: the same again for every task without an answer.
+            sens_rows = _tie_sensitivity(
+                rows, arrays, unanswered, sev, h1_profiles, trials, idx, alpha, can_fire
+            )
+            for row, sens in zip(rows, sens_rows, strict=True):
+                row["no_answer_sensitivity"] = sens
     for row in rows:
         gates = []
         for arm in (row["arm_a"], row["arm_b"]):
@@ -427,12 +522,22 @@ def h1_report(
                 gates.append(
                     (VERDICT_NO_VERDICT, f"{arm} has fewer than {MIN_ERRING_TASKS} erring tasks")
                 )
-            elif (info.get("runner_error_rate") or 0.0) > MAX_RUNNER_ERROR_RATE:
+            elif _exceeds(info.get("runner_error_rate"), MAX_RUNNER_ERROR_RATE):
                 gates.append(
                     (
                         VERDICT_NO_VERDICT,
-                        f"{arm} runner error rate {info['runner_error_rate']:.4f} exceeds "
+                        f"{arm} runner error rate {_shown(info['runner_error_rate'])} exceeds "
                         f"{MAX_RUNNER_ERROR_RATE} (D007): its errors are not all the model's",
+                    )
+                )
+            elif unanswered is not None and _exceeds(
+                info.get("no_answer_rate"), MAX_NO_ANSWER_RATE
+            ):
+                gates.append(
+                    (
+                        VERDICT_NO_VERDICT,
+                        f"{arm} no-answer rate {_shown(info.get('no_answer_rate'))} exceeds "
+                        f"{MAX_NO_ANSWER_RATE} (D008): its errors may not all be the model's",
                     )
                 )
         blocking = sorted(gates, key=lambda g: g[0] != VERDICT_INELIGIBLE)
@@ -443,28 +548,40 @@ def h1_report(
             row["verdict_reason"] = "family too large for the resample count"
         else:
             row["verdict"], row["verdict_reason"] = _outcome(row["profiles"])
-            sens = row["runner_error_sensitivity"]
-            if sens is not None:
+            primary = row["verdict"]
+            for key, set_aside, as_ties, entry in _SENSITIVITIES:
+                sens = row.get(key)
+                if sens is None:
+                    continue
                 if min(sens["erring_tasks_a"], sens["erring_tasks_b"]) < MIN_ERRING_TASKS:
                     sens["verdict"] = VERDICT_NO_VERDICT
                     sens["verdict_reason"] = (
                         f"fewer than {MIN_ERRING_TASKS} erring tasks for an arm once "
-                        "provider-failed tasks are set aside"
+                        f"{set_aside}"
                     )
                 else:
                     sens["verdict"], sens["verdict_reason"] = _outcome(sens["profiles"])
                 if (
                     row["verdict"] in (VERDICT_SUPPORTED, VERDICT_NOT_OBSERVED)
-                    and sens["verdict"] != row["verdict"]
+                    and sens["verdict"] != primary
                 ):
                     row["verdict_reason"] = (
-                        f"all tasks: {row['verdict']}; with the {sens['dropped_tasks']} "
-                        "tasks on which a provider call failed counted as ties: "
+                        f"all tasks: {primary}; with the {sens['dropped_tasks']} "
+                        f"{as_ties}: "
                         f"{sens['verdict']} ({sens['verdict_reason']}). The two must "
-                        "agree (D007)"
+                        f"agree ({entry})"
                     )
                     row["verdict"] = VERDICT_NO_VERDICT
     verdicts = [row["verdict"] for row in rows]
+    d008 = (
+        {}
+        if unanswered is None
+        else {
+            "max_no_answer_rate": MAX_NO_ANSWER_RATE,
+            "no_answer_sensitivity": "computed",
+            "no_answer_rule": NO_ANSWER_RULE_TEXT,
+        }
+    )
     return {
         "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
         "evidence": evidence,
@@ -477,6 +594,7 @@ def h1_report(
         "runner_error_sensitivity": (
             "computed" if failed is not None else "not computed: no per-task runner errors given"
         ),
+        **d008,
         "tail_guard_alpha": TAIL_ALPHA,
         "modal_floor_pass_rate": floor_pass_rate,
         "unit": "task (trials clustered within task; resampling stratified by domain)",
@@ -508,9 +626,11 @@ __all__ = [
     "EVIDENCE_MODEL",
     "EVIDENCE_NONE",
     "H1_PROFILES",
+    "MAX_NO_ANSWER_RATE",
     "MAX_RUNNER_ERROR_RATE",
     "MIN_ERRING_TASKS",
     "MODEL_CLASSES",
+    "NO_ANSWER_RULE_TEXT",
     "RULE_TEXT",
     "TAIL_ALPHA",
     "VERDICT_INELIGIBLE",

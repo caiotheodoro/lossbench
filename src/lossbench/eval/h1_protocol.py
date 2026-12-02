@@ -14,8 +14,15 @@ task and trial, that its provider-failure rows agree with the H1 block, that
 no arm's runner error rate is above the D007 threshold, that the H1 block
 carries the D007 sensitivity analysis and tail guard, and (given ``repo``)
 that the arms were declared in docs/DECISIONS.md AT THE REVISION THE RUN
-RECORDED, not only in the working tree. It does not re-score the
-completions; ``make artifact-check`` does. It cannot
+RECORDED, not only in the working tree. Since D008 it also establishes that
+every stated rate is a finite number equal to what ``completions.jsonl``
+gives (failure rows, rows that parse, rows without an answer), that no arm's
+no-answer rate is above the D008 threshold, that the H1 block carries the
+D008 sensitivity analysis, that it holds exactly one pair (the two model
+arms) and that its verdict counts are the counts of its pair rows. It reads
+each completion to see whether it is an answer; it does not score any
+against the gold, and it does not re-score the pair;
+``make artifact-check`` does. It cannot
 establish that the endpoint behind ``base_url`` is a language model: a
 scripted server that follows the protocol passes every check here. That
 remains a reviewer's job, and the recorded ``base_url``, provider model ids
@@ -25,11 +32,13 @@ and ``completions.jsonl`` are what the reviewer reads.
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
 
-from lossbench.metrics.h1 import MAX_RUNNER_ERROR_RATE
+from lossbench.eval.harness import is_answer, is_blank_completion, parse_outcome
+from lossbench.metrics.h1 import MAX_NO_ANSWER_RATE, MAX_RUNNER_ERROR_RATE
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 
 DECISIONS_PATH = "docs/DECISIONS.md"
@@ -92,13 +101,33 @@ def declared_models_at_revision(
     return declared_models(shown.stdout), None
 
 
+def _row_outcome(row: dict) -> tuple[bool, bool, bool]:
+    """(provider failure, parsed, no answer) for one completions row, by the
+    harness's own definitions (D008). Reads the text; scores nothing."""
+    text = row.get("text") if row.get("text_was_string", True) else None
+    failed = row.get("error") is not None or is_blank_completion(text)
+    parsed = None if failed else parse_outcome(text)
+    return failed, parsed is not None, failed or not is_answer(parsed)
+
+
+def _is_rate(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and 0.0 <= value <= 1.0
+    )
+
+
 def _completion_violations(
     path: Path, model_ids: list[str], expected_per_arm: int, h1_arms: dict, recorded: dict
 ) -> list[str]:
-    """Row-level checks on completions.jsonl (D007). Reads, never scores."""
+    """Row-level checks on completions.jsonl (D007, D008). Reads, never scores."""
     out: list[str] = []
     per_arm: dict[str, int] = {}
     errors: dict[str, int] = {}
+    parsed: dict[str, int] = {}
+    unanswered: dict[str, int] = {}
     seen: set[tuple] = set()
     duplicates = 0
     try:
@@ -114,7 +143,10 @@ def _completion_violations(
         duplicates += key in seen
         seen.add(key)
         per_arm[arm] = per_arm.get(arm, 0) + 1
-        errors[arm] = errors.get(arm, 0) + (row.get("error") is not None)
+        failed, parse_ok, no_answer = _row_outcome(row)
+        errors[arm] = errors.get(arm, 0) + failed
+        parsed[arm] = parsed.get(arm, 0) + parse_ok
+        unanswered[arm] = unanswered.get(arm, 0) + no_answer
     if duplicates:
         out.append(f"{COMPLETIONS_FILE} holds {duplicates} duplicate (arm, task, seed, step) rows")
     stray = sorted(str(a) for a in per_arm if a not in model_ids)
@@ -126,12 +158,31 @@ def _completion_violations(
                 f"{COMPLETIONS_FILE} holds {per_arm.get(arm, 0)} rows for {arm}; "
                 f"D005 fixes {expected_per_arm} calls per arm"
             )
-        stated = (h1_arms.get(arm) or {}).get("runner_errored_trials")
+        stated_arm = h1_arms.get(arm) or {}
+        stated = stated_arm.get("runner_errored_trials")
         if stated != errors.get(arm, 0):
             out.append(
                 f"{COMPLETIONS_FILE} has {errors.get(arm, 0)} provider-failure rows for "
                 f"{arm}; the H1 block states {stated}"
             )
+        stated = stated_arm.get("no_answer_trials")
+        if stated != unanswered.get(arm, 0):
+            out.append(
+                f"{COMPLETIONS_FILE} has {unanswered.get(arm, 0)} rows without an answer "
+                f"for {arm}; the H1 block states {stated}"
+            )
+        # The stated rates must be the row counts over the D005 call count.
+        for field, count in (
+            ("runner_error_rate", errors.get(arm, 0)),
+            ("parse_rate", parsed.get(arm, 0)),
+            ("no_answer_rate", unanswered.get(arm, 0)),
+        ):
+            value = stated_arm.get(field)
+            if _is_rate(value) and abs(value - count / expected_per_arm) > 1e-9:
+                out.append(
+                    f"the H1 block states {field} {value:.6f} for {arm}; "
+                    f"{COMPLETIONS_FILE} gives {count}/{expected_per_arm}"
+                )
     if recorded.get("n_calls") != len(rows):
         out.append(
             f"{COMPLETIONS_FILE} holds {len(rows)} rows; the run recorded "
@@ -228,37 +279,76 @@ def protocol_violations(
         out.append("the H1 block is not a tested model-evidence block")
     if h1.get("n_tasks") != D005_N_TASKS or h1.get("trials") != D005_TRIALS:
         out.append("the H1 block was not computed on the D005 suite size and trials")
-    if h1.get("n_supported", 0) + h1.get("n_not_observed", 0) < 1:
+    pairs = h1.get("pairs")
+    pairs = pairs if isinstance(pairs, list) else []
+    pairs = [p for p in pairs if isinstance(p, dict)]
+    # D008: the counts are read off the pair rows, never taken on trust.
+    counted = {
+        f"n_{verdict}": sum(p.get("verdict") == verdict for p in pairs)
+        for verdict in ("supported", "not_observed", "no_verdict", "ineligible")
+    }
+    for key, count in counted.items():
+        if type(h1.get(key)) is not int or h1.get(key) != count:
+            out.append(
+                f"the H1 block states {key} = {h1.get(key)!r}; its pair rows give {count}"
+            )
+    pair_arms = [sorted(str(p.get(k)) for k in ("arm_a", "arm_b")) for p in pairs]
+    if pair_arms != [sorted(str(a) for a in model_ids)]:
+        out.append(
+            f"the H1 block holds pairs {pair_arms}; D005 has exactly one, the two model arms"
+        )
+    if counted["n_supported"] + counted["n_not_observed"] < 1:
         out.append("no pair reached a verdict (supported or not observed)")
     for arm in model_ids:
         row = (h1.get("arms") or {}).get(arm) or {}
         if "runner_error_rate" not in row or "parse_rate" not in row:
             out.append(f"the H1 block carries no runner error rate or parse rate for {arm}")
             continue
+        if "no_answer_rate" not in row:
+            out.append(f"the H1 block carries no D008 no-answer rate for {arm}")
+        for field in ("runner_error_rate", "parse_rate", "no_answer_rate"):
+            if field in row and not _is_rate(row[field]):
+                out.append(
+                    f"the {field.replace('_', ' ')} for {arm} is not a number between "
+                    f"0 and 1: {row[field]!r}"
+                )
         rate = row["runner_error_rate"]
-        if not isinstance(rate, (int, float)) or isinstance(rate, bool):
-            out.append(f"the runner error rate for {arm} is not a number")
-        elif rate > MAX_RUNNER_ERROR_RATE:
+        if _is_rate(rate) and rate > MAX_RUNNER_ERROR_RATE:
             out.append(
                 f"runner error rate for {arm} is {rate:.4f}, above the D007 threshold "
                 f"{MAX_RUNNER_ERROR_RATE}: its errors are not all the model's"
+            )
+        rate = row.get("no_answer_rate")
+        if _is_rate(rate) and rate > MAX_NO_ANSWER_RATE:
+            out.append(
+                f"no-answer rate for {arm} is {rate:.4f}, above the D008 threshold "
+                f"{MAX_NO_ANSWER_RATE}: its errors may not all be the model's"
             )
     # D007: the block must come from the rule that carries the runner-error
     # sensitivity analysis and the tail guard; an older block has neither.
     if h1.get("max_runner_error_rate") != MAX_RUNNER_ERROR_RATE:
         out.append("the H1 block does not state the D007 runner error threshold")
-    for pair in h1.get("pairs") or []:
+    # D008: ... and the no-answer threshold and sensitivity analysis.
+    if h1.get("max_no_answer_rate") != MAX_NO_ANSWER_RATE:
+        out.append("the H1 block does not state the D008 no-answer threshold")
+    if h1.get("no_answer_sensitivity") != "computed":
+        out.append("the H1 block does not carry the D008 no-answer sensitivity analysis")
+    for pair in pairs:
         name = f"{pair.get('arm_a')} vs {pair.get('arm_b')}"
-        sens = pair.get("runner_error_sensitivity")
-        if not isinstance(sens, dict) or "dropped_tasks" not in sens:
-            out.append(f"pair {name} carries no D007 runner-error sensitivity analysis")
-        elif pair.get("verdict") in ("supported", "not_observed") and sens.get(
-            "verdict"
-        ) != pair.get("verdict"):
-            out.append(
-                f"pair {name} is {pair.get('verdict')} but its runner-error sensitivity "
-                f"analysis says {sens.get('verdict')}"
-            )
+        for key, label, entry in (
+            ("runner_error_sensitivity", "runner-error", "D007"),
+            ("no_answer_sensitivity", "no-answer", "D008"),
+        ):
+            sens = pair.get(key)
+            if not isinstance(sens, dict) or "dropped_tasks" not in sens:
+                out.append(f"pair {name} carries no {entry} {label} sensitivity analysis")
+            elif pair.get("verdict") in ("supported", "not_observed") and sens.get(
+                "verdict"
+            ) != pair.get("verdict"):
+                out.append(
+                    f"pair {name} is {pair.get('verdict')} but its {label} sensitivity "
+                    f"analysis says {sens.get('verdict')}"
+                )
         for pid, cell in (pair.get("profiles") or {}).items():
             guard = cell.get("tail_guard") if isinstance(cell, dict) else None
             if not isinstance(guard, dict) or "clears" not in guard:

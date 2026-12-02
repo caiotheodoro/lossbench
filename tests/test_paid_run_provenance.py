@@ -24,6 +24,11 @@ What is pinned:
    verdict and cannot pass the gate; a failed call that may have been billed
    is charged at its upper bound; the gate counts completions rows and reads
    the declaration at the recorded revision.
+9. D008: the gate rejects rates that are not finite numbers or do not match
+   the completions rows, an arm above the no-answer threshold, a missing or
+   disagreeing no-answer sensitivity, and verdict counts that are not a
+   recount of the pair rows. The scripted arms' wrong answers carry a
+   `verdict` field, so they are answers under D008.
 """
 
 from __future__ import annotations
@@ -98,9 +103,9 @@ class _ScriptedClient:
         if model == "probe-a" and fails == 1:
             content = None  # the provider returned no content
         elif model == "probe-a" and severity == "HIGH" and bucket < 10:
-            content = json.dumps({"answer": "wrong"})
+            content = json.dumps({"verdict": "wrong"})
         elif model == "probe-b" and severity in ("LOW", "MEDIUM") and bucket < 12:
-            content = "I am not sure. " + json.dumps({"answer": "wrong"})
+            content = "I am not sure. " + json.dumps({"verdict": "wrong"})
         usage = SimpleNamespace(prompt_tokens=PROMPT_TOKENS, completion_tokens=COMPLETION_TOKENS)
         dump = {
             "model": model + PROVIDER_SUFFIX,
@@ -425,9 +430,14 @@ def test_h1_block_reports_runner_error_rate_and_parse_rate_per_arm(real_run):
     docs = _docs(run_dir)
     h1 = docs["intervals"]["h1"]
     records = [json.loads(x) for x in (run_dir / COMPLETIONS_FILE).read_text().splitlines()]
-    n_err = sum(r["error"] is not None for r in records)
+    # D008: a completion with null content is a provider failure like a call
+    # that raised; the scripted client gives probe-a both kinds.
+    raised = sum(r["error"] is not None for r in records)
+    n_err = sum(r["error"] is not None or r["text"] is None for r in records)
     a, b = h1["arms"]["probe-a"], h1["arms"]["probe-b"]
+    assert n_err > raised > 0
     assert a["runner_errored_trials"] == n_err > 0
+    assert a["no_answer_trials"] == n_err and b["no_answer_rate"] == 0.0
     assert a["runner_error_rate"] == pytest.approx(n_err / N_TASKS)
     assert a["parse_rate"] < 1.0
     assert b["runner_error_rate"] == 0.0 and b["parse_rate"] == 1.0
@@ -470,6 +480,10 @@ def _pair(docs: dict) -> dict:
         p for p in docs["intervals"]["h1"]["pairs"] if {p["arm_a"], p["arm_b"]} == set(ARMS)
     ]
     return pair
+
+
+def _arm_row(docs: dict, arm: str = "probe-a") -> dict:
+    return docs["intervals"]["h1"]["arms"][arm]
 
 
 def test_declared_models_reads_the_last_declaration():
@@ -559,6 +573,20 @@ def test_the_d005_shaped_run_has_few_provider_failures_and_a_guarded_verdict(d00
     sens = pair["runner_error_sensitivity"]
     assert sens["dropped_tasks"] == h1["arms"]["probe-a"]["runner_errored_trials"] > 0
     assert pair["verdict"] == sens["verdict"] == "supported"
+    # D008: a completion with null content is a provider failure too, so the
+    # count holds raised failures and null-content rows; every other
+    # completion of both arms is an answer, right or wrong.
+    rows = [
+        json.loads(x) for x in (d005_run / COMPLETIONS_FILE).read_text().splitlines()
+    ]
+    raised = sum(r["arm"] == "probe-a" and r["error"] is not None for r in rows)
+    null = sum(r["arm"] == "probe-a" and r["error"] is None and r["text"] is None for r in rows)
+    assert raised > 0 and null > 0
+    assert h1["arms"]["probe-a"]["runner_errored_trials"] == raised + null
+    assert h1["arms"]["probe-a"]["no_answer_trials"] == raised + null
+    assert h1["arms"]["probe-b"]["no_answer_rate"] == 0.0
+    assert pair["no_answer_sensitivity"]["dropped_tasks"] == raised + null
+    assert pair["no_answer_sensitivity"]["verdict"] == "supported"
     # Neither scripted arm errs on a CRITICAL task, so the tail guard applies:
     # the principal_risk interval has to clear what about three unseen
     # CRITICAL errors would cost. Here probe-a's HIGH errors are enough.
@@ -588,6 +616,9 @@ def test_the_gate_counts_completions_rows(d005_run, tmp_path):
     rows = [json.loads(x) for x in lines]
     first_b = next(i for i, r in enumerate(rows) if r["arm"] == "probe-b")
     first_error = next(i for i, r in enumerate(rows) if r["error"] is not None)
+    first_null = next(
+        i for i, r in enumerate(rows) if r["error"] is None and r["text"] is None
+    )
     healed = {**rows[first_error], "error": None, "text": "{}", "text_was_string": True}
     cases = {
         "truncated": (lines[:-1], "2999 rows for probe-b"),
@@ -602,6 +633,26 @@ def test_the_gate_counts_completions_rows(d005_run, tmp_path):
             "provider-failure rows for probe-a",
         ),
         "not json": (lines[:-1] + ["{not json"], "not readable JSON lines"),
+        # D008: a null-content row rewritten into an answer, an answer blanked
+        # out, and an answer replaced by a provider message.
+        "healed null": (
+            lines[:first_null]
+            + [json.dumps({**rows[first_null], "text": "{}", "text_was_string": True})]
+            + lines[first_null + 1 :],
+            "provider-failure rows for probe-a",
+        ),
+        "blanked": (
+            lines[:-1] + [json.dumps({**rows[-1], "text": "  "})],
+            "provider-failure rows for probe-b",
+        ),
+        "soft failure": (
+            lines[:-1] + [json.dumps({**rows[-1], "text": "upstream overloaded"})],
+            "rows without an answer for probe-b",
+        ),
+        "error object": (
+            lines[:-1] + [json.dumps({**rows[-1], "text": '{"error": "overloaded"}'})],
+            "rows without an answer for probe-b",
+        ),
     }
     for name, (new_lines, expected) in cases.items():
         bad = _conforming_copy(d005_run, tmp_path / name.replace(" ", "_"))
@@ -721,9 +772,61 @@ def test_the_gate_passes_only_the_declared_d005_configuration(d005_run, tmp_path
         "errcount": lambda d: d["intervals"]["h1"]["arms"]["probe-a"].update(
             runner_errored_trials=0
         ),
+        # D008
+        "nanrate": lambda d: _arm_row(d).update(runner_error_rate=float("nan")),
+        "nanparse": lambda d: _arm_row(d).update(parse_rate=float("nan")),
+        "nannoanswer": lambda d: _arm_row(d).update(no_answer_rate=float("nan")),
+        "boolrate": lambda d: _arm_row(d).update(runner_error_rate=False),
+        "ratenotcount": lambda d: _arm_row(d).update(runner_error_rate=0.0),
+        "parsenotcount": lambda d: _arm_row(d).update(parse_rate=1.0),
+        "noanswernotcount": lambda d: _arm_row(d).update(no_answer_rate=0.0),
+        "noanswercount": lambda d: _arm_row(d).update(no_answer_trials=0),
+        "noanswerrate": lambda d: _arm_row(d).update(no_answer_rate=0.06),
+        "nonoanswer": lambda d: _arm_row(d).pop("no_answer_rate"),
+        "nonoanswerthreshold": lambda d: d["intervals"]["h1"].pop("max_no_answer_rate"),
+        "nonoanswerblock": lambda d: d["intervals"]["h1"].pop("no_answer_sensitivity"),
+        "nonoanswersens": lambda d: _pair(d).pop("no_answer_sensitivity"),
+        "noanswersensdiffers": lambda d: _pair(d)["no_answer_sensitivity"].update(
+            verdict="not_observed"
+        ),
+        "pairsemptied": lambda d: d["intervals"]["h1"].update(pairs=[]),
+        "pairsnone": lambda d: d["intervals"]["h1"].update(pairs=None),
+        "countinflated": lambda d: d["intervals"]["h1"].update(n_supported=2),
+        "countbool": lambda d: d["intervals"]["h1"].update(n_supported=True),
+        "verdictrewritten": lambda d: _pair(d).update(verdict="no_verdict"),
+        "pairdoubled": lambda d: d["intervals"]["h1"]["pairs"].append(
+            copy.deepcopy(_pair(d))
+        ),
+        "otherpair": lambda d: _pair(d).update(arm_b="rule_oracle"),
+    }
+    expected = {
+        "nanrate": "not a number between 0 and 1",
+        "nanparse": "not a number between 0 and 1",
+        "nannoanswer": "not a number between 0 and 1",
+        "boolrate": "not a number between 0 and 1",
+        "ratenotcount": "states runner_error_rate",
+        "parsenotcount": "states parse_rate",
+        "noanswernotcount": "states no_answer_rate",
+        "noanswercount": "rows without an answer for probe-a",
+        "noanswerrate": "above the D008 threshold",
+        "nonoanswer": "no D008 no-answer rate",
+        "nonoanswerthreshold": "does not state the D008 no-answer threshold",
+        "nonoanswerblock": "does not carry the D008 no-answer sensitivity",
+        "nonoanswersens": "no D008 no-answer sensitivity analysis",
+        "noanswersensdiffers": "its no-answer sensitivity analysis says not_observed",
+        "pairsemptied": "its pair rows give 0",
+        "pairsnone": "its pair rows give 0",
+        "countinflated": "states n_supported = 2",
+        "countbool": "states n_supported = True",
+        "verdictrewritten": "states n_supported = 1; its pair rows give 0",
+        "pairdoubled": "D005 has exactly one",
+        "otherpair": "D005 has exactly one",
     }
     for name, mutate in mutations.items():
-        assert broken(name, mutate), f"gate did not catch: {name}"
+        violations = broken(name, mutate)
+        assert violations, f"gate did not catch: {name}"
+        if name in expected:
+            assert any(expected[name] in v for v in violations), (name, violations)
 
     (good / COMPLETIONS_FILE).unlink()
     assert any(COMPLETIONS_FILE in v for v in protocol_violations(good, list(ARMS)))

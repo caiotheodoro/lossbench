@@ -307,6 +307,9 @@ case is not guarded and is a stated limit.
 | HTTP 408, 409, 429 | yes | nothing |
 | Any other HTTP 4xx | no | nothing |
 
+(Corrected by D008: when this table was written "per attempt" was not what
+the code did. See D008 part 1.)
+
 The upper bound is (UTF-8 bytes of the prompt + 64) prompt tokens and
 `max_tokens` completion tokens at the `--price` given. It assumes a token is
 at least one byte, at most 64 chat-template tokens, and that the provider
@@ -347,3 +350,116 @@ verdict from that run post hoc.
 `tests/test_paid_run_provenance.py`, `tests/test_check_artifact.py`,
 `experiments/h1_control/null_sim.py` (scenarios `critical_tail_lambda1`,
 `critical_tail_lambda3`).
+
+## D008 (2026-12-02): one HTTP request per attempt, and completions that are not answers
+
+Made before any model run and before any arms are declared: this file has no
+`H1-RUN-MODELS:` declaration and no model result exists. D007's reversal
+clause allows a later dated entry at this point; this is that entry. It
+adds to D007 and reverses none of its thresholds.
+
+A review of D007 at its own head found two ways a paid run could still be
+wrong, and two holes in the claims gate.
+
+**1. The SDK retried inside every retry (corrects D007 part 3).** The
+`openai` client was built with its default `max_retries=2`, so each of the
+three `RetryingRunner` attempts was itself up to three HTTP requests. A call
+that failed with HTTP 500 was nine requests, of which three were charged
+the upper bound; a call that failed with HTTP 429 was nine requests where
+the table says three. The row "upper bound, per attempt" was therefore not
+true of requests. The client is now built with `max_retries=0`. One
+`decide()` is one HTTP request, and D007's table holds as written, per
+request:
+
+| Call that keeps failing with | HTTP requests | Bounds charged |
+|---|---|---|
+| HTTP 5xx, timeout, dropped connection | 3 | 3 |
+| HTTP 408, 409, 429 | 3 | 0 |
+| Any other HTTP 4xx | 1 | 0 |
+
+These are counted by a local HTTP server under the real SDK
+(`tests/test_d008_no_answer.py`). With the SDK default restored the same
+test counts nine. No threshold changes; the stated spend bound of a failed
+call was too low by up to a factor of three before this entry and is not
+now. The SDK's `Retry-After` handling goes with its retry loop: the only
+backoff is `RetryingRunner`'s.
+
+**2. A completion with no content is a provider failure.** A response whose
+`content` is null, not a string, or only whitespace is kept in
+`completions.jsonl` with its usage and charge, and the task is scored as a
+provider failure: `errored`, counted in `runner_errored_trials` and
+`runner_error_rate`, subject to D007's 0.01 threshold and tie sensitivity.
+It is not retried and no corrective step follows it. Before this entry it
+was a parse failure, which the rule read as the model's own error. This is
+decided on the content alone, in `EvalHarness.run_task`, so a replay of
+stored completions scores the same way.
+
+**3. Completions that are not answers.** A provider can also fail with
+HTTP 200 and text: "upstream overloaded, try again", or a JSON error
+object. No structural test tells that from a model that wrote prose. So
+the rule does not try to. A task has **no answer** from an arm when the
+call failed (part 2 and D007), when the completion holds no JSON object, or
+when the object has no `verdict` field. Every gold outcome in the suite has
+that field, so a completion without it cannot be a correct answer and
+cannot be a wrong answer about the task either.
+
+- **Threshold.** A pair gets `no_verdict` when either arm's `no_answer_rate`
+  is above `MAX_NO_ANSWER_RATE = 0.05`. The number is a judgement, not
+  derived: it is the complement of the 95% parse rate D005 already requires
+  of the smoke run.
+- **Sensitivity.** Under the threshold, the pair is scored a third time with
+  every task on which either arm gave no answer counted as a tie
+  (`no_answer_sensitivity` on the pair row, beside D007's
+  `runner_error_sensitivity`). The verdict must be the same in all three
+  scorings; a disagreement is `no_verdict` and the reason names the entry.
+  The H1 block carries `max_no_answer_rate`, `no_answer_sensitivity:
+  "computed"` and `no_answer_rule`; each arm row carries `no_answer_rate`
+  and `no_answer_trials`.
+
+`supported` with `evidence: model` therefore rests only on tasks where both
+arms returned a JSON object with a `verdict`.
+
+The cost is stated: a model whose errors under asymmetric cost are mostly
+unparseable output gets `no_verdict`, not `supported`, even if the flip is
+real. That direction of error is the one the rule prefers. D005's
+corrective step is unchanged (`max_steps` is 1 in the decisive run, so it
+does not occur there).
+
+**4. The claims gate (adds to D006 and D007).** `protocol_violations` now
+also requires: `runner_error_rate`, `parse_rate` and `no_answer_rate` of
+each model arm to be finite numbers in [0, 1] (NaN compared false with
+every threshold and passed) and equal to the count in `completions.jsonl`
+over 3,000; a completions row with null or blank text counted as a
+provider failure; `no_answer_trials` equal to the rows without an answer;
+`no_answer_rate` at most 0.05; the D008 threshold and sensitivity present;
+both sensitivity analyses on the pair agreeing with its verdict;
+`n_supported`, `n_not_observed`, `n_no_verdict` and `n_ineligible` equal to
+a recount of the pair rows (emptying `pairs` and keeping `n_supported: 1`
+passed); and `pairs` to be exactly the one pair of the two declared arms.
+`h1_report` itself withholds a verdict from an arm whose rate is not a
+number.
+
+**Frozen evidence.** `h1_report` emits the D008 fields only when it is
+given per-task no-answer flags, and `RULE_TEXT` is unchanged. The positive
+control (D003) and the null simulation (D004) have no completions that
+could lack an answer and pass none, so their committed result files are
+not regenerated and do not change. The stub artifact is regenerated: its
+H1 block gains the D008 fields; no verdict in it changes.
+
+**Not changed, and still open.** A provider that returns a well-formed
+wrong answer, with a `verdict`, is indistinguishable from a model that is
+wrong; the gate still cannot tell a model from a scripted server. The
+ceiling is checked once per call, not per attempt, so a run can overshoot
+`--max-cost` by the bounds of one call's attempts (at most three requests).
+No circuit breaker. An arm with one observed CRITICAL error is not covered
+by the tail guard (D007 part 2).
+
+**Reversal.** As D007: only by a later dated entry made before the arms are
+declared. After a model run, a change to `MAX_NO_ANSWER_RATE`, to what
+counts as an answer, or to the sensitivity rule makes every H1 verdict
+from that run post hoc.
+
+**Checked by.** `tests/test_d008_no_answer.py` (real SDK, local server:
+request counts, null/empty/blank content, four soft-failure providers that
+yield `supported` without this entry), `tests/test_h1_rule.py`,
+`tests/test_paid_run_provenance.py` (gate mutations).
