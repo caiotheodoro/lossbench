@@ -729,3 +729,85 @@ the verdict post hoc.
 **Checked by.** `tests/test_prompt_v2.py`, `tests/test_local_llm_cache.py`,
 `tests/test_h1_validity.py`, `tests/test_h1_power.py`,
 `tests/test_local_smoke_evidence.py`.
+
+## D012 (2026-12-02): outcome of the version 2 smoke: both arms fail the gate, the attempt ends, H1 stays `unmeasured`
+
+Written after the D011 smoke and before any seed-7 call. No seed-7 call
+was made in this attempt, by any arm, at any stage.
+
+**What ran.** Commit `72c28749eab0ccb346369c4be106448fc5dbedac`, clean tree,
+prompt version 2, seed 101, 40 tasks per domain, both D011 arms,
+temperature 0, `max_tokens` 96. Generated through the D011 cache (three
+server processes, 2 to 4 threads each), then scored once by
+`scripts.full_run` with all 240 requests answered from the cache.
+Artifact: `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/`.
+
+| Arm | Parse rate | Pass | Modal floor | Gate |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 (120/120) | 0.158 (19/120) | 0.208 | **fail**: below the floor |
+| `llama-3.2-3b-instruct-q4_k_m` | 0.908 (109/120) | 0.317 (38/120) | 0.208 | **fail**: parse rate below 0.95 |
+| lookup table, no parameters (C11) | n/a | 0.625 (75/120) | 0.208 | not an arm |
+
+**Decision.** D005: "An arm that fails is replaced once ... a second
+failure ends the attempt and H1 stays `unmeasured`." The one replacement
+was used by D011. Both arms now fail. The attempt is over. The seed-7 run
+is not started, the declaration line in D011 stays as the record of what
+was tried, and `docs/CLAIMS.md` keeps H1 `unmeasured`.
+
+Not done, on purpose: no third arm, no third prompt, no larger
+`max_tokens`, no change to the scorer or to the 0.95 and floor thresholds.
+Each would be a choice made after seeing which arm failed and why.
+
+**What the smoke shows (train seed; diagnostic, not H1 evidence).**
+
+- Version 2 removed the format confound it was written for. Neither arm
+  wrote a bare enum; the strict and the declared lenient readings give the
+  same 19 and 38 passes (`h1_validity.json`, `format_only_rescued` 0 and 0).
+- Printing the reconciliation rules did not make either model apply them.
+  Both answered `MATCH` on all 40 reconciliation tasks and pass exactly the
+  16 whose gold is `MATCH`, which is what the constant floor does.
+- The 1.5B arm fell from 40 passes under version 1 (D010) to 19 under
+  version 2: payment repair 10 to 3, settlement 14 to 0, reconciliation 16
+  to 16. One run per version at temperature 0, so this is a difference
+  between two prompts on the same 120 tasks and not an estimate with an
+  interval. The version 1 pass rate of this arm was not robust to a
+  wording change that left inputs, gold and scorer alone.
+- The Llama arm's 11 no-answers are all payment-repair objects that end
+  after the confidence number with no closing brace (`finish_reason`
+  `stop`, not `length`). The frozen scorer reads that as no answer, and
+  the lenient reading declared in D011 does not add braces. Post hoc:
+  with a brace appended 9 of the 11 would pass. That figure is outside
+  both declared readings and changes no gate.
+- Both arms are far below the lookup table on the same tasks (0.158 and
+  0.317 against 0.625), and both err on CRITICAL tasks (13 and 10
+  errors) where the lookup makes none.
+
+**What this means for H1.** On this machine (8 CPU cores, shared, no
+GPU) the open models that can finish 6,000 calls are 1.5B to 3B
+quantised models, and three of them have now failed the D005 gate on the
+train seed: one on format (D010), one on the floor, one on parse rate.
+The gate did its job: a verdict over arms at the level of a constant
+answer would have said nothing about loss and accuracy rankings of models
+that can do the task. H1 needs arms that clear the lookup table, or at
+least the floor with a parse rate of 0.95. A next attempt is a new dated
+entry that names two arms and one alternate before any call; candidates
+are 7B-class or larger open models on a GPU, or hosted models under D005's
+metered budget. Neither resource exists in this environment today.
+
+**Cost (observed, server logs in the artifact).** 248 generated calls
+(8 were generated twice when a server was restarted mid-request), 0 USD:
+
+| Arm | Generated calls | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 120 | 3,751.5 | 4,237.0 | 77,451 | 4,626 |
+| `llama-3.2-3b-instruct-q4_k_m` | 128 | 6,931.6 | 7,986.3 | 79,687 | 4,757 |
+
+The machine's 1-minute load average was 13 to 28 throughout, from other
+work. With 4 threads per server a call cost 90 to 220 CPU-seconds; with 2
+threads 20 to 50. The seed-7 run would have cost about 35 CPU-seconds per
+1.5B call and 62 per 3B call at these rates: about 290,000 CPU-seconds for
+6,000 calls (estimate, not run).
+
+**Checked by.** `tests/test_local_smoke_evidence.py` (the stored
+completions reproduce the stored scores; the gate outcome; H1 row).
+

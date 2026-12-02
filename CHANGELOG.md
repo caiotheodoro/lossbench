@@ -20,6 +20,11 @@ All notable changes to this project are documented here. The format is based on
 - **Checkpointed local runs.** `experiments/local_llm/serve.py --cache`
   stores temperature-0 responses; `prefetch.py` fills the cache and can be
   stopped and restarted; `repeat_check.py` regenerates a fixed sample.
+- **The H1 attempt with local models ended at the smoke gate** (D012).
+  Under prompt version 2 the 1.5B arm passes 0.158, below the floor, and
+  the replacement Llama 3.2 3B arm parses 0.908. No seed-7 call was made;
+  H1 stays `unmeasured`. Evidence:
+  `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/` (C16).
 - **H1 validity annex** (`python -m lossbench.scoring.h1_validity RUN_DIR`):
   strict and representation-lenient readings side by side, the D002 rule on
   both, and the lookup comparator in the same table. Never the verdict.

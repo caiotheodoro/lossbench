@@ -1,0 +1,204 @@
+{
+  "comparator": {
+    "blind_enumerator": {
+      "critical_errors": 13,
+      "errors": 95,
+      "loss": {
+        "flat": 95.0,
+        "principal_risk": 1329422.0,
+        "reconciliation": 983.4000000000001
+      },
+      "pass_rate": 0.20833333333333337,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.09999999999999998,
+        "reconciliation": 0.4,
+        "settlement": 0.125
+      }
+    },
+    "cheap_lookup": {
+      "critical_errors": 0,
+      "errors": 45,
+      "loss": {
+        "flat": 45.0,
+        "principal_risk": 16146.0,
+        "reconciliation": 176.2
+      },
+      "pass_rate": 0.625,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.725,
+        "reconciliation": 0.525,
+        "settlement": 0.625
+      }
+    },
+    "modal_constant": {
+      "critical_errors": 13,
+      "errors": 95,
+      "loss": {
+        "flat": 95.0,
+        "principal_risk": 1329422.0,
+        "reconciliation": 983.4000000000001
+      },
+      "pass_rate": 0.20833333333333337,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.09999999999999998,
+        "reconciliation": 0.4,
+        "settlement": 0.125
+      }
+    },
+    "rule_oracle": {
+      "critical_errors": 0,
+      "errors": 0,
+      "loss": {
+        "flat": 0,
+        "principal_risk": 0,
+        "reconciliation": 0
+      },
+      "pass_rate": 1.0,
+      "pass_rate_by_domain": {
+        "payment_repair": 1.0,
+        "reconciliation": 1.0,
+        "settlement": 1.0
+      }
+    }
+  },
+  "format_only_rescued": {
+    "llama-3.2-3b-instruct-q4_k_m": 0,
+    "qwen2.5-1.5b-instruct-q4_k_m": 0
+  },
+  "format_robust": true,
+  "label": "validity annex declared in D011 before the run; reported beside the H1 verdict and never in place of it",
+  "lenient": {
+    "arms": {
+      "llama-3.2-3b-instruct-q4_k_m": {
+        "critical_errors": 10,
+        "errors": 82,
+        "loss": {
+          "flat": 82.0,
+          "principal_risk": 1019386.0,
+          "reconciliation": 730.2
+        },
+        "no_answer": 11,
+        "pass_rate": 0.31666666666666665,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.4,
+          "reconciliation": 0.4,
+          "settlement": 0.15000000000000002
+        }
+      },
+      "qwen2.5-1.5b-instruct-q4_k_m": {
+        "critical_errors": 13,
+        "errors": 101,
+        "loss": {
+          "flat": 101.0,
+          "principal_risk": 1332425.0,
+          "reconciliation": 1014.0000000000001
+        },
+        "no_answer": 0,
+        "pass_rate": 0.15833333333333333,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.07499999999999996,
+          "reconciliation": 0.4,
+          "settlement": 0.0
+        }
+      }
+    },
+    "h1": {
+      "error_rate_diff": 0.15833333333333333,
+      "error_rate_diff_ci": [
+        0.08333333333333333,
+        0.23333333333333334
+      ],
+      "profiles": {
+        "principal_risk": {
+          "flip": false,
+          "loss_diff": 313039.0,
+          "loss_diff_ci": [
+            14976.025000000021,
+            706093.6999999996
+          ],
+          "p_flip_holm": 1.0
+        },
+        "reconciliation": {
+          "flip": false,
+          "loss_diff": 283.8,
+          "loss_diff_ci": [
+            123.8,
+            471.60499999999996
+          ],
+          "p_flip_holm": 1.0
+        }
+      },
+      "verdict": "ineligible",
+      "verdict_reason": "qwen2.5-1.5b-instruct-q4_k_m does not pass more tasks than the modal floor"
+    }
+  },
+  "n_tasks": 120,
+  "prompt_version": 2,
+  "run_id": "2026-12-02T230858-openai_compat-seed101-steps1",
+  "seed": 101,
+  "strict": {
+    "arms": {
+      "llama-3.2-3b-instruct-q4_k_m": {
+        "critical_errors": 10,
+        "errors": 82,
+        "loss": {
+          "flat": 82.0,
+          "principal_risk": 1019386.0,
+          "reconciliation": 730.2
+        },
+        "no_answer": 11,
+        "pass_rate": 0.31666666666666665,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.4,
+          "reconciliation": 0.4,
+          "settlement": 0.15000000000000002
+        }
+      },
+      "qwen2.5-1.5b-instruct-q4_k_m": {
+        "critical_errors": 13,
+        "errors": 101,
+        "loss": {
+          "flat": 101.0,
+          "principal_risk": 1332425.0,
+          "reconciliation": 1014.0000000000001
+        },
+        "no_answer": 0,
+        "pass_rate": 0.15833333333333333,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.07499999999999996,
+          "reconciliation": 0.4,
+          "settlement": 0.0
+        }
+      }
+    },
+    "h1": {
+      "error_rate_diff": 0.15833333333333333,
+      "error_rate_diff_ci": [
+        0.08333333333333333,
+        0.23333333333333334
+      ],
+      "profiles": {
+        "principal_risk": {
+          "flip": false,
+          "loss_diff": 313039.0,
+          "loss_diff_ci": [
+            14976.025000000021,
+            706093.6999999996
+          ],
+          "p_flip_holm": 1.0
+        },
+        "reconciliation": {
+          "flip": false,
+          "loss_diff": 283.8,
+          "loss_diff_ci": [
+            123.8,
+            471.60499999999996
+          ],
+          "p_flip_holm": 1.0
+        }
+      },
+      "verdict": "ineligible",
+      "verdict_reason": "qwen2.5-1.5b-instruct-q4_k_m does not pass more tasks than the modal floor"
+    }
+  }
+}

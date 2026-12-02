@@ -70,3 +70,26 @@ uv run python -m lossbench.scoring.h1_validity artifacts/<run>
 ```
 
 The prefetch prints counts only. Nothing is scored before stage 2.
+
+## `results/smoke-seed101-v2-2026-12-02/`
+
+The D011 smoke: prompt version 2, the 1.5B Qwen arm and the replacement
+Llama 3.2 3B arm, same 120 train-seed tasks. Both fail the gate (D012):
+
+| Arm | Parse | Pass | Passes by domain (payment repair, reconciliation, settlement; 40 each) |
+|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 | 0.158 | 3, 16, 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 0.908 | 0.317 | 16, 16, 6 |
+| lookup table (no parameters) | n/a | 0.625 | 29, 21, 25 |
+| modal floor | n/a | 0.208 | 4, 16, 5 |
+
+The H1 attempt ended here. No seed-7 call was made. `h1_validity.json` is
+the annex (strict and lenient readings, comparator); `server_calls.jsonl`
+is every call of the three generating servers and of the scoring server
+(`"cache": "hit"` rows cost nothing). Replay:
+
+```bash
+uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --trials 1 \
+    --models qwen2.5-1.5b-instruct-q4_k_m,llama-3.2-3b-instruct-q4_k_m \
+    --replay-completions experiments/local_llm/results/smoke-seed101-v2-2026-12-02/completions.jsonl
+```
