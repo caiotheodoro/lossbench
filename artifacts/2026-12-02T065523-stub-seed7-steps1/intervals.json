@@ -1,0 +1,2637 @@
+{
+  "banner": "STUB PIPELINE SMOKE OUTPUT",
+  "stub_note": "Model arms in this run are the gold-keyed stub (answers looked up by task id), not models. A comparison that involves one is arithmetic on the answer key, not a measurement: it is listed with measurement=false, belongs to no multiplicity family, and its 'separated' flag is null. Only reference_vs_reference comparisons are measurements here.",
+  "stub_model_arms": [
+    "reconforge-1.7b",
+    "qwen3.8-27b",
+    "nemotron-3.5-lightning",
+    "deepseek-v4-flash"
+  ],
+  "runner": "stub",
+  "unit": "task (trials clustered within task; resampling stratified by domain)",
+  "statistic": "arm_a minus arm_b; total severity-weighted loss and mean error rate",
+  "n_resamples": 10000,
+  "n_resamples_rule": "max(10000, smallest n with m * 2/(n+1) <= alpha/5 for the largest family m), capped at 100000",
+  "p_value_floor": 0.00019998000199980003,
+  "bootstrap_seed": 20260828,
+  "n_comparisons": 84,
+  "n_measurements": 12,
+  "reference_arms": [
+    "modal_constant",
+    "blind_enumerator",
+    "rule_oracle"
+  ],
+  "multiplicity": "Holm step-down on loss_diff_p within each family; families are fixed by arm role (models: any comparison involving a model arm; reference_controls: reference arms against each other), x cost profiles. Error is controlled at alpha per family, not jointly. 'separated' is null when the comparison is not a measurement or the flag cannot fire.",
+  "families": {
+    "reference_controls": {
+      "n_comparisons": 12,
+      "alpha": 0.05,
+      "min_attainable_p_holm": 0.0023997600239976003,
+      "flag_can_fire": true,
+      "n_separated": 8
+    }
+  },
+  "arm_class": {
+    "modal_constant": "reference",
+    "blind_enumerator": "reference",
+    "rule_oracle": "reference",
+    "reconforge-1.7b": "stub",
+    "qwen3.8-27b": "stub",
+    "nemotron-3.5-lightning": "stub",
+    "deepseek-v4-flash": "stub"
+  },
+  "h1": {
+    "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
+    "evidence": "none",
+    "rule": "p_flip = max(two-sided bootstrap p of the error-rate difference, two-sided bootstrap p of the loss difference) when the two point estimates have opposite signs, else 1. Holm step-down over (class-eligible pairs) x ['reconciliation', 'principal_risk']. A pair is 'supported' when any of its profiles has Holm-adjusted p_flip < alpha and both arms clear the modal floor and have >= 20 erring tasks.",
+    "profiles": [
+      "reconciliation",
+      "principal_risk"
+    ],
+    "eligible_classes": [
+      "llm_endpoint"
+    ],
+    "alpha": 0.05,
+    "min_erring_tasks": 20,
+    "modal_floor_pass_rate": 0.2533333333333333,
+    "unit": "task (trials clustered within task; resampling stratified by domain)",
+    "n_tasks": 300,
+    "trials": 3,
+    "n_resamples": null,
+    "bootstrap_seed": null,
+    "family_size": 0,
+    "min_attainable_p_holm": null,
+    "arms": {
+      "modal_constant": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2533333333333333,
+        "erring_tasks": 224
+      },
+      "blind_enumerator": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2533333333333333,
+        "erring_tasks": 224
+      },
+      "rule_oracle": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      },
+      "reconforge-1.7b": {
+        "class": "stub",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      },
+      "qwen3.8-27b": {
+        "class": "stub",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      },
+      "nemotron-3.5-lightning": {
+        "class": "stub",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      },
+      "deepseek-v4-flash": {
+        "class": "stub",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0
+      }
+    },
+    "pairs": [],
+    "n_supported": 0,
+    "n_not_observed": 0,
+    "n_no_verdict": 0,
+    "n_ineligible": 0,
+    "status": "no class-eligible pair: H1 is not tested by this run"
+  },
+  "comparisons": [
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 672.0,
+      "loss_diff_ci": [
+        630.0,
+        711.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "nemotron-3.5-lightning",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 11006790.0,
+      "loss_diff_ci": [
+        8004077.775,
+        14306580.75
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "nemotron-3.5-lightning",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 7728.0,
+      "loss_diff_ci": [
+        6233.37,
+        9352.829999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "nemotron-3.5-lightning",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 38640.0,
+      "loss_diff_ci": [
+        31166.85,
+        46764.149999999994
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7466666666666667,
+      "error_rate_diff_ci": [
+        0.7,
+        0.79
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "reconforge-1.7b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_reference",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "qwen3.8-27b",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "reconforge-1.7b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "nemotron-3.5-lightning",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "qwen3.8-27b",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "nemotron-3.5-lightning",
+      "arm_b": "deepseek-v4-flash",
+      "kind": "model_vs_model",
+      "family": null,
+      "measurement": false,
+      "n_tasks": 300,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": null,
+      "separated": null,
+      "separated_note": "stub arm: not a measurement"
+    }
+  ]
+}
