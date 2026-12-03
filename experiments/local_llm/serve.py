@@ -9,7 +9,8 @@ can score real language models on a CPU with no key and no spend
   before the port opens, so a run cannot be served by a different file;
 - no server-side prompt, grammar or sampling override: the request's
   messages, `temperature` and `max_tokens` are passed through unchanged;
-- one JSON line per call (wall, CPU seconds, token usage, load average) is
+- one JSON line per call (wall, CPU seconds, token usage, load average,
+  thread count) is
   appended to `--log`, which is the effort record for the run;
 - with `--cache FILE` (docs/DECISIONS.md D011) every response generated at
   temperature 0 is appended to FILE under a key made of the weights' sha256
@@ -73,6 +74,36 @@ def cache_key(weights_sha256: str, body: dict) -> str:
 def cacheable(body: dict) -> bool:
     """Only temperature 0 is cached. The first response is the record (D013)."""
     return body.get("temperature") == 0
+
+
+def call_log_row(
+    *,
+    model_id: str,
+    session: str,
+    hit: bool,
+    key: str | None,
+    wall_s: float,
+    cpu_s: float,
+    usage: dict,
+    body: dict,
+    threads: int,
+) -> dict:
+    """One line of the effort log. `threads` is the server's thread count:
+    sessions of one run may differ in it (docs/DECISIONS.md D014)."""
+    return {
+        "model": model_id,
+        "session": session,
+        "at": round(time.time(), 3),
+        "cache": "hit" if hit else ("miss" if key is not None else "off"),
+        "key": key,
+        "wall_s": round(wall_s, 4),
+        "cpu_s": round(cpu_s, 4),
+        "usage": usage,
+        "temperature": body.get("temperature"),
+        "max_tokens": body.get("max_tokens"),
+        "loadavg_1m": os.getloadavg()[0],
+        "threads": threads,
+    }
 
 
 def load_cache(path: Path) -> dict[str, dict]:
@@ -184,19 +215,17 @@ def main() -> None:
                     os.fsync(cache_out.fileno())
             log.write(
                 json.dumps(
-                    {
-                        "model": model_id,
-                        "session": session,
-                        "at": round(time.time(), 3),
-                        "cache": "hit" if hit else ("miss" if key is not None else "off"),
-                        "key": key,
-                        "wall_s": round(time.perf_counter() - wall, 4),
-                        "cpu_s": round(cpu_seconds() - cpu, 4),
-                        "usage": response["usage"],
-                        "temperature": body.get("temperature"),
-                        "max_tokens": body.get("max_tokens"),
-                        "loadavg_1m": os.getloadavg()[0],
-                    }
+                    call_log_row(
+                        model_id=model_id,
+                        session=session,
+                        hit=hit,
+                        key=key,
+                        wall_s=time.perf_counter() - wall,
+                        cpu_s=cpu_seconds() - cpu,
+                        usage=response["usage"],
+                        body=body,
+                        threads=args.threads,
+                    )
                 )
                 + "\n"
             )

@@ -87,3 +87,22 @@ def test_shards_partition_the_suite():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_the_effort_log_row_records_the_thread_count():
+    """D014: sessions of one run may use different thread counts."""
+    row = serve.call_log_row(
+        model_id="m", session="s", hit=False, key="k", wall_s=1.23456, cpu_s=4.56789,
+        usage={"prompt_tokens": 1}, body={**BODY, "temperature": 0}, threads=3,
+    )
+    assert row["threads"] == 3 and row["cache"] == "miss"
+    assert (row["wall_s"], row["cpu_s"]) == (1.2346, 4.5679)
+    assert row["temperature"] == 0 and row["max_tokens"] == 96
+    assert serve.call_log_row(
+        model_id="m", session="s", hit=True, key="k", wall_s=0, cpu_s=0,
+        usage={}, body=BODY, threads=1,
+    )["cache"] == "hit"
+    assert serve.call_log_row(
+        model_id="m", session="s", hit=False, key=None, wall_s=0, cpu_s=0,
+        usage={}, body=BODY, threads=1,
+    )["cache"] == "off"
