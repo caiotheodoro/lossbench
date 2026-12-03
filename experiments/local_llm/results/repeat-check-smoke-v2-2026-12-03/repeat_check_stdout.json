@@ -1,0 +1,25 @@
+[
+  {
+    "model": "qwen2.5-1.5b-instruct-q4_k_m",
+    "sample_seed": 20261202,
+    "sampled": 30,
+    "not_in_cache": [],
+    "compared": 30,
+    "differ": [
+      "payment_repair:101:29",
+      "settlement:101:3"
+    ]
+  },
+  {
+    "model": "llama-3.2-3b-instruct-q4_k_m",
+    "sample_seed": 20261202,
+    "sampled": 30,
+    "not_in_cache": [],
+    "compared": 30,
+    "differ": [
+      "reconciliation:101:21",
+      "reconciliation:101:30",
+      "settlement:101:7"
+    ]
+  }
+]

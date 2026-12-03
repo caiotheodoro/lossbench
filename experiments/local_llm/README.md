@@ -37,3 +37,85 @@ Files: `completions.jsonl` (all 240 completions; replay with
 `intervals.json`, `report.md`, `model_cards/`, `server_calls.jsonl`
 (per-call wall, CPU, tokens, load average), `full_run.log`,
 `format_audit.json`. `workload.duckdb` is not committed.
+
+## Long runs: cache, prefetch, repeat check (D011)
+
+A 3,000-task run is 6,000 calls and tens of CPU-hours. It is generated in
+a way that can be stopped and continued, and scored once.
+
+```bash
+# Stage 1. One caching server per arm; both generate at the same time.
+python experiments/local_llm/serve.py --port 18742 --threads 4 \
+    --log arm-a.calls.jsonl --cache arm-a.cache.jsonl --model ID_A=a.gguf@<sha256>
+uv run python -m experiments.local_llm.prefetch --seed 7 --n-tasks 3000 \
+    --model ID_A --base-url http://127.0.0.1:18742/v1 --max-tokens 96
+# Stop either process at any time. Start both again with the same arguments:
+# requests already answered come back from the cache file.
+
+# Stage 2. The scored run, from a clean checkout, against a server that
+# reads both cache files. A request missing from the cache is generated.
+python experiments/local_llm/serve.py --port 18741 --threads 6 --log run.calls.jsonl \
+    --cache run.cache.jsonl --cache arm-a.cache.jsonl --cache arm-b.cache.jsonl \
+    --model ID_A=a.gguf@<sha256> --model ID_B=b.gguf@<sha256>
+LOSSBENCH_API_KEY=local-no-key uv run python -m scripts.full_run --out artifacts \
+    --seed 7 --n-tasks 3000 --trials 1 --models ID_A,ID_B \
+    --base-url http://127.0.0.1:18741/v1 --unmetered --temperature 0 --max-tokens 96
+
+# Afterwards: regenerate a fixed sample of 30 requests per arm with no cache.
+uv run python -m experiments.local_llm.repeat_check --seed 7 --n-tasks 3000 \
+    --model ID_A --weights-sha256 <sha256> --base-url http://127.0.0.1:18760/v1 \
+    --max-tokens 96 --cache arm-a.cache.jsonl
+# And the validity annex, which sits beside the verdict and never replaces it.
+uv run python -m lossbench.scoring.h1_validity artifacts/<run>
+```
+
+The prefetch prints counts only. Nothing is scored before stage 2.
+
+## `results/smoke-seed101-v2-2026-12-02/`
+
+The D011 smoke: prompt version 2, the 1.5B Qwen arm and the replacement
+Llama 3.2 3B arm, same 120 train-seed tasks. Both fail the gate (D012):
+
+| Arm | Parse | Pass | Passes by domain (payment repair, reconciliation, settlement; 40 each) |
+|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 | 0.158 | 3, 16, 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 0.908 | 0.317 | 16, 16, 6 |
+| lookup table (no parameters) | n/a | 0.625 | 29, 21, 25 |
+| modal floor | n/a | 0.208 | 4, 16, 5 |
+
+The H1 attempt ended here. No seed-7 call was made. `h1_validity.json` is
+the annex (strict and lenient readings, comparator); `server_calls.jsonl`
+is every call of the three generating servers and of the scoring server
+(`"cache": "hit"` rows cost nothing). Replay:
+
+```bash
+uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --trials 1 \
+    --models qwen2.5-1.5b-instruct-q4_k_m,llama-3.2-3b-instruct-q4_k_m \
+    --replay-completions experiments/local_llm/results/smoke-seed101-v2-2026-12-02/completions.jsonl
+```
+
+## `results/repeat-check-smoke-v2-2026-12-03/`
+
+The D011 repeat check, run against the version 2 smoke (D013, post hoc):
+30 of the 120 tasks per arm generated again by a fresh server per arm, 2
+threads, and compared with the texts the smoke was scored from.
+
+| Arm | Compared | Texts that differ | Pass changed | No-answer changed |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 30 | 2 | 0 | 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 30 | 3 | 0 | 0 |
+
+Temperature-0 output is not repeatable from the weights on this machine.
+The smoke tables above are single draws; the stored completions replay
+exactly, a regeneration need not. Files: `regenerated.jsonl` (the 60
+responses, in the server's cache format; each repeat server was given a
+new empty `--cache` file so the texts are kept, and every call is a miss),
+`server_calls.jsonl`, `repeat_check_stdout.json` (what `repeat_check.py`
+printed for each arm), `summary.json`. To recompute the summary without a
+model:
+
+```bash
+uv run python -m experiments.local_llm.repeat_compare \
+    experiments/local_llm/results/smoke-seed101-v2-2026-12-02 \
+    experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03
+```

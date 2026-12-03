@@ -4,7 +4,7 @@
 
 - cost_model: reconciliation
 
-- generated_at: 2026-12-02T10:19:56.628341+00:00
+- generated_at: 2026-12-02T21:45:09.262917+00:00
 
 - suite: finance-v1
 

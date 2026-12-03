@@ -593,3 +593,393 @@ and in at most 27 of 100 at two points or less.
 
 This entry changes no protocol. It declares no arms: the declaration in
 D009 stands until a replacement entry is written.
+
+## D011 (2026-12-02): instrument revision before the decisive run: prompt version 2, replacement arm, checkpointed generation, validity annex, and a corrected power figure
+
+Written before any seed-7 model call and before any call to the replacement
+arm on any lossbench prompt. H1 is `unmeasured` when this entry is written.
+The scorer, the verifiers, the gold answers, the D002 rule and the D005,
+D007 and D008 thresholds are not changed by this entry.
+
+**1. Correction to D010 and C14 (power figure).** D010's last paragraph,
+C14 and `experiments/h1_control/README.md` said the power simulation finds a
+flip "at a four-point accuracy gap". The simulation's `gap` applies to LOW
+and HIGH tasks only (1,820 of 3,000). In overall pass rate its three
+settings are 0.61, 1.21 and 2.43 points (expected errors 305.5 against
+323.7, 341.9 and 378.3 of 3,000, from the committed result file). The
+correct statement: 70 to 79 of 100 at 2.43 points with strongly skewed
+errors, at most 27 of 100 at 1.21 points or less. The earlier wording
+understated the rule's power. D010 is left as written; this paragraph is
+its correction. `tests/test_h1_power.py` now derives the figures in C14
+from the result file.
+
+**2. Prompt version 2.** Two defects of the prompt were confirmed on real
+completions by the round-1 verification of the smoke:
+
+- The reconciliation rules said only "if every field agrees ... MATCH". The
+  verifier allows an amount difference of 0.01, has a value-date rule and
+  applies its checks in a fixed order. On seed 7, 153 of 458 MATCH-gold
+  reconciliation tasks have ledger and statement amounts that differ; a
+  model that applied the printed rule was scored wrong on them.
+- The answer template listed enum values without quotes
+  (`"verdict": one of MATCH, EXCEPTION`). The 3B arm copied that form in 55
+  of 120 completions, which is not JSON. Quoting those bare words by hand
+  moves it from 31 to 51 passes of 120 and reverses the order of the two
+  arms. Format was confounded with competence, and the template invited it.
+
+Version 2 prints the reconciliation verifier's checks in its own order,
+shows every enum value in double quotes and adds one sentence asking for
+quoted strings. Nothing else moves: the INPUT block, the gold, the
+verifiers, the scorer and the other two domains' rules are the same.
+Version 1 remains renderable byte for byte (`LOSSBENCH_PROMPT_VERSION=1`)
+so the D010 smoke still replays; `runconfig.json` records `prompt_version`.
+
+What this costs, stated: every task's prompt text and prompt hash change
+(ids, inputs, gold and contamination signatures do not; the stub artifact
+is regenerated and differs only by the new `prompt_version` key); any
+dataset published before this entry carries version 1 prompts; the D010 smoke (version 1) no longer describes the prompt the
+decisive run uses, so **both** arms are smoked again under version 2 (part
+4). The scorer is as strict as before: a bare word is still no answer.
+
+This change was made after seeing train-seed completions. That is what the
+smoke is for (D005: "its only purposes are parse rate and cost per call"),
+and no seed-7 completion exists. It is still a change informed by model
+output, and a reader may weigh it as such.
+
+**3. Replacement arm.** D010 found that `qwen2.5-3b-instruct-q4_k_m` failed
+the smoke gate. D005 allows one replacement by the alternate D009 named.
+This is that replacement, and it uses up the allowance:
+
+| Id | Weights | File sha256 |
+|---|---|---|
+| `llama-3.2-3b-instruct-q4_k_m` | `bartowski/Llama-3.2-3B-Instruct-GGUF` at revision `5ab33fa94d1d04e903623ae72c95d1696f09f9e8`, `Llama-3.2-3B-Instruct-Q4_K_M.gguf`, 2,019,377,696 bytes (Hugging Face, Llama 3.2 Community License) | `6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff` |
+
+H1-RUN-MODELS: qwen2.5-1.5b-instruct-q4_k_m, llama-3.2-3b-instruct-q4_k_m
+
+The Qwen 3B arm is not brought back under version 2. It might pass now;
+running it would be a second replacement, which D005 does not allow.
+
+**4. Smoke under version 2.** Seed 101, 40 tasks per domain, both declared
+arms, 240 calls, temperature 0, `max_tokens` 96, as D005 and D009. Go only
+if both arms parse at least 95% and pass above the modal floor. If either
+fails, the attempt ends and H1 stays `unmeasured` (D005).
+
+**5. Checkpointed generation (supersedes D009 "order of work" point 2).**
+The decisive run is 6,000 calls and about 300,000 CPU-seconds on this
+machine. D009 said a run that cannot finish in one session is not committed
+partial. That stands: no partial run is committed or read. What changes is
+that the run can be stopped and continued:
+
+- `experiments/local_llm/serve.py --cache FILE` stores every temperature-0
+  response under a key made of the weights' sha256 and the request, and
+  answers an identical later request from the file.
+- Stage 1, `experiments/local_llm/prefetch.py`: for each arm, send the
+  request `full_run` will send for each of the 3,000 seed-7 tasks to a
+  caching server. One server per arm, so both arms generate at once. It
+  scores nothing and prints no completion. It may be stopped and restarted
+  any number of times; each restart is a session in the server log.
+- Stage 2, the scored run: `scripts.full_run` once, with the D005/D009
+  arguments, from a clean checkout of the commit that carries the go
+  decision, against a server that reads both cache files. A request not in
+  the cache is generated on the spot. Only this stage's artifact is read.
+- Repeat check, fixed now (`experiments/local_llm/repeat_check.py`): after
+  stage 2, 30 seed-7 requests per arm (the tasks at positions
+  `random.Random(20261202).sample(range(3000), 30)` in suite order) are
+  generated again by a fresh server with no cache, and the texts compared
+  with the cached ones. The count of differences is
+  reported. A difference does not change the artifact (the first response
+  is the record); more than 3 of 60 means the run is not repeatable from
+  the weights at this thread count and the write-up must say so.
+- No completion is read, scored or summarised before stage 2 finishes. If
+  stage 1 cannot finish, nothing is committed from it but its cost and its
+  call count, and H1 stays `unmeasured`.
+
+Every stage-1 and stage-2 call is in the server logs with wall time, CPU
+seconds, tokens, session and cache status; those logs are the effort record.
+
+**6. Validity annex (declared now, computed after).**
+`python -m lossbench.scoring.h1_validity RUN_DIR` reads the finished run and
+writes, beside the verdict: each arm's pass rate and loss under the frozen
+scorer and under a reading that changes representation only (letter case,
+quote style, string booleans and nulls, and a bare word in a value position
+put in quotes); the D002 rule applied to the lenient error vectors; the
+zero-parameter lookup comparator (C11) and the three reference arms on the
+same 3,000 tasks, in the same table; and pass rates per domain.
+
+How it is read, fixed now:
+
+- The H1 verdict is the `h1` block of `intervals.json`, from the frozen
+  scorer. The annex never replaces it.
+- A verdict is called **format robust** when the lenient reading gives the
+  same verdict word. A `supported` that is not format robust is reported as
+  format sensitive in every place that quotes it, and `docs/CLAIMS.md` then
+  says so in the H1 row.
+- The lookup comparator's pass rate and loss are printed next to the model
+  arms. If it passes more tasks than both arms (it did on the smoke), the
+  write-up says that the verdict concerns two models that are below a
+  lookup table on this suite.
+- Whatever the verdict, it is about one pair of small quantised models from
+  two families on one suite seed. `not_observed` or `no_verdict` is weak
+  evidence of absence (part 1: the rule's power is below 80% even at 2.43
+  points with strongly skewed errors).
+
+**Reversal.** Any change to parts 2 to 6 after the first seed-7 call makes
+the verdict post hoc.
+
+**Checked by.** `tests/test_prompt_v2.py`, `tests/test_local_llm_cache.py`,
+`tests/test_h1_validity.py`, `tests/test_h1_power.py`,
+`tests/test_local_smoke_evidence.py`.
+
+## D012 (2026-12-02): outcome of the version 2 smoke: both arms fail the gate, the attempt ends, H1 stays `unmeasured`
+
+Written after the D011 smoke and before any seed-7 call. No seed-7 call
+was made in this attempt, by any arm, at any stage.
+
+**What ran.** Commit `72c28749eab0ccb346369c4be106448fc5dbedac`, clean tree,
+prompt version 2, seed 101, 40 tasks per domain, both D011 arms,
+temperature 0, `max_tokens` 96. Generated through the D011 cache (three
+server processes, 2 to 4 threads each), then scored once by
+`scripts.full_run` with all 240 requests answered from the cache.
+Artifact: `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/`.
+
+| Arm | Parse rate | Pass | Modal floor | Gate |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 1.000 (120/120) | 0.158 (19/120) | 0.208 | **fail**: below the floor |
+| `llama-3.2-3b-instruct-q4_k_m` | 0.908 (109/120) | 0.317 (38/120) | 0.208 | **fail**: parse rate below 0.95 |
+| lookup table, no parameters (C11) | n/a | 0.625 (75/120) | 0.208 | not an arm |
+
+**Decision.** D005: "An arm that fails is replaced once ... a second
+failure ends the attempt and H1 stays `unmeasured`." The one replacement
+was used by D011. Both arms now fail. The attempt is over. The seed-7 run
+is not started, the declaration line in D011 stays as the record of what
+was tried, and `docs/CLAIMS.md` keeps H1 `unmeasured`.
+
+Not done, on purpose: no third arm, no third prompt, no larger
+`max_tokens`, no change to the scorer or to the 0.95 and floor thresholds.
+Each would be a choice made after seeing which arm failed and why.
+
+**What the smoke shows (train seed; diagnostic, not H1 evidence).**
+
+- Version 2 removed the format confound it was written for. Neither arm
+  wrote a bare enum; the strict and the declared lenient readings give the
+  same 19 and 38 passes (`h1_validity.json`, `format_only_rescued` 0 and 0).
+- Printing the reconciliation rules did not make either model apply them.
+  Both answered `MATCH` on all 40 reconciliation tasks and pass exactly the
+  16 whose gold is `MATCH`, which is what the constant floor does.
+- The 1.5B arm fell from 40 passes under version 1 (D010) to 19 under
+  version 2: payment repair 10 to 3, settlement 14 to 0, reconciliation 16
+  to 16. One run per version at temperature 0, so this is a difference
+  between two prompts on the same 120 tasks and not an estimate with an
+  interval. The version 1 pass rate of this arm was not robust to a
+  wording change that left inputs, gold and scorer alone.
+- The Llama arm's 11 no-answers are all payment-repair objects that end
+  after the confidence number with no closing brace (`finish_reason`
+  `stop`, not `length`). The frozen scorer reads that as no answer, and
+  the lenient reading declared in D011 does not add braces. Post hoc:
+  with a brace appended 9 of the 11 would pass. That figure is outside
+  both declared readings and changes no gate.
+- Both arms are far below the lookup table on the same tasks (0.158 and
+  0.317 against 0.625), and both err on CRITICAL tasks (13 and 10
+  errors) where the lookup makes none.
+
+**What this means for H1.** On this machine (8 CPU cores, shared, no
+GPU) the open models that can finish 6,000 calls are 1.5B to 3B
+quantised models, and three of them have now failed the D005 gate on the
+train seed: one on format (D010), one on the floor, one on parse rate.
+The gate did its job: a verdict over arms at the level of a constant
+answer would have said nothing about loss and accuracy rankings of models
+that can do the task. H1 needs arms that clear the lookup table, or at
+least the floor with a parse rate of 0.95. A next attempt is a new dated
+entry that names two arms and one alternate before any call; candidates
+are 7B-class or larger open models on a GPU, or hosted models under D005's
+metered budget. Neither resource exists in this environment today.
+
+**Cost (observed, server logs in the artifact).** 248 generated calls
+(8 were generated twice when a server was restarted mid-request), 0 USD:
+
+| Arm | Generated calls | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 120 | 3,751.5 | 4,237.0 | 77,451 | 4,626 |
+| `llama-3.2-3b-instruct-q4_k_m` | 128 | 6,931.6 | 7,986.3 | 79,687 | 4,757 |
+
+The machine's 1-minute load average was 13 to 28 throughout, from other
+work. With 4 threads per server a call cost 90 to 220 CPU-seconds; with 2
+threads 20 to 50. The seed-7 run would have cost about 35 CPU-seconds per
+1.5B call and 62 per 3B call at these rates: about 290,000 CPU-seconds for
+6,000 calls (estimate, not run).
+
+**Checked by.** `tests/test_local_smoke_evidence.py` (the stored
+completions reproduce the stored scores; the gate outcome; H1 row).
+
+
+## D013 (2026-12-03): corrections to D009, D011 and D012 after independent verification: the task signature changes with the prompt, temperature 0 is not repeatable here, and what the blocker statement did and did not measure
+
+Written after the D012 outcome and after an independent verification of
+the round-3 branch reported three errors in entries above. D009, D011 and
+D012 are left as written; this entry is their correction. Everything in it
+is post hoc: the measurements below were made after the smoke was scored
+and after its outcome was known. No seed-7 call was made for this entry, no
+arm was added, and no reported pass rate, parse rate, gate outcome or
+threshold changes. H1 is `unmeasured` before and after.
+
+**1. Correction to D011 part 2: the task signature changes under prompt
+version 2.** D011 said "ids, inputs, gold and contamination signatures do
+not" change. That is wrong for one of the three signatures.
+
+- `task_signature` (`src/lossbench/contamination/monitor.py`), which is
+  also the `signature` field stored on every task and the default of
+  `signature_overlap` and `leak_fraction_detected`, covers every content
+  field including the prompt. It changes for every task.
+- `content_signature` and `template_signature` ignore the prompt. They do
+  not change. The contamination certificate's pass/fail reads the content
+  signature, which is why the regenerated stub certificate is unchanged.
+
+Measured over seed 101 (40 per domain) and seed 7 (1,000 per domain),
+3,120 tasks, sha256 over the concatenated signatures, first 16 hex digits:
+
+| Tree | `task_signature` | `content_signature` | `template_signature` |
+|---|---|---|---|
+| `main` at `8e273db` | `219a21e1167bdfa0` | `d66978e7dc062ffe` | `1943be786244fb45` |
+| this branch, `LOSSBENCH_PROMPT_VERSION=1` | `219a21e1167bdfa0` | `d66978e7dc062ffe` | `1943be786244fb45` |
+| this branch, version 2 (default) | `bd70165515017a09` | `d66978e7dc062ffe` | `1943be786244fb45` |
+
+What this costs, restated: a verbatim-copy check (`signature_overlap`, or
+`leak_fraction_detected` with its default signature) between a version 1
+task set and the same tasks under version 2 finds no overlap. The content
+signature still finds every one of them. A training set built from version
+1 prompts must be checked against a version 2 suite with the content
+signature, not the task signature.
+`tests/test_prompt_v2.py::test_version_2_changes_the_task_signature_and_not_the_content_signatures`
+holds this.
+
+**2. Correction to D009: temperature-0 output is not repeatable from the
+weights on this machine.** D009 gave as a reason for temperature 0 that
+"greedy decoding makes the single trial per task repeatable from the
+weights". That reason is withdrawn. Temperature 0 and `max_tokens` 96 stay
+the protocol; what goes is the claim that a second generation returns the
+same text.
+
+The repeat check D011 part 5 fixed for the decisive run was run against
+the version 2 smoke instead, since no decisive run exists: the tasks at
+positions `random.Random(20261202).sample(range(120), 30)` of the seed-101
+suite, each arm, sent by `experiments/local_llm/repeat_check.py` to a
+fresh server per arm (2 threads, `llama-cpp-python` 0.3.38, the D009 and
+D011 weights by sha256) and compared with the responses the smoke was
+scored from. Each fresh server was given a new, empty `--cache` file so
+that the regenerated texts are kept; all 60 calls are logged as misses.
+
+| Arm | Compared | Texts that differ | Pass changed | No-answer changed |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 30 | 2 | 0 | 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 30 | 3 | 0 | 0 |
+
+5 of 60 differ. D011's own line is "more than 3 of 60 means the run is not
+repeatable from the weights at this thread count and the write-up must say
+so". This is that statement. Three of the five differ only in the stated
+confidence; one changes an exposure class (`CRITICAL` to `HIGH`); one
+changes the verdict (`ESCALATE` to `MATCH`). All five tasks fail under
+both texts. Evidence:
+`experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03/`
+(`regenerated.jsonl`, `server_calls.jsonl`, `repeat_check_stdout.json`,
+`summary.json` written by `experiments/local_llm/repeat_compare.py`).
+
+How the D012 and C16 figures are now read:
+
+- 19/120, 38/120, 1.000 and 0.908 are each **one draw** from a generation
+  process that does not return the same text every time. The stored
+  completions are the record and they replay exactly; a regeneration from
+  the weights need not reproduce them.
+- In this sample no pass and no no-answer changed (7 and 10 passes, 0 and
+  1 no-answers, in the 30 tasks per arm, under both texts). The sample has
+  no interval and holds only 1 of the Llama arm's 11 no-answers.
+- The independent verification reported, from its own regeneration of 8
+  tasks per arm chosen by it (logs outside this repository; not reproduced
+  here): 2 of 8 texts differ for each arm; the same Qwen request returned
+  different texts within one server session; and 1 of 3 regenerated Llama
+  no-answers came back with its closing brace (parseable, still wrong).
+- The Qwen arm's gate failure is 7 passes short (19 of 120; the floor is
+  25 of 120 and the gate needs more than the floor). Nothing observed
+  moves a pass, so that failure is not put in doubt by this. The Llama arm's failure is on parse rate
+  (109 parsed; 114 needed). Whether a full regeneration could reach 114 is
+  **not established either way**. The attempt ends regardless: D005 needs
+  both arms to pass and the Qwen arm does not.
+- The D010 smoke (version 1, C15) was generated the same way and is also
+  one draw. It was not regenerated.
+
+Not established: the mechanism. The 8 Llama requests that were generated
+twice during the smoke, across a server restart, returned identical texts
+8 of 8 (read from the smoke's cache files, which are not committed). Thread count, and state carried in the server between requests
+that share a long prompt prefix, are candidates; neither was isolated.
+
+For any later run: the first response is the record, the repeat check is
+reported with it, and a claim that rests on a margin of a few tasks out
+of the sample size must say that the margin is inside regeneration noise
+unless more than one generation was scored.
+
+**3. Correction to D012: what the blocker statement measured.** D012 ended
+"candidates are 7B-class or larger open models on a GPU, or hosted models
+under D005's metered budget. Neither resource exists in this environment
+today." As a statement of why H1 is unmeasured that sentence claims more
+than was measured. It is replaced by this:
+
+Measured, on the train seed: three CPU-served arms of 1.5B to 3B
+parameters failed the D005 smoke gate (D010, D012). The attempt ended by
+D005's rule, not because a resource ran out.
+
+Not measured, and not ruled out:
+
+- A 7B-class 4-bit model served on this machine's CPUs. The machine has
+  8 vCPUs and 31 GB of memory and no GPU; a 7B Q4_K_M file is about 4.7 GB
+  and fits. No such model was downloaded or called.
+- `qwen2.5-3b-instruct-q4_k_m` under prompt version 2. Its version 1
+  failure was format (31 strict passes, 51 with bare words quoted, D010),
+  and version 2 is the format fix. D011 did not run it because that would
+  have been a second replacement.
+- Any hosted model. No hosted-model key is configured for this project
+  (D009); that is a fact about configuration, not a measurement.
+
+Cost of a 7B arm on this machine (**estimate, extrapolated, not run**).
+CPU-seconds per call divided by the size of the weights file is close to
+constant across the two arms measured, at 2 threads:
+
+| Source | Arm | CPU-s per call | File bytes | CPU-s per call per GB |
+|---|---|---|---|---|
+| repeat check, load average 0.9 to 4.0 | Qwen 1.5B | 20.4 (613.27 / 30) | 1,117,320,736 | 18.3 |
+| repeat check, load average 1.4 to 3.9 | Llama 3.2 3B | 39.0 (1,171.49 / 30) | 2,019,377,696 | 19.3 |
+| D012 smoke, load average 13 to 28 | Qwen 1.5B | 35.3 (4,237.0 / 120) | 1,117,320,736 | 31.6 |
+| D012 smoke, load average 13 to 28 | Llama 3.2 3B | 62.4 (7,986.3 / 128) | 2,019,377,696 | 30.9 |
+
+For a 4,683,074,240-byte file (the size Hugging Face reports for
+`bartowski/Qwen2.5-7B-Instruct-GGUF`, `Qwen2.5-7B-Instruct-Q4_K_M.gguf`;
+used here as a size only, not declared as an arm) that gives about 88
+CPU-seconds per call on a quiet machine and about 146 under the load the
+smoke ran in:
+
+| Step | Calls | CPU-seconds, quiet | CPU-seconds, loaded |
+|---|---|---|---|
+| Smoke, one 7B arm | 120 | 10,600 | 17,500 |
+| Seed-7 run, one 7B arm | 3,000 | 264,000 | 438,000 |
+| Seed-7 run, two 7B arms | 6,000 | 528,000 | 876,000 |
+
+Two 7B arms are 1.8 to 3.0 times the 290,000 CPU-seconds D012 estimated
+for the pair it tried: 147 to 243 CPU-hours, which is 18 to 30 hours of
+wall time with all 8 vCPUs given to it. The extrapolation is linear in
+file size from two points, both under 2.1 GB, and is unchecked above that.
+With D011's cache and prefetch a run of that length can be stopped and
+continued, so the cost does not rule the arm out; it has not been spent.
+Whether a 7B model passes the gate is unknown.
+
+So the reason H1 is `unmeasured` is: one attempt ended at the smoke gate,
+and no second attempt has been made. A second attempt is a new dated entry
+that names two arms and one alternate with file hashes before any call.
+This entry is not that entry and declares nothing.
+
+**Reversal.** If a repeat check at a fixed thread count on an otherwise
+idle machine returns 60 of 60 identical texts, part 2's withdrawal is
+narrowed to "not repeatable under shared load" by a dated entry.
+
+**Checked by.** `tests/test_prompt_v2.py` (part 1);
+`tests/test_local_smoke_evidence.py` (part 2: the committed regenerated
+texts give the committed summary, 5 of 60 differ, no pass or no-answer
+changes, every repeat call is a seed-101 smoke request, C16 carries the
+qualifier).

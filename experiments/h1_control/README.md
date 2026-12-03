@@ -206,7 +206,7 @@ are independent across tasks and arms. In every cell B makes more errors in
 expectation and A has the higher expected loss under both tested profiles,
 so every cell is a true flip. 100 draws per cell, 10,000 resamples per draw.
 
-| Share of A's errors on HIGH | Accuracy gap | `supported` | Wilson 95% |
+| Share of A's errors on HIGH | `gap` (on LOW+HIGH tasks) | `supported` | Wilson 95% |
 |---|---|---|---|
 | 0.90 | 0.01 | 8/100 | 0.04 to 0.15 |
 | 0.90 | 0.02 | 16/100 | 0.10 to 0.24 |
@@ -219,10 +219,14 @@ so every cell is a true flip. 100 draws per cell, 10,000 resamples per draw.
 | 0.60 | 0.04 | 0/100 | 0.00 to 0.04 |
 
 What this means for the registered run: a true flip is found most of the
-time only when the two arms differ by about four accuracy points and the
-more accurate arm's errors are strongly concentrated on HIGH tasks. With a
-gap of two points or less the rule finds it at most about a quarter of the
-time, and with a mild concentration (0.60) it did not find it in 300 draws.
+time only at the largest gap and when the more accurate arm's errors are
+strongly concentrated on HIGH tasks. `gap` applies to LOW and HIGH tasks
+only (1,820 of the 3,000), so the three settings are 0.61, 1.21 and 2.43
+points of overall pass rate (expected errors 305.5 against 323.7, 341.9 and
+378.3; `expected_errors_per_arm` in the result file). An earlier revision
+of this paragraph called the largest one "four accuracy points"; corrected
+by `docs/DECISIONS.md` D011. At 1.21 points or less the rule finds the flip
+at most about a quarter of the time, and with a mild concentration (0.60) it did not find it in 300 draws.
 A `not_observed` verdict from the D005 run is therefore weak evidence that
 no flip exists. The limiting side is the accuracy difference: the rule needs
 the error-rate difference itself to be separated from zero.

@@ -27,10 +27,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+from lossbench.generate.prompt import PROMPT_VERSION_ENV
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 from scripts.check_determinism import _run_dir, _run_dirs, compare
 
@@ -153,6 +155,8 @@ def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
         ],
         check=True,
         cwd=REPO,
+        # A run recorded before D011 has no prompt_version: it saw version 1.
+        env={**os.environ, PROMPT_VERSION_ENV: str(runconfig.get("prompt_version", 1))},
     )
     return compare_replay(committed, _run_dir(into))
 

@@ -10,7 +10,16 @@ can score real language models on a CPU with no key and no spend
 - no server-side prompt, grammar or sampling override: the request's
   messages, `temperature` and `max_tokens` are passed through unchanged;
 - one JSON line per call (wall, CPU seconds, token usage, load average) is
-  appended to `--log`, which is the effort record for the run.
+  appended to `--log`, which is the effort record for the run;
+- with `--cache FILE` (docs/DECISIONS.md D011) every response generated at
+  temperature 0 is appended to FILE under a key made of the weights' sha256
+  and the request, and an identical later request is answered from the file.
+  That is the checkpoint of a long run: stop the server, start it again
+  with the same file, and send the same requests. A cached answer is logged
+  with `"cache": "hit"` and costs no model call; only temperature-0 requests
+  are cached. A temperature-0 response is not guaranteed to come back the
+  same on a second generation (docs/DECISIONS.md D013), so the first
+  response stored is the record.
 
 Not a dependency of the package: needs `llama-cpp-python` (0.3.38 was used)
 in whatever interpreter runs this file.
@@ -49,6 +58,38 @@ def parse_model_spec(spec: str) -> tuple[str, Path, str]:
     return model_id, Path(path), digest.lower()
 
 
+def cache_key(weights_sha256: str, body: dict) -> str:
+    """Key of a request in the response cache: the weights and what was asked."""
+    asked = {
+        "weights_sha256": weights_sha256,
+        "messages": body["messages"],
+        "max_tokens": body.get("max_tokens"),
+        # 0 and 0.0 are one request: clients differ in how they write it.
+        "temperature": float(body["temperature"]),
+    }
+    return hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
+
+
+def cacheable(body: dict) -> bool:
+    """Only temperature 0 is cached. The first response is the record (D013)."""
+    return body.get("temperature") == 0
+
+
+def load_cache(path: Path) -> dict[str, dict]:
+    """key -> stored response. A torn last line (killed mid-write) is dropped."""
+    cache: dict[str, dict] = {}
+    if not path.exists():
+        return cache
+    for line in path.read_text().splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and "key" in row and "response" in row:
+            cache[row["key"]] = row["response"]
+    return cache
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, required=True)
@@ -56,16 +97,25 @@ def main() -> None:
     parser.add_argument("--n-ctx", type=int, default=2048)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--model", action="append", required=True)
+    parser.add_argument(
+        "--cache",
+        type=Path,
+        action="append",
+        default=[],
+        help="response cache (JSONL); repeatable. All are read, the first is appended to",
+    )
     args = parser.parse_args()
 
     from llama_cpp import Llama  # imported late: optional dependency
 
     models = {}
+    digests = {}
     for spec in args.model:
         model_id, path, digest = parse_model_spec(spec)
         actual = sha256_of(path)
         if actual != digest:
             raise SystemExit(f"{model_id}: sha256 {actual} is not the declared {digest}")
+        digests[model_id] = digest
         models[model_id] = Llama(
             model_path=str(path),
             n_ctx=args.n_ctx,
@@ -75,6 +125,11 @@ def main() -> None:
             seed=0,
         )
     log = args.log.open("a")
+    cache: dict[str, dict] = {}
+    for path in args.cache:
+        cache.update(load_cache(path))
+    cache_out = args.cache[0].open("a") if args.cache else None
+    session = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime())}-pid{os.getpid()}"
 
     def cpu_seconds() -> float:
         return sum(os.times()[:2])
@@ -102,13 +157,39 @@ def main() -> None:
             for key in ("max_tokens", "temperature"):
                 if key in body:
                     kwargs[key] = body[key]
+            key = cache_key(digests[model_id], body) if cacheable(body) else None
             wall, cpu = time.perf_counter(), cpu_seconds()
-            response = llm.create_chat_completion(**kwargs)
-            response["model"] = model_id
+            hit = key is not None and key in cache
+            if hit:
+                response = cache[key]
+            else:
+                response = llm.create_chat_completion(**kwargs)
+                response["model"] = model_id
+                if key is not None and cache_out is not None:
+                    cache[key] = response
+                    cache_out.write(
+                        json.dumps(
+                            {
+                                "key": key,
+                                "model": model_id,
+                                "weights_sha256": digests[model_id],
+                                "session": session,
+                                "generated_at": time.time(),
+                                "response": response,
+                            }
+                        )
+                        + "\n"
+                    )
+                    cache_out.flush()
+                    os.fsync(cache_out.fileno())
             log.write(
                 json.dumps(
                     {
                         "model": model_id,
+                        "session": session,
+                        "at": round(time.time(), 3),
+                        "cache": "hit" if hit else ("miss" if key is not None else "off"),
+                        "key": key,
                         "wall_s": round(time.perf_counter() - wall, 4),
                         "cpu_s": round(cpu_seconds() - cpu, 4),
                         "usage": response["usage"],
@@ -122,7 +203,7 @@ def main() -> None:
             log.flush()
             self._send(200, response)
 
-    print("ready", sorted(models), flush=True)
+    print("ready", sorted(models), "session", session, "cached", len(cache), flush=True)
     HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

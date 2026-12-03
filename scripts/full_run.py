@@ -52,6 +52,7 @@ from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import list_cost_profiles, load_cost_profile
 from lossbench.eval import EvalHarness, summarize_suite
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import prompt_version
 from lossbench.ledger import AuditLedger
 from lossbench.metrics.bootstrap import (
     DEFAULT_RESAMPLES,
@@ -964,6 +965,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "metric_mode": metric_mode,
         "n_tasks": args.n_tasks,
         "cost_model": args.cost_model,
+        # D011: which prompt text the tasks carried (generate/prompt.py).
+        "prompt_version": prompt_version(),
         # n_resamples is a minimum: it scales with the comparison family so
         # the Holm flag stays reachable; intervals.json records the count used.
         "bootstrap": {"min_n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
