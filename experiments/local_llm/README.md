@@ -145,3 +145,32 @@ uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --t
     --models qwen2.5-7b-instruct-q4_k_m,phi-4-mini-instruct-q4_k_m \
     --replay-completions experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/completions.jsonl
 ```
+
+## The seed-7 run of the second attempt: started, not finished
+
+D015's go decision was followed. Stage 1 (generation into the cache) was
+started on 2026-12-03 at 22:55 UTC from a clean clone of commit `2e07d85`,
+one caching server per arm, 4 threads each. Nothing from it is scored, read
+or committed, and H1 is `unmeasured`. By D014's interruption rule this
+section holds only the cost, the call count and where the checkpoint is.
+
+Snapshot at 23:03 UTC (observed, from the server logs):
+
+| Arm | Requests in the cache, of 3,000 | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 13 | 448.5 | 1,735.2 | 8,461 | 359 |
+| `phi-4-mini-instruct-q4_k_m` | 25 | 450.8 | 1,764.1 | 15,080 | 785 |
+
+The machine was quieter than during the smoke (1-minute load 3.7 to 8.1),
+so calls took about 35 and 18 wall seconds. At that rate the two arms need
+about 29 and 15 hours; D015's 5-day figure assumed the smoke's load. Both
+are estimates.
+
+The checkpoint is on the machine that ran it, outside the repository:
+`/tmp/lb-r6/seed7/q7.cache.jsonl` and `/tmp/lb-r6/seed7/phi.cache.jsonl`,
+with the server logs beside them and the clone at `/tmp/lb-r6/clone7`. To
+continue after a stop, start the servers and `prefetch.py` again with the
+same arguments (the block under "Long runs" above, `--seed 7 --n-tasks
+3000`). Stage 2, the annex and the repeat check run once, after both
+caches hold 3,000 requests, from that clone. Their outcome is a dated
+entry in `docs/DECISIONS.md`, whatever it is.
