@@ -75,7 +75,8 @@ def _runconfig_v2() -> dict:
 def test_the_v2_smoke_ran_the_d011_arms_from_a_clean_declaring_commit():
     config = _runconfig_v2()
     assert config["model_ids"] == ARMS_V2
-    assert declared_models((REPO / "docs/DECISIONS.md").read_text()) == ARMS_V2
+    # D014 later declared the second attempt's arms, so the working tree's
+    # last declaration is no longer this pair; the revision check below holds.
     declared, problem = declared_models_at_revision(REPO, config["git_revision"])
     if problem is None:
         assert declared == ARMS_V2
@@ -206,5 +207,39 @@ def test_claims_say_the_smoke_figures_are_single_draws():
     h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
     assert "| unmeasured |" in h1 and "repeat-check" not in h1
     decisions = (REPO / "docs/DECISIONS.md").read_text()
-    d013 = decisions.split("\n## D013 ")[1]
+    d013 = decisions.split("\n## D013 ")[1].split("\n## D014 ")[0]
     assert "H1-RUN-MODELS" not in d013  # a correction declares no arm
+
+
+# --- the second attempt (D014) ------------------------------------------------
+
+ARMS_ATTEMPT_2 = ["qwen2.5-7b-instruct-q4_k_m", "phi-4-mini-instruct-q4_k_m"]
+DIGESTS_ATTEMPT_2 = {
+    "qwen2.5-7b-instruct-q4_k_m": (
+        "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
+    ),
+    "phi-4-mini-instruct-q4_k_m": (
+        "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+    ),
+}
+ALTERNATE_ATTEMPT_2 = (
+    "qwen2.5-3b-instruct-q4_k_m",
+    "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d",
+)
+
+
+def _entry(number: str) -> str:
+    text = (REPO / "docs/DECISIONS.md").read_text()
+    start = text.index(f"\n## {number} ")
+    end = text.find("\n## D", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+def test_d014_declares_two_arms_and_one_alternate_with_file_hashes():
+    entry = _entry("D014")
+    assert declared_models(entry) == ARMS_ATTEMPT_2
+    digests = {**DIGESTS_ATTEMPT_2, ALTERNATE_ATTEMPT_2[0]: ALTERNATE_ATTEMPT_2[1]}
+    for arm, digest in digests.items():
+        row = next(line for line in entry.splitlines() if f"`{arm}`" in line and "|" in line)
+        assert f"`{digest}`" in row
+    assert "| alternate | `qwen2.5-3b-instruct-q4_k_m`" in entry
