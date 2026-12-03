@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 6 of the quality campaign (2026-12-03)
+
+- **Second H1 attempt declared** (`docs/DECISIONS.md` D014): arms
+  `qwen2.5-7b-instruct-q4_k_m` and `phi-4-mini-instruct-q4_k_m`, alternate
+  `qwen2.5-3b-instruct-q4_k_m`, with file hashes, before any call. The
+  server log records the thread count of each call.
+- **Both arms pass the smoke gate** (D015, C17). Train seed 101, 120
+  tasks, one draw: the 7B arm parses 1.000 and passes 0.617, the 3.8B arm
+  parses 1.000 and passes 0.683, the floor is 0.208 and the lookup table
+  0.625. Evidence:
+  `experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/`.
+  The smoke cost 240 generated calls and 56,908 CPU-seconds, 0 USD.
+- **H1 stays `unmeasured`.** The gate permits the seed-7 run (6,000
+  calls); D015 replaces D014's cost figure with about 5 days of wall time
+  at the smoke's rates (estimate). No seed-7 result exists.
+
 ### Round 3 of the quality campaign (2026-12-02)
 
 - **Prompt version 2** (`docs/DECISIONS.md` D011). The reconciliation prompt

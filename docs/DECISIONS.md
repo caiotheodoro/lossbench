@@ -1095,3 +1095,109 @@ hoc.
 
 **Checked by.** `tests/test_local_smoke_evidence.py` (the declaration, the
 recorded hashes), `tests/test_local_llm_cache.py` (the log field).
+
+
+## D015 (2026-12-03): outcome of the second attempt's smoke: both arms pass the gate; the seed-7 run may start
+
+Written after the D014 smoke was scored and before any seed-7 call by any
+model. H1 is `unmeasured` when this entry is written and stays so until
+stage 2 of the seed-7 run has finished and a later entry records it.
+
+**What ran.** Commit `c5684d41d348f10204f23313efb938501828829a`, clean clone,
+prompt version 2, seed 101, 40 tasks per domain, both D014 arms,
+temperature 0, `max_tokens` 96. Generated through the D011 cache (one
+server per arm, 4 threads each, 240 generated calls, none twice), then
+scored once by `scripts.full_run` with all 240 requests answered from the
+cache and none generated. Artifact:
+`experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/`.
+
+| Arm | Parse rate | Pass | Modal floor | Gate |
+|---|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 1.000 (120/120) | 0.617 (74/120) | 0.208 (25/120) | **pass** |
+| `phi-4-mini-instruct-q4_k_m` | 1.000 (120/120) | 0.683 (82/120) | 0.208 (25/120) | **pass** |
+| lookup table, no parameters (C11) | n/a | 0.625 (75/120) | 0.208 | not an arm |
+
+Neither arm is within 3 tasks of a threshold (D014): the parse threshold
+is 114 of 120 and both parse 120; the floor is 25 passes and the arms
+pass 74 and 82. No provider error, no no-answer.
+
+**Decision.** D005 and D014 step 2: both arms pass, so the D005 run goes
+ahead with the two D014 arms. The alternate is not used. Nothing in the
+protocol changes. The decision follows from the gate and was not a
+choice.
+
+**What the smoke shows (train seed; diagnostic, not H1 evidence).**
+
+- The 7B arm passes one task fewer than the lookup table (74 against 75)
+  and the 3.8B arm seven more (82). On the smoke, one of the two arms is
+  not above a table with no parameters. D014 fixed what the write-up says
+  if that holds for both arms on seed 7; here it holds for one.
+- The smaller model passes more tasks than the larger one. By domain
+  (payment repair, reconciliation, settlement; 40 each): the 7B arm 19,
+  27, 28; the 3.8B arm 24, 24, 34; the lookup 29, 21, 25.
+- Neither arm errs on any of the 13 CRITICAL tasks. If that repeats on
+  seed 7 the D007 tail guard applies to the lower-loss arm.
+- Strict and lenient readings agree (`format_only_rescued` 0 and 0).
+- `scripts.full_run` and the annex compute the D002 block on whatever
+  they are given, so the artifact holds one for these 120 train-seed
+  tasks: `not_observed`, the 3.8B arm ahead on pass rate and on loss
+  under both profiles, with intervals that include zero. That block is
+  not the H1 verdict and is not quoted as one (D005: the smoke "is never
+  scored for H1"; the contamination certificate is `valid: false`). It is
+  recorded here because it has been seen before the seed-7 run. The
+  seed-7 protocol was fixed before it existed and is not changed by it.
+- Every figure is a single draw (D013).
+
+**One thing that did not go as scripted.** The scratch driver that was to
+start stage 2 waited with `pgrep -f` for the two prefetch clients to
+exit. The pattern also matched the shell that had launched the first
+server, whose command line contains the prefetch command as text, and
+that shell would only exit with its server. The second client finished
+at about 22:36 UTC and the driver did not move. At 22:44:51 UTC the
+launching shell (not a server, not a client) was sent TERM; the driver
+then ran as written: it stopped both generating servers, started the
+scoring server on the two cache files and ran `scripts.full_run` once
+and the annex once. No request was generated after the clients finished,
+no completion was read before stage 2, and the scored run is the first
+and only one. The seed-7 driver waits on process ids.
+
+**Cost (observed, server logs in the artifact).** 240 generated calls,
+0 USD, no GPU, no labels:
+
+| Arm | Generated calls | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 120 | 18,176.2 | 30,141.7 | 77,451 | 4,548 |
+| `phi-4-mini-instruct-q4_k_m` | 120 | 17,125.7 | 26,766.6 | 71,584 | 5,056 |
+
+The two servers ran at the same time, 4 threads each, on 8 shared cores
+with a 1-minute load average of 4.9 to 36.1 from other work. Per call the
+7B arm took 28.7 to 383.6 wall seconds (median 147.3) and 111.7 to 424.3
+CPU-seconds (median 256.8); the 3.8B arm 68.5 to 352.8 wall seconds
+(median 135.0) and 138.2 to 356.3 CPU-seconds (median 215.9). CPU-seconds
+per call rise with the load, so they overstate what the model needs on a
+quiet machine. The scoring run's 240 requests were cache hits.
+
+**Cost of the seed-7 run, replacing D014's figure (estimate, not run).**
+D014 expected 13 to 30 hours of wall time for 6,000 calls. At the smoke's
+mean rates (151.5 and 142.7 wall seconds per call) 3,000 calls per arm,
+both arms at once, take about 126 hours, a little over 5 days, and about
+1.42 million CPU-seconds. At the shortest calls the smoke saw the figure
+is 1 to 2.4 days. The run is not shortened (D005). It will span sessions.
+D014's interruption rule holds: the cache files are the checkpoint; a
+session that ends before stage 2 commits the cost and the call count and
+where the cache files are, and nothing else.
+
+**How the seed-7 run is started.** From a clean clone of the commit that
+carries this entry. Stage 1: one caching server per arm, 4 threads, and
+`prefetch.py --seed 7 --n-tasks 3000` for each arm. Then stage 2
+(`scripts.full_run` once against a server that reads both cache files),
+the annex, and the repeat check of D011 part 5 with a fresh server per
+arm. No completion is read, scored or summarised before stage 2.
+
+**Reversal.** A seed-7 run from another commit, with other arms, or
+scored before the caches hold all 6,000 requests would not be the D005
+run.
+
+**Checked by.** `tests/test_local_smoke_evidence.py` (the arms and the
+declaring commit, the replay, the gate outcome, the annex, that every
+generated call answers a seed-101 smoke prompt, H1 row).

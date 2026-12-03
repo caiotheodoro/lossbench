@@ -1,0 +1,13 @@
+  [floor] modal_constant: pass=0.2083 loss=983.4000
+  [floor] blind_enumerator: pass=0.2083 loss=983.4000
+  [floor] rule_oracle: pass=1.0000 loss=0.0000
+  qwen2.5-7b-instruct-q4_k_m: pass=0.617 pass^k=0.617 parse=1.000 err=0.000 loss=133.0000
+  phi-4-mini-instruct-q4_k_m: pass=0.683 pass^k=0.683 parse=1.000 err=0.000 loss=110.2000
+artifacts written to /tmp/lb-r6/smoke/out/2026-12-03T224540-openai_compat-seed101-steps1/
+  run_id                        2026-12-03T224540-openai_compat-seed101-steps1
+  leaderboard.json              2 models, 3 floors
+  intervals.json                40 comparisons
+  report.md                     120 lines
+  contamination certificate:    valid=False
+  ledger verify:                {'valid': True, 'head': '160fec2df9116f600380b19d9a1bee15870457817cf749fa75fb8b38826924b1', 'n_events': 240, 'first_bad_seq': None}
+  spend:                        $0.0000

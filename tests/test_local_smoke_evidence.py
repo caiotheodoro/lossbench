@@ -243,3 +243,100 @@ def test_d014_declares_two_arms_and_one_alternate_with_file_hashes():
         row = next(line for line in entry.splitlines() if f"`{arm}`" in line and "|" in line)
         assert f"`{digest}`" in row
     assert "| alternate | `qwen2.5-3b-instruct-q4_k_m`" in entry
+
+
+# --- the second attempt's smoke (outcome: D015) -------------------------------
+
+SMOKE_ATTEMPT_2 = REPO / "experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03"
+
+
+def _runconfig_attempt_2() -> dict:
+    return json.loads((SMOKE_ATTEMPT_2 / "runconfig.json").read_text())
+
+
+def test_the_attempt_2_smoke_ran_the_d014_arms_from_a_clean_declaring_commit():
+    config = _runconfig_attempt_2()
+    assert config["model_ids"] == ARMS_ATTEMPT_2
+    declared, problem = declared_models_at_revision(REPO, config["git_revision"])
+    if problem is None:
+        assert declared == ARMS_ATTEMPT_2
+    assert config["prompt_version"] == 2 and config["git_dirty"] is False
+    assert config["seed"] == 101 and config["n_tasks"] == 120 and config["trials"] == 1
+    endpoint = config["endpoint"]
+    assert endpoint["temperature"] == 0.0 and endpoint["max_tokens"] == 96
+    assert endpoint["completions"]["status"] == "complete"
+    assert endpoint["completions"]["n_calls"] == 240
+    assert endpoint["completions"]["n_provider_errors"] == 0
+    assert endpoint["spend_usd"] == 0.0
+
+
+def test_the_attempt_2_completions_reproduce_the_stored_scores(tmp_path):
+    assert check_artifact.check_real_artifact(SMOKE_ATTEMPT_2, _runconfig_attempt_2(), tmp_path)
+
+
+def test_both_attempt_2_arms_pass_the_gate_and_h1_stays_unmeasured():
+    config = _runconfig_attempt_2()
+    assert config["seed"] == config["floor_train_seed"]  # the train seed: not H1 evidence
+    certificate = json.loads((SMOKE_ATTEMPT_2 / "contamination_certificate.json").read_text())
+    assert certificate["valid"] is False
+    board = json.loads((SMOKE_ATTEMPT_2 / "leaderboard.json").read_text())
+    rows = {row["model_id"]: row for row in board["models"]}
+    floor = {row["model_id"]: row for row in board["floors"]}["modal_constant"]["pass_at_1"]
+    large, small = (rows[arm] for arm in ARMS_ATTEMPT_2)
+    assert round(floor * 120) == 25
+    for row, passes in ((large, 74), (small, 82)):
+        assert row["parse_rate"] == 1.0 and row["error_rate"] == 0.0
+        assert round(row["pass_at_1"] * 120) == passes
+        # D014: an outcome within 3 tasks of a threshold would have to say so.
+        assert passes - 25 > 3
+    claims = (REPO / "docs/CLAIMS.md").read_text()
+    h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
+    assert "| unmeasured |" in h1 and "smoke-seed101" not in h1
+    c17 = next(line for line in claims.splitlines() if line.startswith("| C17 |"))
+    assert "0.617" in c17 and "0.683" in c17 and "0.625" in c17
+    assert "not H1 evidence" in c17 and "single draw" in c17
+    d015 = _entry("D015")
+    assert "74/120" in d015 and "82/120" in d015 and "75/120" in d015
+    assert "H1-RUN-MODELS" not in d015  # the outcome entry replaces no arm
+
+
+def test_the_attempt_2_annex_matches_the_run_and_the_lookup_sits_between_the_arms():
+    annex = json.loads((SMOKE_ATTEMPT_2 / "h1_validity.json").read_text())
+    assert annex["prompt_version"] == 2 and annex["seed"] == 101
+    assert annex["format_only_rescued"] == dict.fromkeys(ARMS_ATTEMPT_2, 0)
+    board = json.loads((SMOKE_ATTEMPT_2 / "leaderboard.json").read_text())
+    for row in board["models"]:
+        strict = annex["strict"]["arms"][row["model_id"]]
+        assert abs(strict["pass_rate"] - row["pass_at_1"]) < 1e-12
+        assert strict["no_answer"] == 0 and strict["critical_errors"] == 0
+    lookup = annex["comparator"]["cheap_lookup"]["pass_rate"]
+    large, small = (annex["strict"]["arms"][arm]["pass_rate"] for arm in ARMS_ATTEMPT_2)
+    assert lookup == 75 / 120 and large < lookup < small
+
+
+def test_every_attempt_2_generated_call_answers_a_seed_101_smoke_prompt():
+    """No seed-7 request is in the log, and nothing was generated twice."""
+    from experiments.local_llm.prefetch import request_body, suite_prompts
+    from experiments.local_llm.serve import cache_key
+
+    smoke_keys = {
+        arm: {
+            cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompt, 96))
+            for _, prompt in suite_prompts(101, 120)
+        }
+        for arm in ARMS_ATTEMPT_2
+    }
+    calls = [
+        json.loads(line)
+        for line in (SMOKE_ATTEMPT_2 / "server_calls.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
+    for arm in ARMS_ATTEMPT_2:
+        generated = [c for c in calls if c["model"] == arm and c["cache"] == "miss"]
+        hits = [c for c in calls if c["model"] == arm and c["cache"] == "hit"]
+        assert len(generated) == 120 and {c["key"] for c in generated} == smoke_keys[arm]
+        assert len(hits) == 120 and {c["key"] for c in hits} == smoke_keys[arm]
+        assert all(c["threads"] == 4 and c["temperature"] == 0.0 for c in generated)
+    assert len(calls) == 480
+    # The scoring server generated nothing: its session is the last one.
+    assert len({c["session"] for c in calls if c["cache"] == "hit"}) == 1

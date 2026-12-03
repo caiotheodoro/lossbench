@@ -119,3 +119,29 @@ uv run python -m experiments.local_llm.repeat_compare \
     experiments/local_llm/results/smoke-seed101-v2-2026-12-02 \
     experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03
 ```
+
+## `results/smoke-seed101-attempt2-2026-12-03/`
+
+The smoke of the second H1 attempt (D014 arms, outcome in D015): prompt
+version 2, the same 120 train-seed tasks, run once from a clean clone at
+commit `c5684d4`. Both arms pass the gate. Nothing here is H1 evidence.
+
+| Arm | Parse | Pass | Passes by domain (payment repair, reconciliation, settlement; 40 each) |
+|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 1.000 | 0.617 | 19, 27, 28 |
+| `phi-4-mini-instruct-q4_k_m` | 1.000 | 0.683 | 24, 24, 34 |
+| lookup table (no parameters) | n/a | 0.625 | 29, 21, 25 |
+| modal floor | n/a | 0.208 | 4, 16, 5 |
+
+The 7B arm passes one task fewer than the lookup table. Each figure is one
+draw (D013); this smoke was not regenerated. `intervals.json` and
+`h1_validity.json` carry a D002 block because the code computes one for any
+two model arms; on the train seed it is not the H1 verdict (D015).
+`server_calls.jsonl` is the two generating servers' logs (240 misses, 4
+threads) followed by the scoring server's (240 hits). Replay:
+
+```bash
+uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --trials 1 \
+    --models qwen2.5-7b-instruct-q4_k_m,phi-4-mini-instruct-q4_k_m \
+    --replay-completions experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/completions.jsonl
+```
