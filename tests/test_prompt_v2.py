@@ -68,6 +68,30 @@ def test_versions_differ_only_in_rules_and_template_never_in_input_or_gold(monke
         )
 
 
+def test_version_2_changes_the_task_signature_and_not_the_content_signatures(monkeypatch):
+    """D013 part 1, correcting D011: the default signature covers the prompt."""
+    from lossbench.contamination.monitor import (
+        content_signature,
+        signature_overlap,
+        task_signature,
+        template_signature,
+    )
+
+    def suite():
+        return [t for d in DOMAINS for t in generate_suite(d, 101, 40)]
+
+    new = suite()
+    monkeypatch.setenv(PROMPT_VERSION_ENV, "1")
+    old = suite()
+    for a, b in zip(old, new, strict=True):
+        assert a.signature == task_signature(a) and b.signature == task_signature(b)
+        assert a.signature != b.signature
+        assert content_signature(a) == content_signature(b)
+        assert template_signature(a) == template_signature(b)
+    # The verbatim check sees no copy between the two versions of one suite.
+    assert signature_overlap(old, new) == 0.0
+
+
 @pytest.mark.parametrize("domain", DOMAINS)
 def test_every_enum_value_is_shown_quoted(domain):
     block = schema_block(domain, 2)

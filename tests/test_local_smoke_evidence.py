@@ -148,3 +148,63 @@ def test_no_seed_7_call_is_in_the_server_log():
     generated = [call for call in calls if call["cache"] == "miss"]
     assert len(generated) == 248  # 8 generated twice across a server restart
     assert sum(call["cache"] == "hit" for call in calls) >= 240
+
+
+# --- the repeat check against the version 2 smoke (D013, post hoc) ----------
+
+REPEAT_V2 = REPO / "experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03"
+
+
+def test_the_repeat_check_summary_is_what_the_committed_texts_give():
+    from experiments.local_llm.repeat_compare import summarise
+
+    summary = json.loads((REPEAT_V2 / "summary.json").read_text())
+    assert summarise(SMOKE_V2, REPEAT_V2) == summary
+    assert (summary["compared"], summary["differ"]) == (60, 5)
+    assert summary["differ"] > 3  # D011 part 5: past the line it fixed
+    assert summary["pass_changed"] == 0 and summary["no_answer_changed"] == 0
+    assert [summary["arms"][arm]["differ"] for arm in ARMS_V2] == [2, 3]
+    printed = json.loads((REPEAT_V2 / "repeat_check_stdout.json").read_text())
+    for row in printed:
+        arm = summary["arms"][row["model"]]
+        assert row["compared"] == 30 and row["not_in_cache"] == []
+        assert row["differ"] == [r["task_id"] for r in arm["rows"] if not r["identical"]]
+
+
+def test_every_repeat_call_is_a_generated_seed_101_smoke_request():
+    from experiments.local_llm.prefetch import request_body, suite_prompts
+    from experiments.local_llm.repeat_check import sample_positions
+    from experiments.local_llm.serve import cache_key
+
+    prompts = suite_prompts(101, 120)
+    regenerated = [
+        json.loads(line) for line in (REPEAT_V2 / "regenerated.jsonl").read_text().splitlines()
+    ]
+    digests = {row["model"]: row["weights_sha256"] for row in regenerated}
+    assert sorted(digests) == sorted(ARMS_V2)
+    wanted = {
+        cache_key(digests[arm], request_body(arm, prompts[position][1], 96))
+        for arm in ARMS_V2
+        for position in sample_positions(120)
+    }
+    calls = [
+        json.loads(line) for line in (REPEAT_V2 / "server_calls.jsonl").read_text().splitlines()
+    ]
+    assert len(calls) == 60 and {call["key"] for call in calls} == wanted
+    assert all(call["cache"] == "miss" and call["temperature"] == 0.0 for call in calls)
+    assert {row["key"] for row in regenerated} == wanted
+    # The weights are the ones the smoke's own log was checked against.
+    smoke_calls = (SMOKE_V2 / "server_calls.jsonl").read_text()
+    assert all(f'"{call["key"]}"' in smoke_calls for call in calls)
+
+
+def test_claims_say_the_smoke_figures_are_single_draws():
+    claims = (REPO / "docs/CLAIMS.md").read_text()
+    for row_id in ("| C15 |", "| C16 |"):
+        row = next(line for line in claims.splitlines() if line.startswith(row_id))
+        assert "not repeatable from the weights" in row and "D013" in row
+    h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
+    assert "| unmeasured |" in h1 and "repeat-check" not in h1
+    decisions = (REPO / "docs/DECISIONS.md").read_text()
+    d013 = decisions.split("\n## D013 ")[1]
+    assert "H1-RUN-MODELS" not in d013  # a correction declares no arm

@@ -93,3 +93,29 @@ uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --t
     --models qwen2.5-1.5b-instruct-q4_k_m,llama-3.2-3b-instruct-q4_k_m \
     --replay-completions experiments/local_llm/results/smoke-seed101-v2-2026-12-02/completions.jsonl
 ```
+
+## `results/repeat-check-smoke-v2-2026-12-03/`
+
+The D011 repeat check, run against the version 2 smoke (D013, post hoc):
+30 of the 120 tasks per arm generated again by a fresh server per arm, 2
+threads, and compared with the texts the smoke was scored from.
+
+| Arm | Compared | Texts that differ | Pass changed | No-answer changed |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 30 | 2 | 0 | 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 30 | 3 | 0 | 0 |
+
+Temperature-0 output is not repeatable from the weights on this machine.
+The smoke tables above are single draws; the stored completions replay
+exactly, a regeneration need not. Files: `regenerated.jsonl` (the 60
+responses, in the server's cache format; each repeat server was given a
+new empty `--cache` file so the texts are kept, and every call is a miss),
+`server_calls.jsonl`, `repeat_check_stdout.json` (what `repeat_check.py`
+printed for each arm), `summary.json`. To recompute the summary without a
+model:
+
+```bash
+uv run python -m experiments.local_llm.repeat_compare \
+    experiments/local_llm/results/smoke-seed101-v2-2026-12-02 \
+    experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03
+```

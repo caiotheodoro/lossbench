@@ -811,3 +811,175 @@ threads 20 to 50. The seed-7 run would have cost about 35 CPU-seconds per
 **Checked by.** `tests/test_local_smoke_evidence.py` (the stored
 completions reproduce the stored scores; the gate outcome; H1 row).
 
+
+## D013 (2026-12-03): corrections to D009, D011 and D012 after independent verification: the task signature changes with the prompt, temperature 0 is not repeatable here, and what the blocker statement did and did not measure
+
+Written after the D012 outcome and after an independent verification of
+the round-3 branch reported three errors in entries above. D009, D011 and
+D012 are left as written; this entry is their correction. Everything in it
+is post hoc: the measurements below were made after the smoke was scored
+and after its outcome was known. No seed-7 call was made for this entry, no
+arm was added, and no reported pass rate, parse rate, gate outcome or
+threshold changes. H1 is `unmeasured` before and after.
+
+**1. Correction to D011 part 2: the task signature changes under prompt
+version 2.** D011 said "ids, inputs, gold and contamination signatures do
+not" change. That is wrong for one of the three signatures.
+
+- `task_signature` (`src/lossbench/contamination/monitor.py`), which is
+  also the `signature` field stored on every task and the default of
+  `signature_overlap` and `leak_fraction_detected`, covers every content
+  field including the prompt. It changes for every task.
+- `content_signature` and `template_signature` ignore the prompt. They do
+  not change. The contamination certificate's pass/fail reads the content
+  signature, which is why the regenerated stub certificate is unchanged.
+
+Measured over seed 101 (40 per domain) and seed 7 (1,000 per domain),
+3,120 tasks, sha256 over the concatenated signatures, first 16 hex digits:
+
+| Tree | `task_signature` | `content_signature` | `template_signature` |
+|---|---|---|---|
+| `main` at `8e273db` | `219a21e1167bdfa0` | `d66978e7dc062ffe` | `1943be786244fb45` |
+| this branch, `LOSSBENCH_PROMPT_VERSION=1` | `219a21e1167bdfa0` | `d66978e7dc062ffe` | `1943be786244fb45` |
+| this branch, version 2 (default) | `bd70165515017a09` | `d66978e7dc062ffe` | `1943be786244fb45` |
+
+What this costs, restated: a verbatim-copy check (`signature_overlap`, or
+`leak_fraction_detected` with its default signature) between a version 1
+task set and the same tasks under version 2 finds no overlap. The content
+signature still finds every one of them. A training set built from version
+1 prompts must be checked against a version 2 suite with the content
+signature, not the task signature.
+`tests/test_prompt_v2.py::test_version_2_changes_the_task_signature_and_not_the_content_signatures`
+holds this.
+
+**2. Correction to D009: temperature-0 output is not repeatable from the
+weights on this machine.** D009 gave as a reason for temperature 0 that
+"greedy decoding makes the single trial per task repeatable from the
+weights". That reason is withdrawn. Temperature 0 and `max_tokens` 96 stay
+the protocol; what goes is the claim that a second generation returns the
+same text.
+
+The repeat check D011 part 5 fixed for the decisive run was run against
+the version 2 smoke instead, since no decisive run exists: the tasks at
+positions `random.Random(20261202).sample(range(120), 30)` of the seed-101
+suite, each arm, sent by `experiments/local_llm/repeat_check.py` to a
+fresh server per arm (2 threads, `llama-cpp-python` 0.3.38, the D009 and
+D011 weights by sha256) and compared with the responses the smoke was
+scored from. Each fresh server was given a new, empty `--cache` file so
+that the regenerated texts are kept; all 60 calls are logged as misses.
+
+| Arm | Compared | Texts that differ | Pass changed | No-answer changed |
+|---|---|---|---|---|
+| `qwen2.5-1.5b-instruct-q4_k_m` | 30 | 2 | 0 | 0 |
+| `llama-3.2-3b-instruct-q4_k_m` | 30 | 3 | 0 | 0 |
+
+5 of 60 differ. D011's own line is "more than 3 of 60 means the run is not
+repeatable from the weights at this thread count and the write-up must say
+so". This is that statement. Three of the five differ only in the stated
+confidence; one changes an exposure class (`CRITICAL` to `HIGH`); one
+changes the verdict (`ESCALATE` to `MATCH`). All five tasks fail under
+both texts. Evidence:
+`experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03/`
+(`regenerated.jsonl`, `server_calls.jsonl`, `repeat_check_stdout.json`,
+`summary.json` written by `experiments/local_llm/repeat_compare.py`).
+
+How the D012 and C16 figures are now read:
+
+- 19/120, 38/120, 1.000 and 0.908 are each **one draw** from a generation
+  process that does not return the same text every time. The stored
+  completions are the record and they replay exactly; a regeneration from
+  the weights need not reproduce them.
+- In this sample no pass and no no-answer changed (7 and 10 passes, 0 and
+  1 no-answers, in the 30 tasks per arm, under both texts). The sample has
+  no interval and holds only 1 of the Llama arm's 11 no-answers.
+- The independent verification reported, from its own regeneration of 8
+  tasks per arm chosen by it (logs outside this repository; not reproduced
+  here): 2 of 8 texts differ for each arm; the same Qwen request returned
+  different texts within one server session; and 1 of 3 regenerated Llama
+  no-answers came back with its closing brace (parseable, still wrong).
+- The Qwen arm's gate failure is 7 passes short (19 of 120; the floor is
+  25 of 120 and the gate needs more than the floor). Nothing observed
+  moves a pass, so that failure is not put in doubt by this. The Llama arm's failure is on parse rate
+  (109 parsed; 114 needed). Whether a full regeneration could reach 114 is
+  **not established either way**. The attempt ends regardless: D005 needs
+  both arms to pass and the Qwen arm does not.
+- The D010 smoke (version 1, C15) was generated the same way and is also
+  one draw. It was not regenerated.
+
+Not established: the mechanism. The 8 Llama requests that were generated
+twice during the smoke, across a server restart, returned identical texts
+8 of 8 (read from the smoke's cache files, which are not committed). Thread count, and state carried in the server between requests
+that share a long prompt prefix, are candidates; neither was isolated.
+
+For any later run: the first response is the record, the repeat check is
+reported with it, and a claim that rests on a margin of a few tasks out
+of the sample size must say that the margin is inside regeneration noise
+unless more than one generation was scored.
+
+**3. Correction to D012: what the blocker statement measured.** D012 ended
+"candidates are 7B-class or larger open models on a GPU, or hosted models
+under D005's metered budget. Neither resource exists in this environment
+today." As a statement of why H1 is unmeasured that sentence claims more
+than was measured. It is replaced by this:
+
+Measured, on the train seed: three CPU-served arms of 1.5B to 3B
+parameters failed the D005 smoke gate (D010, D012). The attempt ended by
+D005's rule, not because a resource ran out.
+
+Not measured, and not ruled out:
+
+- A 7B-class 4-bit model served on this machine's CPUs. The machine has
+  8 vCPUs and 31 GB of memory and no GPU; a 7B Q4_K_M file is about 4.7 GB
+  and fits. No such model was downloaded or called.
+- `qwen2.5-3b-instruct-q4_k_m` under prompt version 2. Its version 1
+  failure was format (31 strict passes, 51 with bare words quoted, D010),
+  and version 2 is the format fix. D011 did not run it because that would
+  have been a second replacement.
+- Any hosted model. No hosted-model key is configured for this project
+  (D009); that is a fact about configuration, not a measurement.
+
+Cost of a 7B arm on this machine (**estimate, extrapolated, not run**).
+CPU-seconds per call divided by the size of the weights file is close to
+constant across the two arms measured, at 2 threads:
+
+| Source | Arm | CPU-s per call | File bytes | CPU-s per call per GB |
+|---|---|---|---|---|
+| repeat check, load average 0.9 to 4.0 | Qwen 1.5B | 20.4 (613.27 / 30) | 1,117,320,736 | 18.3 |
+| repeat check, load average 1.4 to 3.9 | Llama 3.2 3B | 39.0 (1,171.49 / 30) | 2,019,377,696 | 19.3 |
+| D012 smoke, load average 13 to 28 | Qwen 1.5B | 35.3 (4,237.0 / 120) | 1,117,320,736 | 31.6 |
+| D012 smoke, load average 13 to 28 | Llama 3.2 3B | 62.4 (7,986.3 / 128) | 2,019,377,696 | 30.9 |
+
+For a 4,683,074,240-byte file (the size Hugging Face reports for
+`bartowski/Qwen2.5-7B-Instruct-GGUF`, `Qwen2.5-7B-Instruct-Q4_K_M.gguf`;
+used here as a size only, not declared as an arm) that gives about 88
+CPU-seconds per call on a quiet machine and about 146 under the load the
+smoke ran in:
+
+| Step | Calls | CPU-seconds, quiet | CPU-seconds, loaded |
+|---|---|---|---|
+| Smoke, one 7B arm | 120 | 10,600 | 17,500 |
+| Seed-7 run, one 7B arm | 3,000 | 264,000 | 438,000 |
+| Seed-7 run, two 7B arms | 6,000 | 528,000 | 876,000 |
+
+Two 7B arms are 1.8 to 3.0 times the 290,000 CPU-seconds D012 estimated
+for the pair it tried: 147 to 243 CPU-hours, which is 18 to 30 hours of
+wall time with all 8 vCPUs given to it. The extrapolation is linear in
+file size from two points, both under 2.1 GB, and is unchecked above that.
+With D011's cache and prefetch a run of that length can be stopped and
+continued, so the cost does not rule the arm out; it has not been spent.
+Whether a 7B model passes the gate is unknown.
+
+So the reason H1 is `unmeasured` is: one attempt ended at the smoke gate,
+and no second attempt has been made. A second attempt is a new dated entry
+that names two arms and one alternate with file hashes before any call.
+This entry is not that entry and declares nothing.
+
+**Reversal.** If a repeat check at a fixed thread count on an otherwise
+idle machine returns 60 of 60 identical texts, part 2's withdrawal is
+narrowed to "not repeatable under shared load" by a dated entry.
+
+**Checked by.** `tests/test_prompt_v2.py` (part 1);
+`tests/test_local_smoke_evidence.py` (part 2: the committed regenerated
+texts give the committed summary, 5 of 60 differ, no pass or no-answer
+changes, every repeat call is a seed-101 smoke request, C16 carries the
+qualifier).

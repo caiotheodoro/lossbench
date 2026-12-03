@@ -17,7 +17,9 @@ can score real language models on a CPU with no key and no spend
   That is the checkpoint of a long run: stop the server, start it again
   with the same file, and send the same requests. A cached answer is logged
   with `"cache": "hit"` and costs no model call; only temperature-0 requests
-  are cached, since nothing else is repeatable.
+  are cached. A temperature-0 response is not guaranteed to come back the
+  same on a second generation (docs/DECISIONS.md D013), so the first
+  response stored is the record.
 
 Not a dependency of the package: needs `llama-cpp-python` (0.3.38 was used)
 in whatever interpreter runs this file.
@@ -69,7 +71,7 @@ def cache_key(weights_sha256: str, body: dict) -> str:
 
 
 def cacheable(body: dict) -> bool:
-    """Only greedy decoding is repeatable, so only temperature 0 is cached."""
+    """Only temperature 0 is cached. The first response is the record (D013)."""
     return body.get("temperature") == 0
 
 

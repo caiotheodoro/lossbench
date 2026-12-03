@@ -23,7 +23,7 @@ that. The trained-local control under `experiments/h1_control` can only back
 | ID | Claim | Status | Evidence |
 |---|---|---|---|
 | H0 | Under a flat cost profile, severity-weighted loss is K x errors, so loss ranking equals accuracy ranking. | measured | `tests/test_flat_cost_theorem.py` |
-| H1 | For real models, loss ranking diverges from accuracy ranking as cost asymmetry grows. | unmeasured | none; needs a real-inference run (protocol: DECISIONS D005). One attempt with local open models ended at the smoke gate: three arms failed it and no seed-7 call was made (D010, D012) |
+| H1 | For real models, loss ranking diverges from accuracy ranking as cost asymmetry grows. | unmeasured | none; needs a real-inference run (protocol: DECISIONS D005). One attempt with local open models ended at the smoke gate: three arms failed it and no seed-7 call was made (D010, D012). No second attempt has been made; a 7B-class arm on CPU was neither measured nor ruled out (D013) |
 | C1 | The instrument detects a loss/accuracy rank flip when one exists, with an interval that excludes zero, and reports none under flat cost or between identical arms. | control only | `tests/test_bootstrap.py` |
 | C2 | The scored configuration does not leak the answer key: an input-blind enumerator scores the modal-constant floor at `max_steps=1` and above 0.8 at `max_steps=8`. | measured | `tests/test_benchmark_validity.py`, `artifacts/*/leaderboard.json` |
 | C3 | The suite has a chance floor near 0.25 pass@1 and a rule-oracle ceiling of 1.0, reported in every run with paired intervals. | measured | `artifacts/*/leaderboard.json`, `artifacts/*/intervals.json` |
@@ -38,8 +38,8 @@ that. The trained-local control under `experiments/h1_control` can only back
 | C12 | The policy engine escalates to a human when the supplied severity is not a recognised band, and reads a band in any letter case. A request with no severity key is still LOW. | measured | `tests/test_engine_fail_closed.py` |
 | C13 | The artifact gate fails when any committed model card, the file set, a non-runtime `runconfig.json` key or the recorded lock hash differs from what HEAD produces. | measured | `tests/test_artifact_gate_coverage.py` |
 | C14 | At the D005 size the H1 rule finds a true flip between two independent constructed arms in 70 to 79 of 100 draws when the arms differ by 2.43 points of overall pass rate with a strong concentration of errors on HIGH tasks, in at most 27 of 100 at 1.21 points or less, and in 0 of 300 with a mild concentration. Post hoc simulation; not model evidence. | control only | `experiments/h1_control/results/power_n3000_draws100.json`, `tests/test_h1_power.py` |
-| C15 | On the D005 smoke under prompt version 1 (train seed 101, 120 tasks, temperature 0) the 1.5B local arm parses 1.000 and passes 0.333 against a modal floor of 0.208; the 3B local arm parses 0.542 and fails the smoke gate. No seed-7 call was made. This is not H1 evidence (D010). | measured | `experiments/local_llm/results/smoke-seed101-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-2026-12-02/completions.jsonl`, `tests/test_local_smoke_evidence.py` |
-| C16 | On the smoke under prompt version 2 (D011; same 120 tasks) the 1.5B local arm parses 1.000 and passes 0.158, below the modal floor of 0.208; the replacement 3B arm (Llama 3.2) parses 0.908 and passes 0.317; both fail the smoke gate. The lookup table passes 0.625 on the same tasks. Neither arm wrote a bare enum, and strict and lenient readings agree. The H1 attempt ended here; no seed-7 call was made. This is not H1 evidence (D012). | measured | `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/h1_validity.json`, `tests/test_local_smoke_evidence.py` |
+| C15 | On the D005 smoke under prompt version 1 (train seed 101, 120 tasks, temperature 0) the 1.5B local arm parses 1.000 and passes 0.333 against a modal floor of 0.208; the 3B local arm parses 0.542 and fails the smoke gate. No seed-7 call was made. One generation per task, not regenerated; temperature-0 output is not repeatable from the weights on this machine (D013). This is not H1 evidence (D010). | measured | `experiments/local_llm/results/smoke-seed101-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-2026-12-02/completions.jsonl`, `tests/test_local_smoke_evidence.py` |
+| C16 | On the smoke under prompt version 2 (D011; same 120 tasks) the 1.5B local arm parses 1.000 and passes 0.158, below the modal floor of 0.208; the replacement 3B arm (Llama 3.2) parses 0.908 and passes 0.317; both fail the smoke gate. The lookup table passes 0.625 on the same tasks. Neither arm wrote a bare enum, and strict and lenient readings agree. The H1 attempt ended here; no seed-7 call was made. Every figure is a single draw: temperature-0 output is not repeatable from the weights on this machine. Regenerating 30 of the 120 tasks per arm changed 5 of 60 texts and no pass or no-answer; whether the 3B arm's parse rate would stay below 0.95 on a full regeneration is not established (D013, post hoc). This is not H1 evidence (D012). | measured | `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/h1_validity.json`, `experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03/summary.json`, `tests/test_local_smoke_evidence.py` |
 
 ## Known gaps that bound these claims
 
@@ -50,9 +50,15 @@ that. The trained-local control under `experiments/h1_control` can only back
   applies (amount tolerance, value-date rule, order of the checks) and the
   answer template listed enum values without quotes. Prompt version 2
   (`src/lossbench/generate/prompt.py`, `tests/test_prompt_v2.py`) states the
-  rules and quotes the values. Prompt hashes changed with it; any dataset
-  published before D011 carries version 1 prompts. C15 was measured on
-  version 1.
+  rules and quotes the values. Prompt hashes and every task's
+  `task_signature` changed with it (D013 corrects D011 on this); the
+  content and template signatures did not. Any dataset published before
+  D011 carries version 1 prompts, and a verbatim-copy check between it and
+  a version 2 suite finds nothing: use the content signature. C15 was
+  measured on version 1.
+- Temperature-0 generation by the local server is not repeatable from the
+  weights on this machine (D013: 5 of 60 regenerated smoke completions
+  differ). C15 and C16 are single draws. Stored completions replay exactly.
 - Intervals resample tasks inside one suite seed. Across eval seeds 7, 101,
   777 and 2024 the modal floor moved between 0.2367 and 0.2933 (100 tasks per
   domain), which the intervals do not include.

@@ -29,6 +29,26 @@ All notable changes to this project are documented here. The format is based on
   strict and representation-lenient readings side by side, the D002 rule on
   both, and the lookup comparator in the same table. Never the verdict.
 
+### Corrections to round 3 after independent verification (2026-12-03)
+
+- **D013** (`docs/DECISIONS.md`), post hoc, three corrections; D009, D011
+  and D012 are not edited and no reported figure changes.
+  - D011 said contamination signatures do not change under prompt version
+    2. `task_signature`, the default of the verbatim-copy check, changes
+    for every task; the content and template signatures do not. A test
+    now holds this.
+  - D009's reason for temperature 0, that it makes a trial repeatable from
+    the weights, is withdrawn. A repeat check on the version 2 smoke (30
+    tasks per arm, fresh servers) changed 5 of 60 texts and no pass or
+    no-answer. C15 and C16 are single draws and say so. Evidence:
+    `experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03/`;
+    `experiments/local_llm/repeat_compare.py` reads it.
+  - D012's "neither resource exists in this environment" is replaced by
+    what was and was not measured. A 7B-class arm on CPU was not tried and
+    is not ruled out; its cost is estimated at 264,000 to 438,000
+    CPU-seconds per arm for the seed-7 run (extrapolated, not run).
+- H1 stays `unmeasured`. No seed-7 call was made and no arm was added.
+
 ### Round 1 of the quality campaign (2026-12-02)
 
 - **The policy engine no longer reads an unknown severity as LOW.**
