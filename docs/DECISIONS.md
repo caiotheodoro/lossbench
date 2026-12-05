@@ -1242,3 +1242,15 @@ The generation ran from 2026-12-03 22:55 UTC to 2026-12-05 00:31 UTC on the shar
 **Replacement of the stale checkpoint pointer (verifier finding F6).** The temporary `/tmp/lb-r6/seed7/` checkpoint is no longer the evidence reference. The committed references are the canonical artifact, the local-evidence mirror, and the repeat-check directory named above. The generation caches are committed in the local-evidence mirror in the same server-cache format already used for repeat evidence; together with the completions and call logs they are the audit surface. The scratch copies may be deleted with the VM without loss of the evidence chain.
 
 **Reversal.** A different model pair, another suite seed, repeated generations, or stronger models are new measurements. They can supersede the scientific picture but cannot alter what this run measured.
+
+## D017 (2026-12-05): bounded vNext hidden-state construct-validity extension, before any model run
+
+Written before any model inference on the extension it governs. This is a new bounded protocol, not an amendment to D005 and not a reinterpretation of the seed-7 result. D016 remains the only pre-registered real-model H1 measurement and remains `not_observed`; nothing in this entry hides, weakens or replaces that negative result.
+
+**Reason.** The seed-7 validity annex measured a cheap signal-to-answer lookup table passing 0.735, above both local models, while the rule oracle reached 1.0. That is direct evidence that the canonical suite can be solved largely by explicit-rule/table lookup. The highest-weighted construct defect is therefore not another model run on the same suite; it is a smaller extension that first proves its trivial floors are low.
+
+**Decision.** `docs/VNEXT-HIDDEN-STATE.md` fixes a bounded v0 protocol: noisy witness evidence over a multi-step payment state, non-trivial reconstruction/reconciliation, no explicit signal-to-answer key in the input state, fixed train/evaluation seeds, fixed schema-only/modal/explicit-lookup/naive-latest/oracle controls, fixed gates, exact discrete power calculations, and exact control-cost accounting. The floor measurement uses no model inference. A model pilot may be considered only after those gates are measured and reported.
+
+**Scope.** The v0 measurement is synthetic and verifier-as-oracle. It is construct-validity evidence about susceptibility to trivial lookup, not external financial validity, not human agreement, and not H1 evidence. It is not integrated into `DOMAINS`, `scripts.full_run`, the D005 seed-7 suite, or the H1 decision rule.
+
+**Reversal.** A generator, control, seed, sample-size, endpoint, power-rule or threshold change after the corresponding measurement is seen requires a new dated entry and post-hoc labelling of the affected comparison. Failure of a preregistered floor gate is a reportable result, not something to tune away silently.
