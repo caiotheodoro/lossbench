@@ -5,6 +5,49 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 13 of the quality campaign (2026-12-05): publication-path repair
+
+- **The HF publisher now finds the real run.** `packaging/hf/publish.py`
+  discovers the most recent complete real-inference run under
+  `artifacts/<run_id>/` instead of reading a flat `artifacts/leaderboard.json`
+  that no run writes; the dry-run payload now carries the seed-7 measurement
+  (both model rows, coverage of all 3,000 shipped eval tasks) instead of
+  "no model results published". `--run-dir` overrides the choice
+  (`docs/DECISIONS.md` D021).
+- **The published split is the measured split.** Eval rows regenerate from
+  seed 7 at 1,000 tasks per domain (the D002 layout) rather than seed 777,
+  which no run was ever scored on. Train rows are seed 101 at 500 per domain.
+  `results/` ships the run's `leaderboard.json`, `runconfig.json` and
+  `report.md` byte-for-byte; the card carries a dated erratum for the
+  archived report's prompt-v1 limitation line instead of editing the
+  immutable artifact.
+- **The payload is byte-deterministic and tested.**
+  `tests/test_publication.py` proves byte-identical rebuilds, the real-artifact
+  discovery, the v2 prompt contract in shipped rows, the absence of retracted
+  divergence language, and seed-mismatch disclosure.
+- **Run-input validation.** `scripts/full_run.py` refuses non-positive or
+  non-domain-divisible `--n-tasks` and non-positive `--trials` before any
+  output exists; previously a non-divisible count silently scored fewer tasks
+  than the metadata recorded. `make determinism` moves from `--n-tasks 100`
+  (not divisible by 3) to 99.
+- **Generated-report correction.** The honest-limits line "the reconciliation
+  prompt does not state every rule its verifier applies" is emitted for
+  prompt version 1 runs only; version 2 states the rules. The regenerable
+  stub artifact was regenerated under the corrected template (scores
+  unchanged; the change is prose-only).
+- **Documentation reconciled with evidence.** `experiments/h1_control/README.md`
+  no longer says H1 is unmeasured or that the real run was not executed;
+  `docs/paper/lossbench-draft.md` section 5 now says which metrics the report
+  emits and which are specified-but-unemitted instead of claiming all are
+  emitted; `packaging/hf/README.md` records the corrected layout, the working
+  invocation, the exact external block on republishing (no HF write token in
+  any automation environment) and the release procedure without claiming a
+  release; the leaderboard Space README records that the data-side publish
+  gate is now satisfied and what still blocks publication. The broken
+  `python -m packaging.hf.publish` invocation is documented as broken with
+  the reason (PyPI `packaging` shadows the directory).
+
+
 ### Round 10 of the quality campaign (2026-12-05)
 
 - **The pre-registered seed-7 H1 run finished** (`docs/DECISIONS.md` D016):

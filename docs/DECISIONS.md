@@ -1286,3 +1286,50 @@ Written after D019 and before any model inference. The floor artifact was regene
 The artifact now records measurement revision `5e41d096e000a24723de21d91f231ffcdfca7758`, clean at measurement time. Its observed process cost for the regenerated measurement was 15.943521711 wall seconds and 15.374044877 CPU-seconds on the shared VM; the increase over D018 is the added exact secondary power enumeration. D018's control outcomes remain exact: `schema_only` 0/600, `modal_constant` 60/600, `explicit_lookup` 172/600, `naive_latest` 318/600, `evidence_oracle` 600/600, all gates passing.
 
 The secondary block is post hoc relative to the floor measurement as D019 states. Against `naive_latest` at 0.5300, the exact independent-Bernoulli McNemar planning enumeration at n=600 gives minimum model pass rates of 0.612 for power 0.80 and 0.625 for power 0.90 on the fixed 0.001 grid. This sharpens interpretation but does not alter the primary D017 endpoint or make the extension H1 evidence.
+
+## D021 (2026-12-05): publication-path repair wave; no measurement change
+
+Written after the round-12 adjudication recorded that the HF publisher read
+a flat `artifacts/leaderboard.json` that no run writes, so every built card
+reported no model results while the seed-7 artifact sat in its nested run
+directory. This entry covers a maintenance wave only. It changes no seed,
+task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text or
+measured outcome, and it is not a new measurement.
+
+**Decisions.**
+
+1. The published eval split is the suite the measurement was scored on:
+   seed 7, 1,000 tasks per domain (the D002 layout). `packaging/hf/publish.py`
+   previously shipped seed 777, which no run was ever scored on; the coverage
+   note then described a prefix of a suite the scores did not come from.
+   Train stays seed 101, 500 per domain. Because both splits are pure
+   functions of the generator at fixed seeds, this is a selection correction,
+   not new data.
+2. The publisher discovers the run to render by scanning `artifacts/<run_id>/`,
+   preferring the most recent complete real-inference run. The run's
+   `leaderboard.json`, `runconfig.json` and `report.md` ship byte-for-byte;
+   where the archived report's honest-limits text predates a correction, the
+   card carries an erratum next to the table rather than editing the
+   artifact. The committed seed-7 and hidden-state artifacts are not altered.
+3. The report template's honest limits are prompt-version-aware: the
+   "reconciliation prompt does not state every rule" line is emitted for
+   prompt version 1 runs only, because version 2 states the rules. The
+   regenerable stub artifact is regenerated under the corrected template;
+   its scores are unchanged because the stub is deterministic and the change
+   is prose-only.
+4. `scripts/full_run.py` refuses `--n-tasks` values that are non-positive or
+   not divisible by the domain count, and non-positive `--trials`, before
+   any output exists. Previously a non-divisible count was rounded down
+   silently while the metadata recorded the requested number, and a
+   non-positive count crashed after partial output.
+5. The live Hugging Face dataset is stale (pre-measurement: retracted
+   divergence language, false-success zeros, prompt-v1 seed-777 rows, an
+   eval.yaml shape the Hub rejects). Republishing requires a write token no
+   automation environment holds; `packaging/hf/README.md` records the exact
+   block. Nothing in this wave claims a live republication or a release tag.
+
+**Reversal.** Any change to the discovery ranking, the published split
+layout, or the input-validation rule after a real publication exists is a
+new dated entry. If the seed-7 artifact is ever superseded by a new
+pre-registered run, the discovery order picks the newer complete run
+automatically and the card must be re-inspected before upload.

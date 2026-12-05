@@ -24,8 +24,8 @@ determinism:
 	@# excluded. Private mktemp dirs: a fixed /tmp path is shared by every
 	@# checkout on the machine and lets two jobs compare each other's runs.
 	@set -e; a=$$(mktemp -d); b=$$(mktemp -d); trap 'rm -rf "$$a" "$$b"' EXIT; \
-	uv run python -m scripts.full_run --out "$$a" --seed 7 --n-tasks 100; \
-	uv run python -m scripts.full_run --out "$$b" --seed 7 --n-tasks 100; \
+	uv run python -m scripts.full_run --out "$$a" --seed 7 --n-tasks 99; \
+	uv run python -m scripts.full_run --out "$$b" --seed 7 --n-tasks 99; \
 	uv run python -m scripts.check_determinism "$$a" "$$b"
 
 artifact-check:

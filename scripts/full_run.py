@@ -741,7 +741,7 @@ Run: `uv run python -m scripts.full_run`
     )
 
 
-def _honest_limits(use_stub: bool, max_steps: int) -> list[str]:
+def _honest_limits(use_stub: bool, max_steps: int, prompt_ver: int) -> list[str]:
     """Limits that match the run that actually happened."""
     limits = [
         "synthetic data only; severity costs are contested, sourced inputs",
@@ -750,9 +750,15 @@ def _honest_limits(use_stub: bool, max_steps: int) -> list[str]:
         "them shows the instrument can separate arms, it is not evidence for H1",
         "intervals resample tasks within one generated suite (one suite seed); "
         "they do not cover variation across suite seeds or across model samples",
-        "the reconciliation prompt does not state every rule its verifier "
-        "applies (amount tolerance, value-date rule); see docs/CLAIMS.md",
     ]
+    if prompt_ver == 1:
+        # True of prompt version 1 only. Version 2 (D011) states the
+        # reconciliation rules in the verifier's own order, so emitting this
+        # line for a version-2 run asserts a limitation the run does not have.
+        limits.append(
+            "the reconciliation prompt does not state every rule its verifier "
+            "applies (amount tolerance, value-date rule); see docs/CLAIMS.md"
+        )
     if use_stub:
         limits.insert(
             1,
@@ -891,6 +897,24 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--max-steps must be >= 1")
     if args.max_tokens < 1:
         parser.error("--max-tokens must be >= 1")
+    # n_tasks is split evenly across the domains. Validating here, before the
+    # run directory or any partial output exists, because the integer division
+    # in _evaluate_arm/_certificate used to round a non-divisible count down
+    # silently while runconfig.json and the leaderboard went on recording the
+    # requested number -- so the metadata said more tasks were scored than
+    # ever were. Zero or negative counts crashed halfway through the floors,
+    # after some arms had already been written to the ledger.
+    if args.n_tasks < 1:
+        parser.error("--n-tasks must be >= 1")
+    if args.n_tasks % len(DOMAINS) != 0:
+        parser.error(
+            f"--n-tasks must be divisible by {len(DOMAINS)} so every domain gets "
+            f"an equal share; got {args.n_tasks} (nearest valid: "
+            f"{args.n_tasks - args.n_tasks % len(DOMAINS)} or "
+            f"{args.n_tasks - args.n_tasks % len(DOMAINS) + len(DOMAINS)})"
+        )
+    if args.trials < 1:
+        parser.error("--trials must be >= 1")
     model_ids = (
         [m.strip() for m in args.models.split(",") if m.strip()]
         if args.models
@@ -1179,7 +1203,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         severities=[],
         model_error_patterns=patterns,
         ece_results=ece_results,
-        honest_limits=_honest_limits(use_stub, args.max_steps) + _interval_notes(intervals),
+        honest_limits=_honest_limits(use_stub, args.max_steps, prompt_version())
+        + _interval_notes(intervals),
         suite="finance-v1",
         cost_model=args.cost_model,
         extra_sections=[floor_section, interval_section],

@@ -1,93 +1,120 @@
-# LossBench — HF Community Evals packaging (P1.18)
+# LossBench — Hugging Face dataset packaging
 
-This directory holds the release artifacts that register LossBench as a
-Hugging Face dataset with **Community Evals**: the `eval.yaml` registration
-manifest, the dataset card template, and the programmatic builders in
-`exporter.py`.
+This directory builds the payload for the `caiotheodoro/lossbench-finance-v1`
+dataset repo and uploads it. `publish.py` is the only code here that writes to
+the Hub.
 
 ## What each file is for
 
 | File | Purpose |
 |---|---|
-| `eval.yaml` | Registration manifest consumed by the Hugging Face Hub |
-| `dataset_card_template.md` | Card template; render it with `build_dataset_card` and commit as the dataset repo's `README.md` |
+| `eval.yaml` | Registration manifest template for HF Community Evals — **not currently shipped**; see below |
+| `dataset_card_template.md` | Card template; `build_dataset_card` renders it into the payload `README.md` |
 | `exporter.py` | `build_eval_yaml`, `build_dataset_card`, `validate_eval_yaml`, `tasks_to_jsonl` |
-| `publish.py` | Builds the payload and uploads it; the only code here that writes to the Hub |
+| `publish.py` | Builds the payload and uploads it |
 | `publish_space.py` | Publishes the control-plane demo Space |
-| `README.md` | This file: publish procedure |
+| `README.md` | This file: publish procedure and current publication status |
 
-## Dataset repo layout
-
-The dataset lives at `caiotheodoro/lossbench-finance-v1` and has this layout:
-
-```
-lossbench/
-├── eval.yaml              # registration manifest (this file, root)
-├── README.md              # rendered dataset card
-├── data/
-│   ├── eval.jsonl         # canonical eval-set export
-│   └── train.jsonl        # fine-tune split
-└── results/
-    ├── leaderboard.json   # scores from the most recent real run
-    └── report.md          # losses, sensitivity curves, honest limits
-```
-
-Publish procedure — `publish.py` does all of it:
+## Publish procedure
 
 ```sh
 hf auth login                                    # or set HF_TOKEN
 uv run python packaging/hf/publish.py --dry-run  # build locally, inspect
 uv run python packaging/hf/publish.py            # create repo and upload
+# equivalent module form:
+uv run python -m scripts.publish_hf --dry-run
 ```
 
-It regenerates both splits from their seeds, refuses to upload unless the
-train/eval signature overlap is exactly 0.0, and renders the card with the
-results of the most recent real run. A stub run is never rendered as results:
-the stub is gold-keyed by task id, so every model scores perfectly by
-construction, and the card says so instead of showing a table.
+Run the script **by path**, or use the module shim `python -m
+scripts.publish_hf`. `uv run python -m packaging.hf.publish` does not
+work: the PyPI `packaging` package shadows this directory on module
+resolution, and giving this directory an `__init__.py` would shadow the real
+`packaging` for everything else run from the repo root.
 
-## How eval.yaml registers the benchmark
+`publish.py`:
 
-The Hub treats a root-level `eval.yaml` in a dataset repo as a Community Evals
-registration. `build_eval_yaml` emits the documented shape:
+1. Regenerates both splits from their seeds — eval is seed **7** at 1,000
+   tasks per domain, train is seed **101** at 500 per domain (the split
+   layout fixed in `docs/DECISIONS.md` D002). The eval split is exactly the
+   suite the pre-registered seed-7 measurement was scored on.
+2. Refuses to upload unless train/eval signature overlap is exactly 0.0.
+3. Discovers the run to render by scanning `artifacts/<run_id>/`
+   subdirectories, preferring the most recent **complete real-inference**
+   run (`runner: openai_compat`, `partial: false`) over partial runs, stubs
+   and replays. `--run-dir` overrides the choice. A stub run is never
+   rendered as results: it is gold-keyed by task id, so the card says no
+   results are published instead of showing a table.
+4. Copies the run's `leaderboard.json`, `runconfig.json` and `report.md`
+   into `results/` byte-for-byte. The archived `report.md` is the immutable
+   historical artifact of its run; where its honest-limits text predates a
+   correction, the card carries a dated erratum next to the table rather
+   than editing the artifact.
+5. Emits no `eval.yaml`. The only manifest shape this repo can produce is
+   the shape the Hub rejects at push-time validation, and the schema the Hub
+   wants needs `lossbench` added to HF's `evaluation_framework` enum first
+   (blocker B-3). Until then the dataset ships as a plain dataset. Do not
+   "fix" this by emitting the new schema early — the benchmark listing is
+   beta and allow-listed. (Note: the `hf-publication-specs.md` file older
+   revisions of these comments cite is not in the tree; the constraint is
+   recorded here and in `publish.py`.)
 
-```python
-{
-    "id", "description", "version",
-    "dataset": {"path", "revision"},
-    "task_types",
-    "metric": {"name", "higher_is_better"},
-    "license",
-    "paper": {"title", "url"} | None,
-}
+## Dataset repo layout
+
+```
+lossbench-finance-v1/
+├── README.md              # rendered dataset card
+├── contamination_certificate.json
+├── cost_models.json
+├── data/
+│   ├── eval.jsonl         # seed 7, 3,000 tasks (the measured split)
+│   └── train.jsonl        # seed 101, 1,500 tasks
+└── results/
+    ├── leaderboard.json   # the discovered run's scores, byte-for-byte
+    ├── runconfig.json     # its recorded configuration and provenance
+    └── report.md          # its report, byte-for-byte
 ```
 
-Contract notes:
+## Current publication status (2026-12-05)
 
-- `metric.name` must be `severity_weighted_loss` and
-  `metric.higher_is_better` must be `false` (loss is minimized). The eval
-  harness must compute this metric on the same severity/cost model used for
-  scoring.
-- `dataset.revision` is `main` here; pin a commit SHA in a release to make
-  runs reproducible.
-- Run `validate_eval_yaml` before pushing the manifest.
+**The live dataset at `huggingface.co/datasets/caiotheodoro/lossbench-finance-v1`
+is stale and must not be cited.** It predates the pre-registered measurement
+and carries, among other things: the retracted automated divergence claim
+("opposite orders" crossover language), `False-success` zeros rendered as if
+they were measurements, eval rows generated under prompt version 1 from seed
+777 (a split no run was ever scored on), and an `eval.yaml` whose shape the
+Hub's own validation rejects.
 
-## How scores reach model cards (.eval_results)
+**The external block, exactly:** republishing requires a Hugging Face write
+token for the `caiotheodoro` account. No such credential exists in CI or in
+the maintainers' automation environment, and no agent run may fabricate one.
+Nothing in this repository claims the live dataset has been republished; the
+fix here is that `publish.py --dry-run` now builds a payload that is correct
+and ready to upload the moment a maintainer runs it with credentials:
 
-A model card that includes LossBench among its Community Evals gets scored by
-the community eval runner. The runner:
+```sh
+uv run python packaging/hf/publish.py --dry-run   # inspect /tmp/lossbench-hf
+uv run python packaging/hf/publish.py             # uploads; needs hf auth login
+```
 
-1. Loads `data/eval.jsonl` from the dataset repo at the pinned revision.
-2. Executes each task under the harness (verifier-as-oracle, pass^k) and
-   computes `severity_weighted_loss` under the reference cost models.
-3. Writes `results/eval-results.json` into the run output.
-4. Attaches the results to the model card via the `.eval_results` entry, so
-   `severity_weighted_loss` appears on the model card next to standard
-   accuracy metrics.
+The payload is byte-deterministic for a fixed code revision and artifact set
+(`tests/test_publication.py::test_build_payload_is_byte_deterministic`), so
+what the dry run shows is what the upload writes.
 
-Because severity costs are **pluggable inputs**, every result set must report
-loss across a K range (severity-cost scale and pass@k window), not at a single
-arbitrary operating point.
+## Versioned releases
+
+There is no release tag yet — this section is the procedure, not a claim that
+a release exists. When the first publication happens:
+
+1. Republish the dataset as above and record the dataset-repo commit SHA the
+   Hub reports.
+2. Tag the code revision that produced the payload
+   (`git tag v0.1.0 <sha>`); the payload is a pure function of code revision
+   plus the committed run artifacts, so the tag is the citation unit.
+3. Pin that SHA in the dataset card's `dataset.revision` field in place of
+   `main` (see `exporter.build_eval_yaml` notes) when Community Evals
+   registration unblocks.
+4. Never move a tag. A corrected publication is a new tag and a new dataset
+   commit, with the correction noted in `CHANGELOG.md` and `docs/DECISIONS.md`.
 
 ## Contamination and training exports
 
@@ -95,4 +122,7 @@ arbitrary operating point.
 `signature` field** (the eval-set identity hash). Use it for training splits
 only; eval-set signatures must not appear in any artifact an adopter could
 fine-tune on. Eval sets are screened by the contamination monitor before each
-release.
+release. Note the gold labels (`gold`, `severity`) do ship in plaintext in
+`data/eval.jsonl`: this is an open reference benchmark, and the dataset card
+says so — third-party leaderboard submissions should be treated as
+self-reported.

@@ -16,13 +16,16 @@ report.
 
 ## Publish gate
 
-This Space stays **unpublished** until the real full run (issue #23) produces a
-non-partial leaderboard dataset. The committed `artifacts/leaderboard.json` is
-stub pipeline smoke output (`"partial": true`, `"banner": "STUB PIPELINE SMOKE
-OUTPUT"`) — every model scores perfectly because the stub is gold-keyed, so it
-is not a result. This fix (issue #2) closes the fabrication hole — the loader
-reads the real `severity_weighted_loss` key and any non-result data renders a
-visible banner — but it does not lift the publish gate.
+Updated 2026-12-05: the real full run now exists
+(`artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`, non-partial,
+`runner: openai_compat`), so the data-side gate this section described is
+satisfied. The Space still stays **unpublished** for the external reason
+recorded in `packaging/hf/README.md`: publishing needs a Hugging Face write
+token for the `caiotheodoro` account, which no automation environment holds.
+The earlier text of this section said the committed leaderboard was only the
+stub pipeline smoke output (gold-keyed, every model perfect by construction)
+and that the publish gate stayed closed until a real run existed; that
+condition is now met, and no live publication is claimed here.
 
 ## Leaderboard JSON format
 
@@ -79,8 +82,10 @@ Evals flow: models registered against the LossBench dataset get scored and the
 `severity_weighted_loss` metric lands on their model cards via `.eval_results`.
 See **`packaging/hf/README.md`** for the full procedure:
 
-- dataset repo `LossBench/lossbench` with `eval.yaml` (Community Evals
-  registration), `data/eval.jsonl`, and `results/eval-results.json`;
+- dataset repo `caiotheodoro/lossbench-finance-v1` with `data/eval.jsonl`
+  and `results/leaderboard.json`; `eval.yaml` (Community Evals
+  registration) is not currently shipped — see `packaging/hf/README.md` for
+  the blocker;
 - `.eval_results` on each model card, produced by the community eval runner
   (verifier-as-oracle, pass^k, severity-weighted loss across a cost-ratio
   range);

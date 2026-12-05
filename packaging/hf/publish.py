@@ -4,8 +4,13 @@ The only code in this repo that writes to the Hub. Everything it uploads is
 regenerated from seeds at publish time, so the dataset is a pure function of
 (generator version, seed, n_tasks) rather than a blob that has to be trusted.
 
-    uv run python -m packaging.hf.publish --dry-run
-    uv run python -m packaging.hf.publish --repo caiotheodoro/lossbench-finance-v1
+    uv run python packaging/hf/publish.py --dry-run
+    uv run python packaging/hf/publish.py --repo caiotheodoro/lossbench-finance-v1
+    # equivalent module form: uv run python -m scripts.publish_hf --dry-run
+
+(The `-m packaging.hf.publish` form does not work: the PyPI `packaging`
+package shadows this directory, and making this directory a package would
+shadow it back for everything else. Run the script by path.)
 
 Requires HF_TOKEN in the environment, or a prior `hf auth login`.
 """
@@ -27,8 +32,17 @@ from lossbench.schema import Severity
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 
+# Split layout fixed by docs/DECISIONS.md D002: train seed 101 at 500 tasks
+# per domain, eval seed 7 at 1,000 per domain. The eval split is the suite
+# the pre-registered seed-7 measurement was scored on, so a leaderboard
+# produced by that run covers the shipped eval tasks exactly. (An earlier
+# revision shipped eval seed 777, which no run was ever scored on; the
+# coverage note then described a prefix of a suite the scores did not come
+# from.)
 TRAIN_SEED = 101
-EVAL_SEED = 777
+EVAL_SEED = 7
+TRAIN_PER_DOMAIN = 500
+EVAL_PER_DOMAIN = 1000
 DEFAULT_REPO = "caiotheodoro/lossbench-finance-v1"
 LICENSE = "cc-by-4.0"
 COST_MODELS = ["flat", "reconciliation", "principal_risk", "review_heavy"]
@@ -254,28 +268,85 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
     _require_single_shot(data)
     per_domain = n // len(DOMAINS)
     pct = 100 * n / eval_task_count if eval_task_count else 0
-    lines = [
-        f"The published leaderboard covers only the first {n} of the "
-        f"{eval_task_count} eval tasks that ship in `data/eval.jsonl` "
-        f"(~{pct:.0f}%). It is the prefix subset "
-        f"`n_tasks={n}` ({per_domain}/domain), seed "
-        f"{data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
-        f"`max_steps={data['max_steps']}`, `partial: "
-        f"{str(bool(data.get('partial'))).lower()}`. The remaining eval tasks "
-        "have no published scores.",
-    ]
+    if n == eval_task_count and data.get("seed") == EVAL_SEED:
+        lines = [
+            f"The published leaderboard covers all {eval_task_count} eval tasks "
+            f"that ship in `data/eval.jsonl`: `n_tasks={n}` ({per_domain}/domain), "
+            f"seed {data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
+            f"`max_steps={data['max_steps']}`, `partial: "
+            f"{str(bool(data.get('partial'))).lower()}`."
+        ]
+    else:
+        lines = [
+            f"The published leaderboard covers only the first {n} of the "
+            f"{eval_task_count} eval tasks that ship in `data/eval.jsonl` "
+            f"(~{pct:.0f}%). It is the prefix subset "
+            f"`n_tasks={n}` ({per_domain}/domain), seed "
+            f"{data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
+            f"`max_steps={data['max_steps']}`, `partial: "
+            f"{str(bool(data.get('partial'))).lower()}`. The remaining eval tasks "
+            "have no published scores.",
+        ]
     if data.get("partial_note"):
         lines.append(f"Run note, verbatim: “{data['partial_note']}”")
     return "\n\n".join(lines)
 
 
-def build_payload(out: Path, per_domain: int, artifacts: Path) -> dict:
+def discover_run_dir(artifacts: Path) -> Path | None:
+    """The run directory whose leaderboard the card should render.
+
+    full_run writes every run into its own subdirectory
+    (``artifacts/<run_id>/``), so the flat ``artifacts/leaderboard.json``
+    this publisher used to read never exists and every built card reported
+    \"no model results\" even with a completed real run in the tree. Pick
+    the most recent complete real-inference run when one exists; otherwise
+    the most recent run at all, because _results_table renders a stub or a
+    replay as the honest \"no results\" text either way.
+    """
+    candidates = []
+    if not artifacts.is_dir():
+        return None
+    for child in sorted(artifacts.iterdir(), reverse=True):
+        if not child.is_dir() or not (child / "leaderboard.json").exists():
+            continue
+        runconfig = {}
+        rc_path = child / "runconfig.json"
+        if rc_path.exists():
+            try:
+                runconfig = json.loads(rc_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+        try:
+            board = json.loads((child / "leaderboard.json").read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        runner = runconfig.get("runner") or board.get("runner") or ""
+        # Rank: complete real inference first, then partial real inference,
+        # then everything else (stub, replay). Directory names are
+        # timestamp-prefixed, so reverse-sorted order is newest-first inside
+        # each rank.
+        rank = (
+            0 if runner == "openai_compat" and not board.get("partial")
+            else 1 if runner == "openai_compat"
+            else 2
+        )
+        candidates.append((rank, child))
+    if not candidates:
+        return None
+    # Newest first inside each rank (names are UTC-timestamp-prefixed), then
+    # stable-sort by rank so the best rank's newest run wins.
+    candidates.sort(key=lambda item: item[1].name, reverse=True)
+    candidates.sort(key=lambda item: item[0])
+    return candidates[0][1]
+
+
+def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | None = None) -> dict:
     """Materialize everything the Hub repo will contain, under `out`."""
     exporter = _load_exporter()
     (out / "data").mkdir(parents=True, exist_ok=True)
 
     eval_tasks = _suite(EVAL_SEED, per_domain)
-    train_tasks = _suite(TRAIN_SEED, per_domain)
+    train_tasks = _suite(TRAIN_SEED, TRAIN_PER_DOMAIN)
     exporter.tasks_to_jsonl(eval_tasks, str(out / "data" / "eval.jsonl"))
     exporter.tasks_to_jsonl(train_tasks, str(out / "data" / "train.jsonl"))
 
@@ -298,21 +369,50 @@ def build_payload(out: Path, per_domain: int, artifacts: Path) -> dict:
         json.dumps(certificate, indent=2) + "\n", encoding="utf-8"
     )
 
-    leaderboard = artifacts / "leaderboard.json"
+    selected = run_dir if run_dir is not None else discover_run_dir(artifacts)
+    leaderboard = (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
     results_table, generated_at = _results_table(leaderboard)
     board_data = (
         json.loads(leaderboard.read_text(encoding="utf-8"))
         if leaderboard.exists()
         else None
     )
+    runconfig = {}
+    if selected is not None and (selected / "runconfig.json").exists():
+        runconfig = json.loads((selected / "runconfig.json").read_text(encoding="utf-8"))
     coverage_note = _coverage_note(board_data, len(eval_tasks))
+    if board_data and board_data.get("seed") is not None and board_data.get("seed") != EVAL_SEED:
+        coverage_note += (
+            f"\n\nThe leaderboard was scored on suite seed {board_data['seed']}, "
+            f"which is not the shipped eval split (seed {EVAL_SEED}); treat its "
+            "coverage of the shipped tasks as unknown."
+        )
+    if runconfig.get("prompt_version", 1) >= 2 and generated_at:
+        # report.md is the immutable historical artifact of its run and is
+        # shipped byte-for-byte. Runs before the version-aware fix in
+        # scripts/full_run.py carry a limitation line that was true of
+        # prompt version 1 only; the card must say so next to the table
+        # rather than let the archived line stand as a current limitation.
+        results_table += (
+            "\n*Erratum: the archived `results/report.md` below lists "
+            "\"the reconciliation prompt does not state every rule its verifier "
+            "applies\" among its honest limits. That line was true of prompt "
+            f"version 1; this run used prompt version {runconfig['prompt_version']}, "
+            "which states the reconciliation rules in the verifier's own order "
+            "(docs/DECISIONS.md D011). Later report templates only emit the line "
+            "for version-1 runs.*\n"
+        )
     if generated_at:
         (out / "results").mkdir(exist_ok=True)
         shutil.copyfile(leaderboard, out / "results" / "leaderboard.json")
+        if runconfig:
+            (out / "results" / "runconfig.json").write_text(
+                json.dumps(runconfig, indent=2) + "\n", encoding="utf-8"
+            )
         # report.md is only shipped when it belongs to the same run. A
         # stopped run leaves the previous report in place, and the last one
         # written here was a stub whose losses are all 0.0000.
-        report = artifacts / "report.md"
+        report = leaderboard.parent / "report.md"
         if report.exists() and report.stat().st_mtime >= leaderboard.stat().st_mtime:
             shutil.copyfile(report, out / "results" / "report.md")
 
@@ -382,8 +482,18 @@ def build_payload(out: Path, per_domain: int, artifacts: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=DEFAULT_REPO)
-    parser.add_argument("--per-domain", type=int, default=400)
+    parser.add_argument("--per-domain", type=int, default=EVAL_PER_DOMAIN)
     parser.add_argument("--artifacts", type=Path, default=_REPO_ROOT / "artifacts")
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        default=None,
+        help=(
+            "explicit run directory whose leaderboard.json the card renders; "
+            "default: auto-discover the most recent complete real-inference "
+            "run under --artifacts"
+        ),
+    )
     parser.add_argument("--out", type=Path, default=Path("/tmp/lossbench-hf"))
     parser.add_argument(
         "--dry-run",
@@ -394,7 +504,7 @@ def main() -> None:
 
     if args.out.exists():
         shutil.rmtree(args.out)
-    certificate = build_payload(args.out, args.per_domain, args.artifacts)
+    certificate = build_payload(args.out, args.per_domain, args.artifacts, run_dir=args.run_dir)
 
     print(f"payload built in {args.out}")
     for path in sorted(args.out.rglob("*")):
