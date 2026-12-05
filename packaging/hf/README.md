@@ -48,20 +48,25 @@ evidence of a full-size publication.
 3. Discovers the run to render by scanning `artifacts/<run_id>/`
    subdirectories, preferring the most recent **complete publishable
    real-inference** run (`runner: openai_compat`, `partial: false`, valid
-   single-shot metadata and nonempty model rows) over partial runs, malformed
-   real boards, stubs and replays. `--run-dir` overrides the choice, but an
-   explicit directory that does not exist or lacks `leaderboard.json` fails
-   fast rather than silently producing a no-results payload. A stub run is
-   never rendered as results: it is gold-keyed by task id, so the card says
-   no results are published instead of showing a table.
+   single-shot metadata, nonempty semantically valid model rows and matching
+   provenance) over partial runs, malformed real boards, stubs and replays.
+   `--run-dir` overrides the choice, but an explicit directory that does not
+   exist or lacks `leaderboard.json` fails fast rather than silently producing
+   a no-results payload. A stub run is never rendered as results: it is
+   gold-keyed by task id, so the card says no results are published instead of
+   showing a table.
 4. Requires the run's `leaderboard.json`, `runconfig.json` and `report.md`
    whenever a real results table is rendered, content-matches their run
    metadata (`run_id`, seed, task count, trials, step count, cost model,
    model ids and report generation metadata), and copies all three into
    `results/` byte-for-byte. Missing or mismatched provenance fails closed
-   before output generation; filesystem mtimes are not used. The archived
-   `report.md` is the immutable historical artifact of its run; where its
-   honest-limits text predates a correction, the card carries a dated
+   before output generation and also makes the board non-publishable for
+   discovery ranking; filesystem mtimes are not used. Rendered or copied rates
+   must be finite and in [0, 1], expected loss and recorded nonnegative
+   measurements must be finite and nonnegative, and strict JSON parsing rejects
+   `NaN`/`Infinity` rather than printing them as measurements.
+   The archived `report.md` is the immutable historical artifact of its run;
+   where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.
 5. Emits no `eval.yaml`. The only manifest shape this repo can produce is
    the shape the Hub rejects at push-time validation, and the schema the Hub
@@ -71,6 +76,12 @@ evidence of a full-size publication.
    beta and allow-listed. (Note: the `hf-publication-specs.md` file older
    revisions of these comments cite is not in the tree; the constraint is
    recorded here and in `publish.py`.)
+
+The payload is built completely in a temporary sibling directory and replaces
+an existing output tree only after validation, rendering, generation and all
+writes succeed. A malformed leaderboard therefore cannot delete a previous
+local payload; the final directory replacement uses a same-directory backup
+because POSIX cannot atomically replace one nonempty directory with another.
 
 ## Dataset repo layout
 

@@ -55,6 +55,16 @@ All notable changes to this project are documented here. The format is based on
   `generated_at`/`cost_model` because the report schema has no run-id field;
   runconfig has no `generated_at`, so its report association is transitive
   through leaderboard metadata rather than a direct timestamp comparison.
+- **Round-13 publication corrective-3.** Published metric values are validated
+  semantically before publication: rate-like fields must be finite and inside
+  [0, 1], expected loss and recorded nonnegative measurements must be finite
+  and nonnegative, and non-strict JSON constants (`NaN`/`Infinity`) are rejected
+  rather than printed as measurements. Payloads are built in a temporary
+  sibling and replace an existing output tree only
+  after the complete build succeeds, so malformed metadata cannot delete the
+  previous payload. Discovery's publishability test now includes the mandatory
+  provenance match, so a provenance-incomplete newer real board cannot suppress
+  an older publishable board and merely fail closed (`docs/DECISIONS.md` D023).
 - **Generated-report correction.** The honest-limits line "the reconciliation
   prompt does not state every rule its verifier applies" is emitted for
   prompt version 1 runs only; version 2 states the rules. The regenerable

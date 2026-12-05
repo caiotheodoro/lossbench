@@ -20,9 +20,13 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
+import os
 import re
 import shutil
 import sys
+import tempfile
+import uuid
 from pathlib import Path
 
 from lossbench.contamination.monitor import monitor_report
@@ -122,8 +126,48 @@ def _validate_leaderboard_shape(data: dict) -> None:
         raise ValueError("leaderboard partial_note must be a string when present")
 
 
+def _is_finite_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _validate_rate(row: dict, index: int, key: str, *, allow_none: bool = False) -> None:
+    """Require a present rate-like metric to be finite and inside [0, 1]."""
+    if key not in row:
+        return
+    value = row[key]
+    if value is None and allow_none:
+        return
+    if not _is_finite_number(value) or not 0.0 <= float(value) <= 1.0:
+        raise ValueError(
+            f"leaderboard model row {index} field {key} must be a finite rate "
+            f"between 0 and 1, got {value!r}"
+        )
+
+
+def _validate_nonnegative(
+    row: dict, index: int, key: str, *, allow_none: bool = False
+) -> None:
+    """Require a present nonnegative measurement to be finite."""
+    if key not in row:
+        return
+    value = row[key]
+    if value is None and allow_none:
+        return
+    if not _is_finite_number(value) or float(value) < 0.0:
+        raise ValueError(
+            f"leaderboard model row {index} field {key} must be a finite "
+            f"nonnegative number, got {value!r}"
+        )
+
+
 def _validate_results_rows(data: dict) -> None:
-    """Fail explicitly when a real-results table cannot be rendered exactly."""
+    """Fail explicitly when a real-results table cannot be rendered exactly.
+
+    Type-numeric is not sufficient for a publication metric: Python's JSON
+    codec historically admits NaN, and a rate above 1 is not a measurement the
+    card can truthfully print. Validate the semantic domain of every rendered
+    number before any output tree is replaced.
+    """
     _validate_leaderboard_shape(data)
     if not isinstance(data.get("models"), list) or not data["models"]:
         raise ValueError(
@@ -136,7 +180,6 @@ def _validate_results_rows(data: dict) -> None:
         if not isinstance(data[key], str) or not data[key].strip():
             raise ValueError(f"leaderboard.json field {key} must be a non-empty string")
     required = {"model_id", "severity_weighted_loss", "pass_at_1", "pass_k"}
-    numeric = {"severity_weighted_loss", "pass_at_1", "pass_k"}
     for index, row in enumerate(data["models"]):
         if not isinstance(row, dict) or not required <= set(row):
             missing = sorted(required - set(row)) if isinstance(row, dict) else sorted(required)
@@ -145,36 +188,112 @@ def _validate_results_rows(data: dict) -> None:
             )
         if not isinstance(row["model_id"], str) or not row["model_id"]:
             raise ValueError(f"leaderboard model row {index} has an invalid model_id")
-        bad_numeric = [
-            key
-            for key in sorted(numeric)
-            if not isinstance(row[key], (int, float)) or isinstance(row[key], bool)
-        ]
-        if bad_numeric:
+        _validate_nonnegative(row, index, "severity_weighted_loss")
+        _validate_rate(row, index, "pass_at_1")
+        _validate_rate(row, index, "pass_k")
+        # pass_at_k/retry_assisted_pass are copied with the leaderboard even
+        # when the card does not render them. None is a valid explicit
+        # non-measurement for retry_assisted_pass in a single-shot run and for
+        # ECE when confidence was not stated; it is never a valid parse/error
+        # rate or pass_at_k value.
+        _validate_rate(row, index, "pass_at_k")
+        _validate_rate(row, index, "retry_assisted_pass", allow_none=True)
+        _validate_rate(row, index, "ece", allow_none=True)
+        _validate_rate(row, index, "parse_rate")
+        _validate_rate(row, index, "error_rate")
+        _validate_nonnegative(row, index, "total_cost")
+        _validate_nonnegative(row, index, "mean_duration_ms")
+
+        flag_present = "false_success_applicable" in row
+        rate_present = "false_success_rate" in row
+        flag = row.get("false_success_applicable")
+        if flag_present and not isinstance(flag, bool):
             raise ValueError(
-                f"leaderboard model row {index} has non-numeric fields: {bad_numeric}"
+                f"leaderboard model row {index} field false_success_applicable "
+                f"must be true or false when present, got {flag!r}"
             )
+        if flag is True:
+            if not rate_present or row["false_success_rate"] is None:
+                raise ValueError(
+                    f"leaderboard model row {index} marks false success applicable "
+                    "but carries no measured false_success_rate"
+                )
+            _validate_rate(row, index, "false_success_rate")
+        elif rate_present and row["false_success_rate"] is not None:
+            # A stale numeric rate beside false_success_applicable=False is
+            # tolerated for historical rows but still must be a plausible rate;
+            # with no flag at all a non-null rate is ambiguous and cannot be
+            # interpreted without guessing.
+            if not flag_present:
+                raise ValueError(
+                    f"leaderboard model row {index} carries a non-null "
+                    "false_success_rate without false_success_applicable"
+                )
+            _validate_rate(row, index, "false_success_rate")
+
+    # Optional measurement fields have row-level schema too. If some rows carry
+    # a metric and others omit the key, treating the rows as one comparable
+    # table would silently hide part of the measurement metadata; refuse rather
+    # than render or copy that ambiguity selectively.
+    optional_schema_keys = (
+        "pass_at_k",
+        "retry_assisted_pass",
+        "ece",
+        "parse_rate",
+        "error_rate",
+        "false_success_rate",
+        "false_success_applicable",
+        "total_cost",
+        "mean_duration_ms",
+    )
+    for key in optional_schema_keys:
+        present = [key in row for row in data["models"]]
+        if any(present) and not all(present):
+            raise ValueError(
+                f"leaderboard model rows inconsistently record optional field {key}"
+            )
+
+    fs_flags = [row.get("false_success_applicable") for row in data["models"]]
+    if any(flag is True for flag in fs_flags) and not all(flag is True for flag in fs_flags):
+        raise ValueError(
+            "leaderboard model rows inconsistently mark false_success_applicable; "
+            "refusing to render a column whose meaning differs by row"
+        )
 
 
 def _real_results_shape(data: dict | None) -> bool:
     return bool(data and data.get("runner") == "openai_compat" and data.get("models"))
 
 
-def _publishable_real_measurement(data: dict) -> bool:
-    """Whether discovery may treat a board as a renderable real measurement."""
+def _publishable_real_measurement(data: dict, leaderboard: Path) -> bool:
+    """Whether discovery may treat a board as a renderable real measurement.
+
+    Publishability includes the mandatory provenance set. Without that, a
+    newer unprovenanced board can outrank an older valid board merely to fail
+    closed after suppressing the card that could have been rendered.
+    """
     if not _real_results_shape(data) or not isinstance(data.get("models"), list):
         return False
     try:
         _validate_results_rows(data)
+        _require_matching_provenance(leaderboard, data)
     except ValueError:
         return False
     return True
 
 
+def _reject_json_constant(value: str):
+    raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
+
+
 def _read_json_object(path: Path) -> dict:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(
+            path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        )
     except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not valid JSON: {exc}") from exc
+    except ValueError as exc:
         raise ValueError(f"{path} is not valid JSON: {exc}") from exc
     if not isinstance(value, dict):
         raise ValueError(f"{path} must contain a JSON object")
@@ -241,6 +360,11 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     return runconfig
 
 
+def _format_optional_metric(value) -> str:
+    """Format a validated optional metric; null means explicitly unmeasured."""
+    return "not measured" if value is None else f"{value:.3f}"
+
+
 def _results_table(leaderboard: Path) -> tuple[str, str]:
     """Render the results table and its provenance line from a real run.
 
@@ -272,7 +396,17 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
     # applicability signals ever diverge.
     fs_applicable = all(r.get("false_success_applicable") is True for r in rows)
     optional = [("ece", "ECE"), ("parse_rate", "Parse"), ("error_rate", "Errors")]
-    extra = [(key, label) for key, label in optional if all(key in r for r in rows)]
+    extra = []
+    for key, label in optional:
+        if not all(key in r for r in rows):
+            continue
+        # ECE uses null as an explicit non-measurement when no model stated a
+        # usable confidence. Omit the column when every row is unmeasured; a
+        # mixed table renders the null cells as "not measured". Validation has
+        # already rejected malformed non-null values.
+        if key == "ece" and all(r[key] is None for r in rows):
+            continue
+        extra.append((key, label))
     fs_col = " | False-success" if fs_applicable else ""
     fs_sep = "|---:" if fs_applicable else ""
     header = (
@@ -288,7 +422,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         f"| `{r['model_id']}` | {r['severity_weighted_loss']:.4f} "
         f"| {r['pass_at_1']:.3f} | {r['pass_k']:.3f}"
         + (f" | {r['false_success_rate']:.3f}" if fs_applicable else "")
-        + "".join(f" | {r[key]:.3f}" for key, _ in extra)
+        + "".join(f" | {_format_optional_metric(r[key])}" for key, _ in extra)
         + " |\n"
         for r in rows
     )
@@ -494,18 +628,33 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     for child in sorted(artifacts.iterdir(), reverse=True):
         if not child.is_dir() or not (child / "leaderboard.json").exists():
             continue
+        leaderboard_path = child / "leaderboard.json"
         try:
-            board = json.loads((child / "leaderboard.json").read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
+            board = _read_json_object(leaderboard_path)
+        except ValueError:
+            # Python's default JSON parser admits NaN/Infinity even though they
+            # are not JSON. If that is the only reason strict parsing failed,
+            # keep the board in the malformed-openai rank so it fails loudly
+            # when no valid board exists, while never outranking a renderable
+            # one. Ordinary syntax errors remain undiscoverable, as before.
+            try:
+                loose = json.loads(leaderboard_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                continue
+            if isinstance(loose, dict) and loose.get("runner") == "openai_compat":
+                candidates.append((2, child))
             continue
         # leaderboard.json is the scored artifact of record. runconfig.json
-        # is provenance metadata and must not promote or demote a run when it
-        # disagrees with the leaderboard. Likewise, a missing `partial` key is
+        # and report.md are mandatory provenance for publishability: a newer
+        # board missing either file must not suppress an older renderable run
+        # merely to fail closed later. Likewise, a missing `partial` key is
         # unknown rather than false, so it is never ranked as complete. A
         # malformed openai-compat board is not allowed to suppress an older
         # board that can actually be rendered.
         runner = board.get("runner") or ""
-        publishable = runner == "openai_compat" and _publishable_real_measurement(board)
+        publishable = runner == "openai_compat" and _publishable_real_measurement(
+            board, leaderboard_path
+        )
         rank = (
             0 if publishable and board.get("partial") is False
             else 1 if publishable
@@ -551,7 +700,7 @@ def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | Non
         )
 
 
-def build_payload(
+def _build_payload_into(
     out: Path,
     per_domain: int,
     artifacts: Path,
@@ -693,6 +842,75 @@ def build_payload(
     return certificate
 
 
+def _remove_path(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+
+
+def _replace_tree(staging: Path, out: Path) -> None:
+    """Move a complete staged payload into place without deleting `out` early.
+
+    POSIX cannot atomically replace a nonempty directory with another directory,
+    so this uses a same-directory backup during the final two rename operations.
+    Crucially, every validation, render and write has already succeeded before
+    the existing output is touched; any failure while building leaves `out`
+    byte-for-byte intact.
+    """
+    backup = out.parent / f".{out.name}.backup-{os.getpid()}-{uuid.uuid4().hex}"
+    backup_active = False
+    if out.exists() or out.is_symlink():
+        os.rename(out, backup)
+        backup_active = True
+    try:
+        os.rename(staging, out)
+    except BaseException:
+        if backup_active and backup.exists() and not out.exists():
+            os.rename(backup, out)
+        raise
+    if backup_active and backup.exists():
+        try:
+            _remove_path(backup)
+        except OSError:
+            # The new payload is already installed; a stale hidden backup is
+            # preferable to reporting failure after a successful replacement.
+            pass
+
+
+def build_payload(
+    out: Path,
+    per_domain: int,
+    artifacts: Path,
+    run_dir: Path | None = None,
+) -> dict:
+    """Build in a temporary sibling and replace `out` only on success."""
+    out = Path(out)
+    # Keep even parent-directory creation after cheap input/metadata preflight;
+    # the implementation revalidates immediately before rendering in case the
+    # artifact tree changed underneath the caller.
+    validate_size_override(per_domain, artifacts, run_dir)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(prefix=f".{out.name}.build-{os.getpid()}-", dir=out.parent)
+    )
+    # mkdtemp is private-by-default; the payload root keeps ordinary directory
+    # permissions once moved into place.
+    staging.chmod(0o755)
+    try:
+        certificate = _build_payload_into(staging, per_domain, artifacts, run_dir=run_dir)
+    except BaseException:
+        _remove_path(staging)
+        raise
+    try:
+        _replace_tree(staging, out)
+    except BaseException:
+        if staging.exists():
+            _remove_path(staging)
+        raise
+    return certificate
+
+
 def _positive_int(value: str) -> int:
     parsed = int(value)
     if parsed < 1:
@@ -727,8 +945,6 @@ def main() -> None:
         validate_size_override(args.per_domain, args.artifacts, args.run_dir)
     except ValueError as exc:
         parser.error(str(exc))
-    if args.out.exists():
-        shutil.rmtree(args.out)
     try:
         certificate = build_payload(args.out, args.per_domain, args.artifacts, run_dir=args.run_dir)
     except ValueError as exc:

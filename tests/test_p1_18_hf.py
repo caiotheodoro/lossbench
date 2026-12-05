@@ -251,6 +251,34 @@ def test_results_table_reads_false_success_applicable_flag(tmp_path):
     assert "0.250" in markdown
 
 
+def test_results_table_renders_null_ece_as_not_measured(tmp_path):
+    """Null ECE is full_run's explicit non-measurement, not a format crash."""
+    markdown, _ = publish._results_table(
+        _leaderboard(
+            tmp_path,
+            [
+                {
+                    "model_id": "measured",
+                    "severity_weighted_loss": 0.1,
+                    "pass_at_1": 0.9,
+                    "pass_k": 0.9,
+                    "ece": 0.2,
+                },
+                {
+                    "model_id": "unmeasured",
+                    "severity_weighted_loss": 0.2,
+                    "pass_at_1": 0.8,
+                    "pass_k": 0.8,
+                    "ece": None,
+                },
+            ],
+        )
+    )
+    assert "| ECE" in markdown
+    assert "not measured" in markdown
+    assert "0.200" in markdown
+
+
 def test_results_table_omits_false_success_when_not_applicable_even_if_rate_is_numeric(tmp_path):
     """A row could carry a stale numeric false_success_rate alongside
     false_success_applicable=False (e.g. a self-verifying harness row that

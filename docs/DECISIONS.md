@@ -1378,3 +1378,15 @@ raw artifact byte.
 in addition to generation metadata. Any relaxation of the fail-closed
 three-file provenance rule after a real publication exists requires a new
 dated entry and exact weakening of the publication documentation.
+
+## D023 (2026-12-05): publication metric validation and output replacement; no measurement change
+
+Written after round-13 corrective-2 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. A metric's JSON type is not its semantic validity. Required and optional rate-like measurements rendered or copied (`pass_at_1`, `pass_k`, optional `pass_at_k` and `retry_assisted_pass`, `false_success_rate` when present, `parse_rate`, `error_rate` and ECE) must be finite numbers in the inclusive interval [0, 1]. `severity_weighted_loss` must be finite and nonnegative; present `total_cost` and `mean_duration_ms` values must be finite and nonnegative as well. Strict JSON parsing rejects the non-standard constants `NaN`, `Infinity` and `-Infinity`; Python's default leniency must not turn them into printed measurements. A null ECE remains full_run's explicit non-measurement and is never formatted as a number; a null parse or error rate is invalid. False-success applicability must be boolean when present, an applicable row must carry a measured rate, and a non-null rate without an applicability flag is ambiguous and rejected. A stale numeric rate beside `false_success_applicable: false` remains non-rendered historical metadata but is still range-validated.
+2. Payload construction is non-destructive. The payload is built completely in a temporary sibling directory, including validation, rendering, generation and file writes, and replaces an existing output tree only after the build succeeds. POSIX cannot atomically replace one nonempty directory with another, so replacement uses a same-directory backup during the final rename sequence; failures during construction never touch the existing output.
+3. Discovery's definition of a publishable real measurement now includes the mandatory three-file provenance match. A shape-valid but provenance-incomplete newer board is malformed for ranking purposes and cannot suppress an older publishable board merely to fail closed later. If no publishable board exists, a malformed `openai_compat` board still outranks stubs/replays so publication fails loudly rather than silently issuing a no-results card.
+
+**Reversal.** Any relaxation of metric-domain validation, strict JSON parsing, non-destructive output replacement, or provenance-aware ranking after a real publication exists requires a new dated entry and exact weakening of the publication documentation. Adding a schema-validated representation for per-row unmeasured metrics may refine rendering but must not turn null into a numeric measurement.

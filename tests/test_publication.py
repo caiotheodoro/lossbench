@@ -536,6 +536,201 @@ def test_cli_explicit_nonexistent_run_dir_fails_before_replacing_output(tmp_path
     assert sentinel.read_text() == "keep me"
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "pass_at_1",
+        "pass_k",
+        "pass_at_k",
+        "retry_assisted_pass",
+        "ece",
+        "parse_rate",
+        "error_rate",
+        "false_success_rate",
+    ],
+)
+@pytest.mark.parametrize("bad_value", [1.7, float("nan")])
+def test_rate_metrics_reject_out_of_range_and_nonfinite(tmp_path, field, bad_value):
+    """Rates are semantic measurements, not merely numeric JSON values."""
+    import math
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0][field] = bad_value
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError) as excinfo:
+        publish._results_table(board_path)
+    message = str(excinfo.value)
+    if math.isnan(bad_value):
+        assert "not valid JSON" in message
+        assert "non-finite JSON constant" in message
+    else:
+        assert f"field {field} must be a finite rate between 0 and 1" in message
+
+
+@pytest.mark.parametrize("bad_loss", [-0.1, float("nan"), float("inf")])
+def test_severity_weighted_loss_rejects_negative_and_nonfinite(tmp_path, bad_loss):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["severity_weighted_loss"] = bad_loss
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError) as excinfo:
+        publish._results_table(board_path)
+    assert "severity_weighted_loss" in str(excinfo.value) or "not valid JSON" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("field", ["total_cost", "mean_duration_ms"])
+@pytest.mark.parametrize("bad_value", [-0.1, float("nan"), float("inf")])
+def test_nonnegative_optional_measurements_reject_invalid_values(tmp_path, field, bad_value):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0][field] = bad_value
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError) as excinfo:
+        publish._results_table(board_path)
+    assert field in str(excinfo.value) or "not valid JSON" in str(excinfo.value)
+
+
+def test_strict_json_rejects_nonfinite_constant_before_rendering(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board_path.write_text(board_path.read_text().replace("0.6", "NaN", 1))
+    with pytest.raises(ValueError, match="non-finite JSON constant NaN"):
+        publish._results_table(board_path)
+
+
+def test_cli_malformed_optional_ece_fails_without_replacing_existing_output(tmp_path):
+    """The exact corrective-2 failure: malformed optional ECE must exit nonzero
+    while a pre-existing payload sentinel survives byte-for-byte."""
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["ece"] = "not-a-number"
+    board_path.write_text(json.dumps(board))
+
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "field ece must be a finite rate between 0 and 1" in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def test_late_payload_build_failure_preserves_existing_output(tmp_path, monkeypatch):
+    """Staging, not validation ordering alone, is the output-safety contract."""
+    artifacts = tmp_path / "artifacts"
+    _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+
+    def explode():
+        raise RuntimeError("simulated late render/write failure")
+
+    monkeypatch.setattr(publish, "_load_exporter", explode)
+    with pytest.raises(RuntimeError, match="simulated late"):
+        publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    assert sentinel.read_text() == "keep me"
+
+
+def test_nonfinite_newer_board_fails_closed_when_no_valid_board_exists(tmp_path):
+    """Strict JSON must not turn a corrupt real board into a silent no-results card."""
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["pass_at_1"] = float("nan")
+    board_path.write_text(json.dumps(board))
+    assert publish.discover_run_dir(artifacts) == run
+    with pytest.raises(ValueError, match="non-finite JSON constant NaN"):
+        publish.build_payload(tmp_path / "payload", per_domain=20, artifacts=artifacts)
+    assert not (tmp_path / "payload").exists()
+
+
+def test_impossible_rate_newer_board_does_not_suppress_valid_older_board(tmp_path):
+    valid = _make_run(
+        tmp_path, "2026-12-04T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    invalid = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = invalid / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["pass_at_1"] = 1.7
+    board_path.write_text(json.dumps(board))
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+def test_provenance_incomplete_newer_board_does_not_suppress_valid_older_board(tmp_path):
+    """The exact discovery failure from corrective-2 verification: an
+    unprovenanced newer board is not publishable, so the older valid board is
+    both selected and rendered instead of publication merely failing closed."""
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    incomplete = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (incomplete / "runconfig.json").unlink()
+
+    assert publish.discover_run_dir(tmp_path) == valid
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=20, artifacts=tmp_path)
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "real-model-a" in card
+    assert "Synthetic partial run" in card
+    assert (out / "results" / "leaderboard.json").read_bytes() == (
+        valid / "leaderboard.json"
+    ).read_bytes()
+
+
 # --- run-input validation regressions (scripts/full_run.py) ---------------
 
 def _load_full_run():
