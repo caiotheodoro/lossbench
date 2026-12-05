@@ -4,8 +4,7 @@ Dated entries for choices that change what a run measures or how a result is
 read. An entry is written before the result it governs is seen. Where that
 was not possible the entry says so and the result is labelled post hoc.
 
-Status of the hypothesis these serve: H1 is `unmeasured` (`docs/CLAIMS.md`).
-Nothing below changes that.
+Status of the hypothesis these serve: H1 has one pre-registered real-model measurement, on the two D014 local open-weight arms; the verdict is `not_observed`, so the hypothesis is measured and not supported (`docs/CLAIMS.md`, D016). Nothing below changes that.
 
 ## D001 (2026-12-02): one escalation rule, with the expected-loss guard explicit
 
@@ -1201,3 +1200,45 @@ run.
 **Checked by.** `tests/test_local_smoke_evidence.py` (the arms and the
 declaring commit, the replay, the gate outcome, the annex, that every
 generated call answers a seed-101 smoke prompt, H1 row).
+
+
+## D016 (2026-12-05): outcome of the second attempt's seed-7 run: H1 tested; verdict `not_observed`; corrections to D015
+
+Written after stage 2, the validity annex and the repeat check finished. This is the outcome entry D014 required. It changes no arm, threshold, prompt, scorer or protocol. The result is the pre-registered D005 run, not a post hoc rerun.
+
+**What ran.** Commit `2e07d855f9767e779c354ed5317f28831e71011e`, clean clone, prompt version 2, seed 7, 3,000 tasks, 1 trial, `max_steps=1`, the two D014 arms, temperature 0, `max_tokens` 96. Stage 1 generated 3,000 requests per arm into the two cache files, with no request generated twice. Stage 2 scored once; all 6,000 scoring requests were cache hits and none was generated. The contamination certificate is valid (`signature_overlap` 0.0, `content_overlap` 0.0). The canonical artifact is `artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`; the same standard files plus the local-server evidence are mirrored at `experiments/local_llm/results/h1-seed7-attempt2-2026-12-05/` because that is where the local-model evidence is reviewed. The repeat evidence is `experiments/local_llm/results/repeat-check-h1-seed7-2026-12-05/`. `workload.duckdb` is not committed, as before. `server_calls.jsonl` is the two generating servers' 6,000 miss rows followed by the scoring server's 6,000 hit rows. The mirror also carries `q7.cache.jsonl` and `phi.cache.jsonl`, the unaltered generation caches in the server's cache format, because this non-repeatable measurement is the final H1 evidence rather than a smoke.
+
+**Verdict, exactly as the frozen rule reports it.** The H1 block is model evidence, status `tested`: **supported 0, not observed 1, no verdict 0, ineligible 0**. The one model pair is `not_observed` because no profile has Holm-adjusted `p_flip` below 0.05. H1 is therefore measured on this pair and is not supported. This entry does not claim the hypothesis is false in general.
+
+| Arm | Parse | Pass | Reconciliation loss | Principal-risk loss | ECE | Runner errors | No answer |
+|---|---|---|---|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 1.000 | 0.6467 (1,940/3,000) | 3,465.4 | 303,397.0 | 0.3298 | 0 | 0 |
+| `phi-4-mini-instruct-q4_k_m` | 1.000 | 0.6890 (2,067/3,000) | 2,890.8 | 245,544.0 | 0.3060 | 0 | 0 |
+| modal floor | n/a | 0.2477 | 23,474.8 | 31,617,079.0 | 0.0177 | 0 | 0 |
+| lookup table, no parameters (annex) | n/a | 0.7350 | 3,277.6 | 303,393.0 | n/a | n/a | n/a |
+
+The accuracy ordering and the loss ordering do not disagree: the 3.8B Phi arm is both more accurate and lower-loss than the 7B Qwen arm under both cost profiles. The error-rate difference (Qwen minus Phi) is 0.0423 [0.0243, 0.0600]; the loss differences are 574.6 [193.79, 951.625] under `reconciliation` and 57,853 [19,835.85, 95,763.125] under `principal_risk`. Both point in the same direction, so `p_flip` is 1.0. The rank-disagreement share is 0.0017.
+
+**Unflattering validity evidence, reported with the verdict.** The cheap lookup table passes 0.735, more tasks than either model (0.6467 and 0.6890). By D014 the verdict therefore concerns two models below a lookup table on pass rate; it says nothing about stronger models. Neither model errs on any of the 309 CRITICAL tasks. The tail guard records that CRITICAL is a zero-error severity for the lower-loss arm; it clears under `reconciliation` and does not clear under `principal_risk`, but no flip exists under either profile, so the guard changes no verdict. Severity differences are mixed in sign: Qwen errs more on LOW and HIGH tasks and less on MEDIUM tasks. Strict and representation-lenient readings agree exactly (`format_only_rescued` 0 for both arms). Intervals resample tasks within this one suite seed; generation is one draw per task; the rule's power is limited as D014 states.
+
+**Format disclosure (verifier finding F3).** The scorer's parse rate of 1.000 for Phi depends on accepting a Markdown-fenced JSON object. All 3,000 Phi completions are wrapped in a Markdown `json` code fence, and bare `json.loads` accepts 0 of them; all 3,000 Qwen completions are bare JSON. Accepting fenced output predates this attempt (`src/lossbench/eval/harness.py`) and is not a protocol change, but the bare-JSON reading is not 1.000 for Phi. The strict scorer's reading and the lenient format audit nevertheless agree on pass/fail for every task.
+
+**Repeat check, and what "no cache" meant (verifier finding F4).** A fresh server per arm regenerated the fixed sample of 30 requests per arm. Each repeat server was given a **new empty cache file** so the regenerated texts would be retained; because the file began empty, this was functionally equivalent to no cache for those 30 requests. Every repeat call is a miss. All 60 regenerated texts are byte-identical to the texts scored, with no pass or no-answer change. This does not contradict D013: 5 of 60 texts differed in the earlier smoke repeat check, and the seed-7 figures remain single draws.
+
+**Correction to D015's cost medians (verifier finding F2; post hoc correction).** D015 called the 61st of 120 sorted values a median. The medians of the 120 generated smoke calls are: Qwen 7B 146.4731 wall seconds and 256.17 CPU-seconds per call; Phi 134.21525 wall seconds and 213.275 CPU-seconds per call. D015's printed values (147.3 / 256.8 and 135.0 / 215.9) were the 61st sorted values. No gate, decision or H1 figure depends on them.
+
+**Cost of this seed-7 measurement (observed from the server logs).** 0 USD, 0 GPU-seconds, 0 human labels. The scored suite is synthetic; the two models are the quantised GGUF files and hashes declared in D014.
+
+| Stage | Calls | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
+|---|---|---|---|---|---|
+| Qwen generation | 3,000 misses | 92,120.5 | 283,325.9 | 1,931,033 | 113,834 |
+| Phi generation | 3,000 misses | 64,220.0 | 174,384.9 | 1,784,836 | 124,900 |
+| Scoring | 6,000 hits | 0.0 | 0.0 | 0 generated | 0 generated |
+| Qwen repeat check | 30 misses | 645.9 | 2,537.8 | 19,156 | 1,121 |
+| Phi repeat check | 30 misses | 400.5 | 1,573.5 | 17,648 | 1,206 |
+
+The generation ran from 2026-12-03 22:55 UTC to 2026-12-05 00:31 UTC on the shared 8-core machine (1-minute load 3.44 to 34.29 in the call logs). CPU-seconds count all busy threads on that shared machine and are not a hardware-independent model cost.
+
+**Replacement of the stale checkpoint pointer (verifier finding F6).** The temporary `/tmp/lb-r6/seed7/` checkpoint is no longer the evidence reference. The committed references are the canonical artifact, the local-evidence mirror, and the repeat-check directory named above. The generation caches are committed in the local-evidence mirror in the same server-cache format already used for repeat evidence; together with the completions and call logs they are the audit surface. The scratch copies may be deleted with the VM without loss of the evidence chain.
+
+**Reversal.** A different model pair, another suite seed, repeated generations, or stronger models are new measurements. They can supersede the scientific picture but cannot alter what this run measured.

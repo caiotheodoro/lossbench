@@ -12,6 +12,7 @@ sys.path.insert(0, str(REPO))  # scripts/ is not installed
 from lossbench.eval.h1_protocol import (  # noqa: E402
     declared_models,
     declared_models_at_revision,
+    protocol_violations,
 )
 from scripts import check_artifact  # noqa: E402
 
@@ -46,7 +47,7 @@ def test_the_stored_completions_reproduce_the_stored_scores(tmp_path):
     assert check_artifact.check_real_artifact(SMOKE, _runconfig(), tmp_path)
 
 
-def test_the_smoke_is_not_h1_evidence_and_the_gate_outcome_is_as_recorded():
+def test_the_first_smoke_is_train_seed_evidence_and_the_gate_outcome_is_as_recorded():
     config = _runconfig()
     assert config["seed"] == config["floor_train_seed"]  # the train seed
     assert json.loads((SMOKE / "contamination_certificate.json").read_text())["valid"] is False
@@ -58,8 +59,7 @@ def test_the_smoke_is_not_h1_evidence_and_the_gate_outcome_is_as_recorded():
     assert large["parse_rate"] < 0.95  # fails the D005 gate
     claims = (REPO / "docs/CLAIMS.md").read_text()
     h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
-    assert "| unmeasured |" in h1
-    assert "smoke-seed101" not in h1
+    assert "smoke-seed101-2026-12-02" not in h1
 
 
 # --- the D011 smoke under prompt version 2 (outcome: D012) -------------------
@@ -94,7 +94,7 @@ def test_the_v2_completions_reproduce_the_stored_scores(tmp_path):
     assert check_artifact.check_real_artifact(SMOKE_V2, _runconfig_v2(), tmp_path)
 
 
-def test_both_v2_arms_fail_the_gate_and_h1_stays_unmeasured():
+def test_both_v2_arms_fail_the_gate_on_train_seed_evidence():
     config = _runconfig_v2()
     assert config["seed"] == config["floor_train_seed"]
     certificate = json.loads((SMOKE_V2 / "contamination_certificate.json").read_text())
@@ -108,8 +108,6 @@ def test_both_v2_arms_fail_the_gate_and_h1_stays_unmeasured():
     assert replacement["parse_rate"] < 0.95 and round(replacement["parse_rate"] * 120) == 109
     assert round(replacement["pass_at_1"] * 120) == 38
     claims = (REPO / "docs/CLAIMS.md").read_text()
-    h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
-    assert "| unmeasured |" in h1
     c16 = next(line for line in claims.splitlines() if line.startswith("| C16 |"))
     assert "0.158" in c16 and "0.908" in c16 and "0.317" in c16 and "0.625" in c16
 
@@ -205,7 +203,7 @@ def test_claims_say_the_smoke_figures_are_single_draws():
         row = next(line for line in claims.splitlines() if line.startswith(row_id))
         assert "not repeatable from the weights" in row and "D013" in row
     h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
-    assert "| unmeasured |" in h1 and "repeat-check" not in h1
+    assert "repeat-check-smoke-v2" not in h1
     decisions = (REPO / "docs/DECISIONS.md").read_text()
     d013 = decisions.split("\n## D013 ")[1].split("\n## D014 ")[0]
     assert "H1-RUN-MODELS" not in d013  # a correction declares no arm
@@ -274,7 +272,7 @@ def test_the_attempt_2_completions_reproduce_the_stored_scores(tmp_path):
     assert check_artifact.check_real_artifact(SMOKE_ATTEMPT_2, _runconfig_attempt_2(), tmp_path)
 
 
-def test_both_attempt_2_arms_pass_the_gate_and_h1_stays_unmeasured():
+def test_both_attempt_2_arms_pass_the_gate_on_train_seed_evidence():
     config = _runconfig_attempt_2()
     assert config["seed"] == config["floor_train_seed"]  # the train seed: not H1 evidence
     certificate = json.loads((SMOKE_ATTEMPT_2 / "contamination_certificate.json").read_text())
@@ -291,7 +289,7 @@ def test_both_attempt_2_arms_pass_the_gate_and_h1_stays_unmeasured():
         assert passes - 25 > 3
     claims = (REPO / "docs/CLAIMS.md").read_text()
     h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
-    assert "| unmeasured |" in h1 and "smoke-seed101" not in h1
+    assert "smoke-seed101-attempt2" not in h1
     c17 = next(line for line in claims.splitlines() if line.startswith("| C17 |"))
     assert "0.617" in c17 and "0.683" in c17 and "0.625" in c17
     assert "not H1 evidence" in c17 and "single draw" in c17
@@ -340,3 +338,204 @@ def test_every_attempt_2_generated_call_answers_a_seed_101_smoke_prompt():
     assert len(calls) == 480
     # The scoring server generated nothing: its session is the last one.
     assert len({c["session"] for c in calls if c["cache"] == "hit"}) == 1
+
+
+# --- the second attempt's pre-registered seed-7 run (outcome: D016) ----------
+
+H1_RUN = REPO / "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
+H1_LOCAL = REPO / "experiments/local_llm/results/h1-seed7-attempt2-2026-12-05"
+H1_REPEAT = REPO / "experiments/local_llm/results/repeat-check-h1-seed7-2026-12-05"
+
+
+def _runconfig_h1() -> dict:
+    return json.loads((H1_RUN / "runconfig.json").read_text())
+
+
+def test_the_seed_7_artifact_is_the_preregistered_run_and_reaches_a_verdict():
+    config = _runconfig_h1()
+    assert config["model_ids"] == ARMS_ATTEMPT_2
+    declared, problem = declared_models_at_revision(REPO, config["git_revision"])
+    if problem is None:
+        assert declared == ARMS_ATTEMPT_2
+    assert config["prompt_version"] == 2 and config["git_dirty"] is False
+    assert (config["seed"], config["n_tasks"], config["trials"], config["max_steps"]) == (
+        7, 3000, 1, 1,
+    )
+    endpoint = config["endpoint"]
+    assert endpoint["temperature"] == 0.0 and endpoint["max_tokens"] == 96
+    assert endpoint["completions"]["status"] == "complete"
+    assert endpoint["completions"]["n_calls"] == 6000
+    assert endpoint["completions"]["n_provider_errors"] == 0
+    assert endpoint["spend_usd"] == 0.0
+    assert json.loads((H1_RUN / "contamination_certificate.json").read_text())["valid"] is True
+    assert protocol_violations(H1_RUN, ARMS_ATTEMPT_2, repo=REPO) == []
+    h1 = json.loads((H1_RUN / "intervals.json").read_text())["h1"]
+    assert h1["evidence"] == "model" and h1["status"] == "tested"
+    counts = (
+        h1["n_supported"], h1["n_not_observed"], h1["n_no_verdict"], h1["n_ineligible"],
+    )
+    assert counts == (0, 1, 0, 0)
+    assert [pair["verdict"] for pair in h1["pairs"]] == ["not_observed"]
+
+
+def test_the_seed_7_completions_reproduce_the_stored_scores(tmp_path):
+    assert check_artifact.check_real_artifact(H1_RUN, _runconfig_h1(), tmp_path)
+
+
+def test_the_local_mirror_and_canonical_artifact_carry_identical_standard_files():
+    names = [
+        "completions.jsonl", "contamination_certificate.json", "format_audit.json",
+        "full_run.log", "h1_validity.json", "intervals.json", "leaderboard.json",
+        "report.md", "runconfig.json", "server_calls.jsonl",
+    ]
+    for name in names:
+        assert (H1_RUN / name).read_bytes() == (H1_LOCAL / name).read_bytes(), name
+    assert sorted(p.name for p in (H1_RUN / "model_cards").iterdir()) == sorted(
+        p.name for p in (H1_LOCAL / "model_cards").iterdir()
+    )
+    for card in (H1_RUN / "model_cards").iterdir():
+        assert card.read_bytes() == (H1_LOCAL / "model_cards" / card.name).read_bytes()
+
+
+def test_every_seed_7_generated_call_and_scoring_hit_is_the_fixed_request_set():
+    from experiments.local_llm.prefetch import request_body, suite_prompts
+    from experiments.local_llm.serve import cache_key
+
+    prompts = suite_prompts(7, 3000)
+    expected = {
+        arm: {
+            cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompt, 96))
+            for _, prompt in prompts
+        }
+        for arm in ARMS_ATTEMPT_2
+    }
+    calls = [json.loads(line) for line in (H1_RUN / "server_calls.jsonl").read_text().splitlines()]
+    assert len(calls) == 12000
+    for arm in ARMS_ATTEMPT_2:
+        generated = [c for c in calls if c["model"] == arm and c["cache"] == "miss"]
+        hits = [c for c in calls if c["model"] == arm and c["cache"] == "hit"]
+        assert len(generated) == 3000 and len({c["key"] for c in generated}) == 3000
+        assert len(hits) == 3000
+        assert {c["key"] for c in generated} == expected[arm]
+        assert {c["key"] for c in hits} == expected[arm]
+        assert all(c["threads"] == 4 and c["temperature"] == 0.0 for c in generated + hits)
+    assert len({c["session"] for c in calls if c["cache"] == "hit"}) == 1
+
+
+def test_the_committed_generation_caches_are_the_scored_completion_provenance():
+    """Every scored text is the response in the committed generation cache."""
+    from experiments.local_llm.prefetch import request_body, suite_prompts
+    from experiments.local_llm.serve import cache_key, load_cache
+
+    cache_files = {
+        "qwen2.5-7b-instruct-q4_k_m": H1_LOCAL / "q7.cache.jsonl",
+        "phi-4-mini-instruct-q4_k_m": H1_LOCAL / "phi.cache.jsonl",
+    }
+    prompts = suite_prompts(7, 3000)
+    key_for = {}
+    caches = {}
+    for arm, path in cache_files.items():
+        caches[arm] = load_cache(path)
+        assert len(caches[arm]) == 3000
+        expected = {
+            cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompt, 96)): task_id
+            for task_id, prompt in prompts
+        }
+        assert set(caches[arm]) == set(expected)
+        key_for[arm] = {task_id: key for key, task_id in expected.items()}
+
+    rows = [json.loads(line) for line in (H1_RUN / "completions.jsonl").read_text().splitlines()]
+    assert len(rows) == 6000
+    mismatches = []
+    for row in rows:
+        arm = row["arm"]
+        response = caches[arm][key_for[arm][row["task_id"]]]
+        if response["choices"][0]["message"]["content"] != row["text"]:
+            mismatches.append((arm, row["task_id"]))
+    assert mismatches == []
+
+
+def test_the_h1_annex_format_audit_and_unflattering_comparator_are_committed():
+    annex = json.loads((H1_RUN / "h1_validity.json").read_text())
+    assert annex["prompt_version"] == 2 and annex["seed"] == 7
+    assert annex["format_only_rescued"] == dict.fromkeys(ARMS_ATTEMPT_2, 0)
+    assert annex["strict"]["h1"]["verdict"] == "not_observed"
+    assert annex["comparator"]["cheap_lookup"]["pass_rate"] == 0.735
+    assert all(
+        annex["strict"]["arms"][arm]["critical_errors"] == 0 for arm in ARMS_ATTEMPT_2
+    )
+    audit = json.loads((H1_RUN / "format_audit.json").read_text())
+    assert {arm: row["format_only"] for arm, row in audit["arms"].items()} == dict.fromkeys(
+        ARMS_ATTEMPT_2, 0
+    )
+
+
+def test_phi_parse_rate_is_disclosed_as_fenced_json_not_bare_json():
+    rows = [json.loads(line) for line in (H1_RUN / "completions.jsonl").read_text().splitlines()]
+    phi = [r for r in rows if r["arm"] == "phi-4-mini-instruct-q4_k_m"]
+    qwen = [r for r in rows if r["arm"] == "qwen2.5-7b-instruct-q4_k_m"]
+    assert len(phi) == len(qwen) == 3000
+    assert all((r.get("text") or "").lstrip().startswith("```") for r in phi)
+    assert sum(_bare_json(r.get("text")) for r in phi) == 0
+    assert sum(_bare_json(r.get("text")) for r in qwen) == 3000
+    d016 = _entry("D016")
+    assert "Markdown-fenced JSON" in d016 and "bare `json.loads` accepts 0" in d016
+
+
+def _bare_json(text: str | None) -> bool:
+    try:
+        json.loads(text or "")
+    except ValueError:
+        return False
+    return True
+
+
+def test_the_seed_7_repeat_check_is_committed_and_reproduces_from_texts():
+    from experiments.local_llm.repeat_compare import summarise
+
+    summary = json.loads((H1_REPEAT / "summary.json").read_text())
+    assert summarise(H1_LOCAL, H1_REPEAT) == summary
+    assert (summary["compared"], summary["differ"]) == (60, 0)
+    assert summary["pass_changed"] == 0 and summary["no_answer_changed"] == 0
+    for arm in ARMS_ATTEMPT_2:
+        row = summary["arms"][arm]
+        assert row["generated_calls"] == 30 and row["cache_hits"] == 0
+    printed = json.loads((H1_REPEAT / "repeat_check_stdout.json").read_text())
+    assert all(row["compared"] == 30 and row["differ"] == [] for row in printed)
+
+
+def test_every_seed_7_repeat_call_is_a_fixed_sample_request_and_a_miss():
+    from experiments.local_llm.prefetch import request_body, suite_prompts
+    from experiments.local_llm.repeat_check import sample_positions
+    from experiments.local_llm.serve import cache_key
+
+    prompts = suite_prompts(7, 3000)
+    wanted = {
+        cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompts[position][1], 96))
+        for arm in ARMS_ATTEMPT_2
+        for position in sample_positions(3000)
+    }
+    calls = [
+        json.loads(line) for line in (H1_REPEAT / "server_calls.jsonl").read_text().splitlines()
+    ]
+    regenerated = [
+        json.loads(line) for line in (H1_REPEAT / "regenerated.jsonl").read_text().splitlines()
+    ]
+    assert len(calls) == 60 and {c["key"] for c in calls} == wanted
+    assert all(c["cache"] == "miss" and c["temperature"] == 0.0 for c in calls)
+    assert {row["key"] for row in regenerated} == wanted
+    run_calls = (H1_RUN / "server_calls.jsonl").read_text()
+    assert all(f'"{key}"' in run_calls for key in wanted)
+
+
+def test_d016_records_the_outcome_corrections_and_cache_disclosure():
+    entry = _entry("D016")
+    assert "supported 0, not observed 1, no verdict 0, ineligible 0" in entry
+    assert "146.4731" in entry and "256.17" in entry
+    assert "134.21525" in entry and "213.275" in entry
+    assert "new empty cache file" in entry and "functionally equivalent to no cache" in entry
+    assert "`/tmp/lb-r6/seed7/` checkpoint is no longer the evidence reference" in entry
+    assert "H1-RUN-MODELS" not in entry  # the outcome entry declares no arm
+    claims = (REPO / "docs/CLAIMS.md").read_text()
+    h1 = next(line for line in claims.splitlines() if line.startswith("| H1 |"))
+    assert "| measured |" in h1 and "not_observed" in h1 and "not mean supported" in h1

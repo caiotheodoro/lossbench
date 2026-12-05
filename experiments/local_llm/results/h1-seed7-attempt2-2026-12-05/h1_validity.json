@@ -1,0 +1,204 @@
+{
+  "comparator": {
+    "blind_enumerator": {
+      "critical_errors": 309,
+      "errors": 2257,
+      "loss": {
+        "flat": 2257.0,
+        "principal_risk": 31617079.0,
+        "reconciliation": 23474.80000000014
+      },
+      "pass_rate": 0.2476666666666667,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.12,
+        "reconciliation": 0.45799999999999996,
+        "settlement": 0.16500000000000004
+      }
+    },
+    "cheap_lookup": {
+      "critical_errors": 0,
+      "errors": 795,
+      "loss": {
+        "flat": 795.0,
+        "principal_risk": 303393.0,
+        "reconciliation": 3277.600000000002
+      },
+      "pass_rate": 0.735,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.8,
+        "reconciliation": 0.726,
+        "settlement": 0.679
+      }
+    },
+    "modal_constant": {
+      "critical_errors": 309,
+      "errors": 2257,
+      "loss": {
+        "flat": 2257.0,
+        "principal_risk": 31617079.0,
+        "reconciliation": 23474.80000000014
+      },
+      "pass_rate": 0.2476666666666667,
+      "pass_rate_by_domain": {
+        "payment_repair": 0.12,
+        "reconciliation": 0.45799999999999996,
+        "settlement": 0.16500000000000004
+      }
+    },
+    "rule_oracle": {
+      "critical_errors": 0,
+      "errors": 0,
+      "loss": {
+        "flat": 0,
+        "principal_risk": 0,
+        "reconciliation": 0
+      },
+      "pass_rate": 1.0,
+      "pass_rate_by_domain": {
+        "payment_repair": 1.0,
+        "reconciliation": 1.0,
+        "settlement": 1.0
+      }
+    }
+  },
+  "format_only_rescued": {
+    "phi-4-mini-instruct-q4_k_m": 0,
+    "qwen2.5-7b-instruct-q4_k_m": 0
+  },
+  "format_robust": true,
+  "label": "validity annex declared in D011 before the run; reported beside the H1 verdict and never in place of it",
+  "lenient": {
+    "arms": {
+      "phi-4-mini-instruct-q4_k_m": {
+        "critical_errors": 0,
+        "errors": 933,
+        "loss": {
+          "flat": 933.0,
+          "principal_risk": 245544.0,
+          "reconciliation": 2890.800000000002
+        },
+        "no_answer": 0,
+        "pass_rate": 0.6890000000000001,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.5660000000000001,
+          "reconciliation": 0.6890000000000001,
+          "settlement": 0.812
+        }
+      },
+      "qwen2.5-7b-instruct-q4_k_m": {
+        "critical_errors": 0,
+        "errors": 1060,
+        "loss": {
+          "flat": 1060.0,
+          "principal_risk": 303397.0,
+          "reconciliation": 3465.400000000008
+        },
+        "no_answer": 0,
+        "pass_rate": 0.6466666666666667,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.392,
+          "reconciliation": 0.8140000000000001,
+          "settlement": 0.734
+        }
+      }
+    },
+    "h1": {
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "profiles": {
+        "principal_risk": {
+          "flip": false,
+          "loss_diff": 57853.0,
+          "loss_diff_ci": [
+            19835.85,
+            95763.125
+          ],
+          "p_flip_holm": 1.0
+        },
+        "reconciliation": {
+          "flip": false,
+          "loss_diff": 574.5999999999999,
+          "loss_diff_ci": [
+            193.78999999999996,
+            951.6249999999997
+          ],
+          "p_flip_holm": 1.0
+        }
+      },
+      "verdict": "not_observed",
+      "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+    }
+  },
+  "n_tasks": 3000,
+  "prompt_version": 2,
+  "run_id": "2026-12-05T003713-openai_compat-seed7-steps1",
+  "seed": 7,
+  "strict": {
+    "arms": {
+      "phi-4-mini-instruct-q4_k_m": {
+        "critical_errors": 0,
+        "errors": 933,
+        "loss": {
+          "flat": 933.0,
+          "principal_risk": 245544.0,
+          "reconciliation": 2890.800000000002
+        },
+        "no_answer": 0,
+        "pass_rate": 0.6890000000000001,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.5660000000000001,
+          "reconciliation": 0.6890000000000001,
+          "settlement": 0.812
+        }
+      },
+      "qwen2.5-7b-instruct-q4_k_m": {
+        "critical_errors": 0,
+        "errors": 1060,
+        "loss": {
+          "flat": 1060.0,
+          "principal_risk": 303397.0,
+          "reconciliation": 3465.400000000008
+        },
+        "no_answer": 0,
+        "pass_rate": 0.6466666666666667,
+        "pass_rate_by_domain": {
+          "payment_repair": 0.392,
+          "reconciliation": 0.8140000000000001,
+          "settlement": 0.734
+        }
+      }
+    },
+    "h1": {
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "profiles": {
+        "principal_risk": {
+          "flip": false,
+          "loss_diff": 57853.0,
+          "loss_diff_ci": [
+            19835.85,
+            95763.125
+          ],
+          "p_flip_holm": 1.0
+        },
+        "reconciliation": {
+          "flip": false,
+          "loss_diff": 574.5999999999999,
+          "loss_diff_ci": [
+            193.78999999999996,
+            951.6249999999997
+          ],
+          "p_flip_holm": 1.0
+        }
+      },
+      "verdict": "not_observed",
+      "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+    }
+  }
+}

@@ -5,6 +5,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 10 of the quality campaign (2026-12-05)
+
+- **The pre-registered seed-7 H1 run finished** (`docs/DECISIONS.md` D016):
+  3,000 tasks, two local open-weight arms, one generation per task. The frozen
+  H1 block is `tested` with **supported 0, not observed 1**. The Phi arm is
+  both more accurate (0.6890 against 0.6467) and lower-loss under both cost
+  profiles, so H1 is measured and not supported on this pair. The lookup table
+  passes 0.735, above both models.
+- **The final evidence is committed.** Canonical run artifact:
+  `artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`; local-model
+  mirror and server logs:
+  `experiments/local_llm/results/h1-seed7-attempt2-2026-12-05/`; repeat
+  evidence: `experiments/local_llm/results/repeat-check-h1-seed7-2026-12-05/`.
+  The repeat check regenerated 60 requests through fresh servers with new
+  empty cache files; all 60 texts matched.
+- **Verifier corrections are in D016.** D015's smoke "medians" are corrected;
+  Phi's parse rate is disclosed as Markdown-fenced JSON accepted by the
+  pre-existing parser; the stale `/tmp` checkpoint pointer is replaced by
+  committed artifact references.
+- H1 is no longer `unmeasured`. `docs/CLAIMS.md`, the README, the paper draft
+  and the blog now say what the measurement is and do not call it support.
+
 ### Round 6 of the quality campaign (2026-12-03)
 
 - **Second H1 attempt declared** (`docs/DECISIONS.md` D014): arms

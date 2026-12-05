@@ -1,0 +1,18 @@
+[
+  {
+    "model": "qwen2.5-7b-instruct-q4_k_m",
+    "sample_seed": 20261202,
+    "sampled": 30,
+    "not_in_cache": [],
+    "compared": 30,
+    "differ": []
+  },
+  {
+    "model": "phi-4-mini-instruct-q4_k_m",
+    "sample_seed": 20261202,
+    "sampled": 30,
+    "not_in_cache": [],
+    "compared": 30,
+    "differ": []
+  }
+]

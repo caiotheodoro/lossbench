@@ -146,31 +146,56 @@ uv run python -m scripts.full_run --out /tmp/replay --seed 101 --n-tasks 120 --t
     --replay-completions experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/completions.jsonl
 ```
 
-## The seed-7 run of the second attempt: started, not finished
+## The seed-7 run of the second attempt: finished; H1 `not_observed`
 
-D015's go decision was followed. Stage 1 (generation into the cache) was
-started on 2026-12-03 at 22:55 UTC from a clean clone of commit `2e07d85`,
-one caching server per arm, 4 threads each. Nothing from it is scored, read
-or committed, and H1 is `unmeasured`. By D014's interruption rule this
-section holds only the cost, the call count and where the checkpoint is.
+D015's go decision was followed. Stage 1 ran from a clean clone of commit
+`2e07d85`, one caching server per arm, 4 threads each; stage 2 scored once;
+the annex and repeat check finished on 2026-12-05. The outcome entry is D016.
+The canonical artifact is
+`artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`. The same standard
+files plus the local-server evidence are mirrored at
+`results/h1-seed7-attempt2-2026-12-05/`; the repeat evidence is
+`results/repeat-check-h1-seed7-2026-12-05/`.
 
-Snapshot at 23:03 UTC (observed, from the server logs):
+| Arm | Parse | Pass | Reconciliation loss | ECE |
+|---|---|---|---|---|
+| `qwen2.5-7b-instruct-q4_k_m` | 1.000 | 0.6467 (1,940/3,000) | 3,465.4 | 0.3298 |
+| `phi-4-mini-instruct-q4_k_m` | 1.000 | 0.6890 (2,067/3,000) | 2,890.8 | 0.3060 |
+| lookup table (no parameters; annex) | n/a | 0.735 | 3,277.6 | n/a |
+| modal floor | n/a | 0.2477 | 23,474.8 | 0.0177 |
 
-| Arm | Requests in the cache, of 3,000 | Wall seconds in the model | CPU-seconds | Prompt tokens | Completion tokens |
-|---|---|---|---|---|---|
-| `qwen2.5-7b-instruct-q4_k_m` | 13 | 448.5 | 1,735.2 | 8,461 | 359 |
-| `phi-4-mini-instruct-q4_k_m` | 25 | 450.8 | 1,764.1 | 15,080 | 785 |
+The H1 block is `tested`: **supported 0, not observed 1, no verdict 0,
+ineligible 0**. The Phi arm is both more accurate and lower-loss than the
+Qwen arm under both cost profiles, so there is no rank flip. The lookup table
+passes more tasks than either model. Neither model errs on a CRITICAL task.
+Every figure is one generation per task on one suite seed; temperature-0
+output was not repeatable on the earlier smoke (D013), even though this run's
+60 repeat-check texts all matched.
 
-The machine was quieter than during the smoke (1-minute load 3.7 to 8.1),
-so calls took about 35 and 18 wall seconds. At that rate the two arms need
-about 29 and 15 hours; D015's 5-day figure assumed the smoke's load. Both
-are estimates.
+Phi's 1.000 parse rate uses the scorer's pre-existing acceptance of a
+Markdown-fenced JSON object: all 3,000 Phi completions are fenced and bare
+`json.loads` accepts 0 of them. The strict and lenient outcome readings agree
+nevertheless. Qwen's completions are bare JSON.
 
-The checkpoint is on the machine that ran it, outside the repository:
-`/tmp/lb-r6/seed7/q7.cache.jsonl` and `/tmp/lb-r6/seed7/phi.cache.jsonl`,
-with the server logs beside them and the clone at `/tmp/lb-r6/clone7`. To
-continue after a stop, start the servers and `prefetch.py` again with the
-same arguments (the block under "Long runs" above, `--seed 7 --n-tasks
-3000`). Stage 2, the annex and the repeat check run once, after both
-caches hold 3,000 requests, from that clone. Their outcome is a dated
-entry in `docs/DECISIONS.md`, whatever it is.
+`server_calls.jsonl` is the two generating servers' 6,000 miss rows followed
+by the scoring server's 6,000 hit rows. Generation cost 156,340.5 wall
+seconds inside the two models, 457,710.8 CPU-seconds, 3,715,869 prompt tokens
+and 238,734 completion tokens; scoring was cache hits. The repeat check cost
+1,046.4 wall seconds in the models and 4,111.3 CPU-seconds. 0 USD, 0 GPU, 0
+human labels. `workload.duckdb` is not committed. The mirror carries the unaltered generation caches `q7.cache.jsonl` and `phi.cache.jsonl` in the server's cache format; they are committed for this non-repeatable final measurement.
+
+Replay the scored completions:
+
+```bash
+uv run python -m scripts.full_run --out /tmp/replay --seed 7 --n-tasks 3000 --trials 1 \
+    --models qwen2.5-7b-instruct-q4_k_m,phi-4-mini-instruct-q4_k_m \
+    --replay-completions artifacts/2026-12-05T003713-openai_compat-seed7-steps1/completions.jsonl
+```
+
+Recompute the repeat summary without a model:
+
+```bash
+uv run python -m experiments.local_llm.repeat_compare \
+    experiments/local_llm/results/h1-seed7-attempt2-2026-12-05 \
+    experiments/local_llm/results/repeat-check-h1-seed7-2026-12-05
+```

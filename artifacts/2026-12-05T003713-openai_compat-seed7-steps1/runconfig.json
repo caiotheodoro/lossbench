@@ -1,0 +1,62 @@
+{
+  "run_id": "2026-12-05T003713-openai_compat-seed7-steps1",
+  "seed": 7,
+  "runner": "openai_compat",
+  "model_ids": [
+    "qwen2.5-7b-instruct-q4_k_m",
+    "phi-4-mini-instruct-q4_k_m"
+  ],
+  "floor_arms": [
+    "modal_constant",
+    "blind_enumerator",
+    "rule_oracle"
+  ],
+  "floor_train_seed": 101,
+  "trials": 1,
+  "max_steps": 1,
+  "metric_mode": "single_shot",
+  "n_tasks": 3000,
+  "cost_model": "reconciliation",
+  "prompt_version": 2,
+  "bootstrap": {
+    "min_n_resamples": 10000,
+    "seed": 20260828
+  },
+  "git_revision": "2e07d855f9767e779c354ed5317f28831e71011e",
+  "git_dirty": false,
+  "uv_lock_sha256": "4ae6f788eb8fbf5c7ae5eb23d8274a5c70aafed50b0e36a3a4c4b75abf307718",
+  "endpoint": {
+    "base_url": "http://127.0.0.1:18763/v1",
+    "requested_model_ids": {
+      "qwen2.5-7b-instruct-q4_k_m": "qwen2.5-7b-instruct-q4_k_m",
+      "phi-4-mini-instruct-q4_k_m": "phi-4-mini-instruct-q4_k_m"
+    },
+    "provider_model_ids": {
+      "qwen2.5-7b-instruct-q4_k_m": [
+        "qwen2.5-7b-instruct-q4_k_m"
+      ],
+      "phi-4-mini-instruct-q4_k_m": [
+        "phi-4-mini-instruct-q4_k_m"
+      ]
+    },
+    "temperature": 0.0,
+    "temperature_note": "null means no temperature was sent and the endpoint's default applied",
+    "max_tokens": 96,
+    "prices_usd_per_1m_tokens": {},
+    "max_cost_usd": null,
+    "unmetered": true,
+    "completions": {
+      "file": "completions.jsonl",
+      "sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f",
+      "n_calls": 6000,
+      "n_provider_errors": 0,
+      "status": "complete",
+      "n_without_usage": 0
+    },
+    "spend_usd": 0.0,
+    "spend_upper_bound_part_usd": 0.0,
+    "n_completions_without_usage": 0,
+    "n_possibly_billed_failures": 0,
+    "spend_note": "spend_usd is metered cost plus spend_upper_bound_part_usd; the bound is (prompt bytes + 64) prompt tokens and max_tokens completion tokens per unmetered or possibly billed call"
+  }
+}
