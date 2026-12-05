@@ -54,31 +54,41 @@ def _make_run(
 ) -> Path:
     run = root / name
     run.mkdir(parents=True)
-    (run / "leaderboard.json").write_text(
-        json.dumps(
-            {
-                "runner": runner,
-                "cost_model": "reconciliation",
-                "generated_at": "2026-12-05T00:00:00+00:00",
-                "max_steps": 1,
-                "partial": partial,
-                "seed": seed,
-                "n_tasks": n_tasks,
-                "trials": 1,
-                "models": [dict(_REAL_ROW)],
-            }
-        )
-    )
+    leaderboard = {
+        "runner": runner,
+        "cost_model": "reconciliation",
+        "generated_at": "2026-12-05T00:00:00+00:00",
+        "max_steps": 1,
+        "partial": partial,
+        "seed": seed,
+        "n_tasks": n_tasks,
+        "trials": 1,
+        "models": [dict(_REAL_ROW)],
+    }
+    if partial:
+        leaderboard["partial_note"] = "Synthetic partial run for publication-path tests."
+    (run / "leaderboard.json").write_text(json.dumps(leaderboard))
     (run / "runconfig.json").write_text(
         json.dumps(
             {
                 "run_id": name,
+                "seed": seed,
                 "runner": runconfig_runner or runner,
+                "model_ids": ["real-model-a"],
+                "trials": 1,
+                "max_steps": 1,
+                "n_tasks": n_tasks,
+                "cost_model": "reconciliation",
                 "prompt_version": prompt_version,
             }
         )
     )
-    (run / "report.md").write_text(f"# report for {name}\n")
+    (run / "report.md").write_text(
+        "# LossBench Report\n\n## Metadata\n\n"
+        "- cost_model: reconciliation\n\n"
+        "- generated_at: 2026-12-05T00:00:00+00:00\n\n"
+        f"# report for {name}\n"
+    )
     return run
 
 
@@ -217,7 +227,212 @@ def test_seed_mismatch_discloses_unknown_coverage(tmp_path):
     out = tmp_path / "payload"
     publish.build_payload(out, per_domain=20, artifacts=artifacts)
     card = (out / "README.md").read_text(encoding="utf-8")
-    assert "is not the shipped eval split" in card
+    assert "records suite seed 2024, not the shipped eval seed 7" in card
+    assert "coverage of the 60 rows" in card
+
+
+def test_valid_n60_coverage_is_exact_stratified_domain_prefix(tmp_path):
+    """A valid 60-task run against the default 3,000-row payload covers rows
+    0-19, 1000-1019 and 2000-2019, not contiguous rows 0-59."""
+    artifacts = tmp_path / "artifacts"
+    _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=publish.EVAL_PER_DOMAIN, artifacts=artifacts)
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "covers 60 of the 3000 eval tasks" in card
+    assert "exactly 60/3000 (2.0%)" in card
+    assert "stratified per-domain prefix, not contiguous rows 0–59" in card
+    assert "zero-based rows 0–19 in the `reconciliation` block" in card
+    assert "zero-based rows 1000–1019 in the `payment_repair` block" in card
+    assert "zero-based rows 2000–2019 in the `settlement` block" in card
+    assert "covers only the first 60" not in card
+    assert "prefix subset `n_tasks=60`" not in card
+
+
+def test_missing_seed_at_full_count_has_unknown_coverage(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    for name in ("leaderboard.json", "runconfig.json"):
+        path = run / name
+        data = json.loads(path.read_text())
+        del data["seed"]
+        path.write_text(json.dumps(data))
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "does not record its suite seed" in card
+    assert "coverage of the 60 rows" in card
+    assert "is unknown" in card
+    assert "covers all 60 eval tasks" not in card
+    assert "zero-based rows" not in card
+
+
+def test_wrong_seed_at_full_count_has_unknown_coverage(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    _make_run(
+        artifacts,
+        "2026-12-05T003713-openai_compat-seed7-steps1",
+        "openai_compat",
+        seed=2024,
+        n_tasks=60,
+    )
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "records suite seed 2024, not the shipped eval seed 7" in card
+    assert "coverage of the 60 rows" in card
+    assert "is unknown" in card
+    assert "covers all 60 eval tasks" not in card
+    assert "zero-based rows" not in card
+
+
+def test_payload_independent_of_source_mtimes(tmp_path):
+    import os
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    publish.build_payload(first, per_domain=20, artifacts=artifacts)
+    # Make report.md much older than leaderboard.json and runconfig newer than
+    # both. This used to change the emitted file set even though no bytes did.
+    os.utime(run / "report.md", (1_000_000, 1_000_000))
+    os.utime(run / "leaderboard.json", (2_000_000, 2_000_000))
+    os.utime(run / "runconfig.json", (3_000_000, 3_000_000))
+    publish.build_payload(second, per_domain=20, artifacts=artifacts)
+
+    def tree(root: Path) -> dict:
+        return {
+            p.relative_to(root).as_posix(): p.read_bytes()
+            for p in sorted(root.rglob("*"))
+            if p.is_file()
+        }
+
+    assert tree(first) == tree(second)
+    assert (second / "results" / "report.md").read_bytes() == (run / "report.md").read_bytes()
+
+
+@pytest.mark.parametrize("missing", ["runconfig.json", "report.md"])
+def test_real_results_missing_provenance_file_fails_closed(tmp_path, missing):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / missing).unlink()
+    out = tmp_path / "payload"
+    with pytest.raises(ValueError, match="incomplete provenance"):
+        publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    assert not out.exists()
+
+
+def test_partial_runconfig_may_record_models_not_completed_in_leaderboard(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts,
+        "2026-12-05T003713-openai_compat-seed7-steps1",
+        "openai_compat",
+        n_tasks=60,
+        partial=True,
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["partial_note"] = "Run aborted before aborted-before-completion completed."
+    board_path.write_text(json.dumps(board))
+    config_path = run / "runconfig.json"
+    config = json.loads(config_path.read_text())
+    config["model_ids"] = ["real-model-a", "aborted-before-completion"]
+    config_path.write_text(json.dumps(config))
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    assert (out / "results" / "runconfig.json").exists()
+
+
+def test_real_results_mismatched_runconfig_fails_closed(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    config_path = run / "runconfig.json"
+    config = json.loads(config_path.read_text())
+    config["n_tasks"] = 3000
+    config_path.write_text(json.dumps(config))
+    out = tmp_path / "payload"
+    with pytest.raises(ValueError, match="provenance does not match"):
+        publish.build_payload(out, per_domain=20, artifacts=artifacts)
+    assert not out.exists()
+
+
+def test_explicit_nonexistent_run_dir_fails_before_output(tmp_path):
+    out = tmp_path / "payload"
+    with pytest.raises(ValueError, match="explicit run directory does not exist"):
+        publish.build_payload(
+            out,
+            per_domain=20,
+            artifacts=tmp_path / "artifacts",
+            run_dir=tmp_path / "typoed-run",
+        )
+    assert not out.exists()
+
+
+def test_explicit_run_dir_without_leaderboard_fails_before_output(tmp_path):
+    run = tmp_path / "empty-run"
+    run.mkdir()
+    out = tmp_path / "payload"
+    with pytest.raises(ValueError, match="has no leaderboard.json"):
+        publish.build_payload(out, per_domain=20, artifacts=tmp_path / "artifacts", run_dir=run)
+    assert not out.exists()
+
+
+def test_malformed_empty_newer_real_board_does_not_suppress_valid_partial(tmp_path):
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-05T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = malformed / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"] = []
+    board_path.write_text(json.dumps(board))
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+def test_empty_real_board_fails_loudly_rather_than_no_results(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"] = []
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError, match="has no model rows"):
+        publish.build_payload(tmp_path / "payload", per_domain=20, artifacts=artifacts)
+
+
+@pytest.mark.parametrize("bad_n_tasks", [0, -3, 61])
+def test_invalid_leaderboard_n_tasks_fails_validation(tmp_path, bad_n_tasks):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    for name in ("leaderboard.json", "runconfig.json"):
+        path = run / name
+        data = json.loads(path.read_text())
+        data["n_tasks"] = bad_n_tasks
+        path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="positive integer divisible by 3"):
+        publish.build_payload(tmp_path / "payload", per_domain=20, artifacts=artifacts)
 
 
 def test_discover_does_not_treat_missing_partial_as_complete(tmp_path):
@@ -289,6 +504,35 @@ def test_cli_rejects_non_positive_per_domain_before_replacing_output(tmp_path, p
     )
     assert result.returncode == 2
     assert "must be >= 1" in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def test_cli_explicit_nonexistent_run_dir_fails_before_replacing_output(tmp_path):
+    import subprocess
+
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "1",
+            "--run-dir",
+            str(tmp_path / "typoed-run"),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "explicit run directory does not exist" in result.stderr
     assert sentinel.read_text() == "keep me"
 
 

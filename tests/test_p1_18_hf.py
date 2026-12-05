@@ -349,17 +349,21 @@ def test_results_table_never_emits_a_per_pair_divergence_claim(tmp_path, models)
     assert "issue #18" in markdown
 
 
-def test_coverage_note_distinguishes_missing_from_zero_n_tasks():
+def test_coverage_note_distinguishes_missing_n_tasks_and_rejects_zero():
     missing = publish._coverage_note(
         {"runner": "openai_compat", "models": [{"model_id": "m"}]}, eval_task_count=1200
     )
     assert "unknown" in missing
-    zero = publish._coverage_note(
-        {"runner": "openai_compat", "models": [{"model_id": "m"}], "n_tasks": 0},
-        eval_task_count=1200,
-    )
-    assert "unknown" not in zero
-    assert "0" in zero
+    with pytest.raises(ValueError, match="positive integer divisible by 3"):
+        publish._coverage_note(
+            {
+                "runner": "openai_compat",
+                "models": [{"model_id": "m"}],
+                "n_tasks": 0,
+                "max_steps": 1,
+            },
+            eval_task_count=1200,
+        )
 
 
 def _real_row():

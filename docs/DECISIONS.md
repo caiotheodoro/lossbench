@@ -1333,3 +1333,48 @@ layout, or the input-validation rule after a real publication exists is a
 new dated entry. If the seed-7 artifact is ever superseded by a new
 pre-registered run, the discovery order picks the newer complete run
 automatically and the card must be re-inspected before upload.
+
+## D022 (2026-12-05): publication exactness corrective; no measurement change
+
+Written after adversarial verification of the D021 corrective. This entry
+covers publication mechanics only. It changes no seed, task, control, gate,
+endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or
+raw artifact byte.
+
+**Decisions.**
+
+1. A partial same-seed leaderboard's coverage must be described as the
+   stratified per-domain prefix actually scored: the first `n_tasks/3` rows
+   within each domain block, with exact concatenated-file row ranges and an
+   exact fraction. It must not be called a contiguous first-`n` subset. If
+   seed metadata is missing or differs from the shipped eval seed, coverage
+   of the shipped split is unknown even when the task count equals the row
+   count.
+2. Filesystem mtimes are not provenance. When a real results table is
+   rendered, `leaderboard.json`, `runconfig.json` and `report.md` are all
+   required. Publication fails closed before output generation if any is
+   missing, or if the runconfig/report content metadata does not match the
+   leaderboard. When all checks pass, all three files are copied
+   byte-for-byte.
+3. Leaderboard metadata used by publication arithmetic is validated:
+   `max_steps` must be exactly one; present `n_tasks` values must be
+   positive integers divisible by the domain count; present seeds and
+   trial counts must be integers; `partial` must be boolean when present,
+   and a partial leaderboard must carry its explanatory `partial_note`.
+   Malformed or empty real boards do not outrank publishable real boards in
+   discovery. An explicitly supplied missing run directory fails fast.
+4. Accepted residual, consciously documented rather than hidden: ordering
+   among equally publishable runs still uses the timestamp-prefixed run
+   directory name, and report matching uses the report's recorded
+   `generated_at` and `cost_model` because the report schema carries no
+   run-id field. The runconfig schema likewise carries no `generated_at`, so
+   its association with the report is transitive through leaderboard metadata
+   rather than a direct timestamp comparison. `--per-domain` remains a
+   validated test/debug override with
+   no separate semantic upper bound; the coherence check against leaderboard
+   `n_tasks` is the binding constraint.
+
+**Reversal.** A future report schema with a run-id field should match on it
+in addition to generation metadata. Any relaxation of the fail-closed
+three-file provenance rule after a real publication exists requires a new
+dated entry and exact weakening of the publication documentation.

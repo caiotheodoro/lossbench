@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -88,6 +89,158 @@ def _require_single_shot(data: dict) -> None:
         )
 
 
+def _is_int(value, *, minimum: int = 0) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
+
+
+def _validate_leaderboard_shape(data: dict) -> None:
+    """Validate metadata the card arithmetic depends on, before rendering it.
+
+    The publisher accepts historical artifacts with optional keys absent, but a
+    present key must mean exactly one thing. In particular coverage positions
+    are only well-defined when ``n_tasks`` is split evenly across domains.
+    """
+    _require_single_shot(data)
+    if "n_tasks" in data and (
+        not _is_int(data["n_tasks"], minimum=1) or data["n_tasks"] % len(DOMAINS) != 0
+    ):
+        raise ValueError(
+            f"leaderboard n_tasks={data['n_tasks']!r} is invalid: it must be a "
+            f"positive integer divisible by {len(DOMAINS)}"
+        )
+    if "seed" in data and data["seed"] is not None and not _is_int(data["seed"]):
+        raise ValueError(f"leaderboard seed={data['seed']!r} is not an integer")
+    if "trials" in data and not _is_int(data["trials"], minimum=1):
+        raise ValueError(f"leaderboard trials={data['trials']!r} must be a positive integer")
+    if "partial" in data and not isinstance(data["partial"], bool):
+        raise ValueError("leaderboard partial must be true or false when present")
+    if data.get("partial") is True and not isinstance(data.get("partial_note"), str):
+        raise ValueError(
+            "partial leaderboard must carry a partial_note explaining the incompleteness"
+        )
+    if "partial_note" in data and not isinstance(data["partial_note"], str):
+        raise ValueError("leaderboard partial_note must be a string when present")
+
+
+def _validate_results_rows(data: dict) -> None:
+    """Fail explicitly when a real-results table cannot be rendered exactly."""
+    _validate_leaderboard_shape(data)
+    if not isinstance(data.get("models"), list) or not data["models"]:
+        raise ValueError(
+            "leaderboard.json is marked openai_compat but has no model rows; "
+            "refusing to render the malformed measurement as a no-results card"
+        )
+    for key in ("cost_model", "generated_at"):
+        if key not in data:
+            raise ValueError(f"leaderboard.json does not record {key}")
+        if not isinstance(data[key], str) or not data[key].strip():
+            raise ValueError(f"leaderboard.json field {key} must be a non-empty string")
+    required = {"model_id", "severity_weighted_loss", "pass_at_1", "pass_k"}
+    numeric = {"severity_weighted_loss", "pass_at_1", "pass_k"}
+    for index, row in enumerate(data["models"]):
+        if not isinstance(row, dict) or not required <= set(row):
+            missing = sorted(required - set(row)) if isinstance(row, dict) else sorted(required)
+            raise ValueError(
+                f"leaderboard model row {index} is missing required fields: {missing}"
+            )
+        if not isinstance(row["model_id"], str) or not row["model_id"]:
+            raise ValueError(f"leaderboard model row {index} has an invalid model_id")
+        bad_numeric = [
+            key
+            for key in sorted(numeric)
+            if not isinstance(row[key], (int, float)) or isinstance(row[key], bool)
+        ]
+        if bad_numeric:
+            raise ValueError(
+                f"leaderboard model row {index} has non-numeric fields: {bad_numeric}"
+            )
+
+
+def _real_results_shape(data: dict | None) -> bool:
+    return bool(data and data.get("runner") == "openai_compat" and data.get("models"))
+
+
+def _publishable_real_measurement(data: dict) -> bool:
+    """Whether discovery may treat a board as a renderable real measurement."""
+    if not _real_results_shape(data) or not isinstance(data.get("models"), list):
+        return False
+    try:
+        _validate_results_rows(data)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_json_object(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not valid JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return value
+
+
+def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
+    """Require the three result files and content-match them to the board.
+
+    Filesystem mtimes are not provenance: they change under copies, checkouts
+    and archive extraction. The run configuration must agree with the scored
+    leaderboard on the run identity fields, and the immutable report must carry
+    the same generation timestamp and cost model. Anything else fails closed.
+    """
+    runconfig_path = leaderboard.parent / "runconfig.json"
+    report_path = leaderboard.parent / "report.md"
+    missing = [str(path.name) for path in (runconfig_path, report_path) if not path.exists()]
+    if missing:
+        raise ValueError(
+            "incomplete provenance for a real results table: missing "
+            + ", ".join(missing)
+            + "; refusing to publish the leaderboard"
+        )
+    runconfig = _read_json_object(runconfig_path)
+    mismatches = []
+    if "prompt_version" in runconfig and not _is_int(runconfig["prompt_version"], minimum=1):
+        mismatches.append(
+            f"prompt_version: runconfig has {runconfig['prompt_version']!r}, "
+            "expected a positive integer"
+        )
+    if not isinstance(runconfig.get("model_ids"), list) or not all(
+        isinstance(model_id, str) and model_id for model_id in runconfig.get("model_ids", [])
+    ):
+        mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
+    for key in ("run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model"):
+        expected = leaderboard.parent.name if key == "run_id" else board.get(key)
+        if runconfig.get(key) != expected:
+            mismatches.append(
+                f"{key}: runconfig has {runconfig.get(key)!r}, expected {expected!r}"
+            )
+    config_model_ids = sorted(runconfig.get("model_ids", []))
+    board_model_ids = sorted(row["model_id"] for row in board["models"])
+    if board.get("partial") is True:
+        # A budget-aborted run records every requested model in runconfig but
+        # only completed models in the leaderboard. Its publishable rows must
+        # be a nonempty subset of the requested set, not an exact equality.
+        if not board_model_ids or not set(board_model_ids) <= set(config_model_ids):
+            mismatches.append(
+                "partial leaderboard model rows are not a subset of runconfig model_ids"
+            )
+    elif config_model_ids != board_model_ids:
+        mismatches.append("model_ids do not match the leaderboard model rows")
+    report_text = report_path.read_text(encoding="utf-8")
+    generated = re.search(r"(?m)^- generated_at:\s*(\S+)\s*$", report_text)
+    cost_model = re.search(r"(?m)^- cost_model:\s*(\S+)\s*$", report_text)
+    if not generated or generated.group(1) != board["generated_at"]:
+        mismatches.append("report.md generated_at does not match leaderboard.json")
+    if not cost_model or cost_model.group(1) != board["cost_model"]:
+        mismatches.append("report.md cost_model does not match leaderboard.json")
+    if mismatches:
+        raise ValueError(
+            "result provenance does not match leaderboard.json: " + "; ".join(mismatches)
+        )
+    return runconfig
+
+
 def _results_table(leaderboard: Path) -> tuple[str, str]:
     """Render the results table and its provenance line from a real run.
 
@@ -97,15 +250,15 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
     """
     if not leaderboard.exists():
         return ("No model results published for this revision yet.", "")
-    data = json.loads(leaderboard.read_text(encoding="utf-8"))
-    if data.get("runner") != "openai_compat" or not data.get("models"):
+    data = _read_json_object(leaderboard)
+    if data.get("runner") != "openai_compat":
         return (
             "No model results published for this revision yet. The only local "
             "run used the gold-keyed stub runner, which scores every model "
             "perfectly by construction.",
             "",
         )
-    _require_single_shot(data)
+    _validate_results_rows(data)
     rows = sorted(data["models"], key=lambda r: r["severity_weighted_loss"])
     # Only render columns every row actually carries. A run that was stopped
     # before the summary was written has no ECE or parse rate, and printing
@@ -244,10 +397,12 @@ def _partial_label(data: dict) -> str:
 
 
 def _coverage_note(data: dict | None, eval_task_count: int) -> str:
-    """Disclose how much of the shipped eval split the leaderboard actually covers.
+    """Disclose exactly which shipped eval rows the leaderboard covers.
 
-    The published leaderboard is scored on a prefix subset of the eval split,
-    not the whole thing, so the card has to say so out loud.
+    Both the runner and this publisher concatenate one block per domain. A
+    smaller valid run is therefore a stratified prefix *within each domain
+    block*, never a contiguous first-``n`` prefix of the concatenated file.
+    Missing or wrong seed metadata makes even that positional identity unknown.
     """
     # Mirror _results_table's own gate: a stub run (gold-keyed, every model
     # scores perfectly by construction) is not a result either, and must not
@@ -267,32 +422,55 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
             f"{eval_task_count} shipped eval tasks it was scored on. Treat its "
             "coverage as unknown."
         )
-    if n == 0:
-        return (
-            f"The published leaderboard was scored on 0 of the "
-            f"{eval_task_count} shipped eval tasks."
+    _validate_leaderboard_shape(data)
+    if n > eval_task_count:
+        raise ValueError(
+            f"leaderboard n_tasks={n} exceeds the shipped eval task count "
+            f"{eval_task_count}; coverage cannot be established"
         )
-    _require_single_shot(data)
+
     per_domain = n // len(DOMAINS)
-    pct = 100 * n / eval_task_count if eval_task_count else 0
-    if n == eval_task_count and data.get("seed") == EVAL_SEED:
+    seed = data.get("seed")
+    run_description = (
+        f"`n_tasks={n}` ({per_domain}/domain), seed "
+        f"{seed if seed is not None else 'not recorded'}, trials {data.get('trials', 1)}, "
+        f"`max_steps={data['max_steps']}`, `partial: {_partial_label(data)}`"
+    )
+    if seed != EVAL_SEED:
+        seed_text = (
+            "does not record its suite seed"
+            if seed is None
+            else f"records suite seed {seed}, not the shipped eval seed {EVAL_SEED}"
+        )
+        lines = [
+            f"The published leaderboard {seed_text}. It was scored on {n} tasks "
+            f"({run_description}), but its coverage of the {eval_task_count} rows "
+            "that ship in `data/eval.jsonl` is unknown: no positional coverage "
+            "claim is established by this artifact."
+        ]
+    elif n == eval_task_count:
         lines = [
             f"The published leaderboard covers all {eval_task_count} eval tasks "
-            f"that ship in `data/eval.jsonl`: `n_tasks={n}` ({per_domain}/domain), "
-            f"seed {data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
-            f"`max_steps={data['max_steps']}`, `partial: "
-            f"{_partial_label(data)}`."
+            f"that ship in `data/eval.jsonl`: {run_description}."
         ]
     else:
+        shipped_per_domain = eval_task_count // len(DOMAINS)
+        ranges = []
+        for index, domain in enumerate(DOMAINS):
+            start = index * shipped_per_domain
+            end = start + per_domain - 1
+            ranges.append(f"zero-based rows {start}–{end} in the `{domain}` block")
+        pct = 100 * n / eval_task_count
+        pct_text = "<0.1%" if pct < 0.1 else f"{pct:.1f}%"
         lines = [
-            f"The published leaderboard covers only the first {n} of the "
-            f"{eval_task_count} eval tasks that ship in `data/eval.jsonl` "
-            f"(~{pct:.0f}%). It is the prefix subset "
-            f"`n_tasks={n}` ({per_domain}/domain), seed "
-            f"{data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
-            f"`max_steps={data['max_steps']}`, `partial: "
-            f"{_partial_label(data)}`. The remaining eval tasks "
-            "have no published scores.",
+            f"The published leaderboard covers {n} of the {eval_task_count} eval "
+            f"tasks that ship in `data/eval.jsonl` — exactly {n}/{eval_task_count} "
+            f"({pct_text}). It is a stratified per-domain prefix, not contiguous "
+            f"rows 0–{n - 1} of the concatenated file: "
+            + "; ".join(ranges)
+            + f". Within each domain block these are rows 0–{per_domain - 1}. "
+            f"Run metadata: {run_description}. Every other eval task has no "
+            "published scores."
         ]
     if data.get("partial_note"):
         lines.append(f"Run note, verbatim: “{data['partial_note']}”")
@@ -323,12 +501,16 @@ def discover_run_dir(artifacts: Path) -> Path | None:
         # leaderboard.json is the scored artifact of record. runconfig.json
         # is provenance metadata and must not promote or demote a run when it
         # disagrees with the leaderboard. Likewise, a missing `partial` key is
-        # unknown rather than false, so it is never ranked as complete.
+        # unknown rather than false, so it is never ranked as complete. A
+        # malformed openai-compat board is not allowed to suppress an older
+        # board that can actually be rendered.
         runner = board.get("runner") or ""
+        publishable = runner == "openai_compat" and _publishable_real_measurement(board)
         rank = (
-            0 if runner == "openai_compat" and board.get("partial") is False
-            else 1 if runner == "openai_compat"
-            else 2
+            0 if publishable and board.get("partial") is False
+            else 1 if publishable
+            else 2 if runner == "openai_compat"
+            else 3
         )
         candidates.append((rank, child))
     if not candidates:
@@ -341,14 +523,25 @@ def discover_run_dir(artifacts: Path) -> Path | None:
 
 
 def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | None = None) -> None:
-    """Reject an incoherent leaderboard/eval-size pairing without writing output."""
+    """Reject an incoherent or unprovenanced leaderboard pairing before output."""
+    if run_dir is not None:
+        if not run_dir.is_dir():
+            raise ValueError(f"explicit run directory does not exist: {run_dir}")
+        if not (run_dir / "leaderboard.json").exists():
+            raise ValueError(
+                f"explicit run directory has no leaderboard.json: {run_dir}; "
+                "refusing to silently publish a no-results payload"
+            )
     selected = run_dir if run_dir is not None else discover_run_dir(artifacts)
     leaderboard = (
         (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
     )
     if not leaderboard.exists():
         return
-    board_data = json.loads(leaderboard.read_text(encoding="utf-8"))
+    board_data = _read_json_object(leaderboard)
+    if board_data.get("runner") == "openai_compat":
+        _validate_results_rows(board_data)
+        _require_matching_provenance(leaderboard, board_data)
     eval_task_count = per_domain * len(DOMAINS)
     if board_data.get("n_tasks") is not None and board_data["n_tasks"] > eval_task_count:
         raise ValueError(
@@ -377,15 +570,14 @@ def build_payload(
         (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
     )
     results_table, generated_at = _results_table(leaderboard)
-    board_data = (
-        json.loads(leaderboard.read_text(encoding="utf-8"))
-        if leaderboard.exists()
-        else None
-    )
+    board_data = _read_json_object(leaderboard) if leaderboard.exists() else None
     runconfig = {}
-    runconfig_path = (selected / "runconfig.json") if selected is not None else None
-    if runconfig_path is not None and runconfig_path.exists():
-        runconfig = json.loads(runconfig_path.read_text(encoding="utf-8"))
+    runconfig_path = leaderboard.parent / "runconfig.json"
+    report_path = leaderboard.parent / "report.md"
+    if generated_at:
+        # Fail closed before creating any output if the three-file provenance
+        # set is absent or does not match the scored leaderboard by content.
+        runconfig = _require_matching_provenance(leaderboard, board_data)
     exporter = _load_exporter()
     (out / "data").mkdir(parents=True, exist_ok=True)
 
@@ -414,12 +606,6 @@ def build_payload(
     )
 
     coverage_note = _coverage_note(board_data, len(eval_tasks))
-    if board_data and board_data.get("seed") is not None and board_data.get("seed") != EVAL_SEED:
-        coverage_note += (
-            f"\n\nThe leaderboard was scored on suite seed {board_data['seed']}, "
-            f"which is not the shipped eval split (seed {EVAL_SEED}); treat its "
-            "coverage of the shipped tasks as unknown."
-        )
     if runconfig.get("prompt_version", 1) >= 2 and generated_at:
         # report.md is the immutable historical artifact of its run and is
         # shipped byte-for-byte. Runs before the version-aware fix in
@@ -438,14 +624,10 @@ def build_payload(
     if generated_at:
         (out / "results").mkdir(exist_ok=True)
         shutil.copyfile(leaderboard, out / "results" / "leaderboard.json")
-        if runconfig_path is not None and runconfig_path.exists():
-            shutil.copyfile(runconfig_path, out / "results" / "runconfig.json")
-        # report.md is only shipped when it belongs to the same run. A
-        # stopped run leaves the previous report in place, and the last one
-        # written here was a stub whose losses are all 0.0000.
-        report = leaderboard.parent / "report.md"
-        if report.exists() and report.stat().st_mtime >= leaderboard.stat().st_mtime:
-            shutil.copyfile(report, out / "results" / "report.md")
+        shutil.copyfile(runconfig_path, out / "results" / "runconfig.json")
+        # report.md is shipped only after its generated_at/cost_model metadata
+        # has matched this leaderboard; filesystem mtimes play no role.
+        shutil.copyfile(report_path, out / "results" / "report.md")
 
     weights = {
         cm: {band: load_cost_profile(cm).cost(Severity(band)) for band in SEVERITY_BANDS}

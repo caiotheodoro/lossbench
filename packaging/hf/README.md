@@ -31,10 +31,12 @@ work: the PyPI `packaging` package shadows this directory on module
 resolution, and giving this directory an `__init__.py` would shadow the real
 `packaging` for everything else run from the repo root.
 
-`--per-domain` is a bounded test/debug size override, not a mechanism for
+`--per-domain` is a validated test/debug size override, not a mechanism for
 pairing a full-size leaderboard with a smaller eval split. It must be at
 least 1, and the build refuses before writing the payload when the selected
 leaderboard's `n_tasks` exceeds the number of eval rows that would ship.
+It has no semantic upper bound beyond that coherence check; do not use it as
+evidence of a full-size publication.
 
 `publish.py`:
 
@@ -44,16 +46,23 @@ leaderboard's `n_tasks` exceeds the number of eval rows that would ship.
    suite the pre-registered seed-7 measurement was scored on.
 2. Refuses to upload unless train/eval signature overlap is exactly 0.0.
 3. Discovers the run to render by scanning `artifacts/<run_id>/`
-   subdirectories, preferring the most recent **complete real-inference**
-   run (`runner: openai_compat`, `partial: false`) over partial runs, stubs
-   and replays. `--run-dir` overrides the choice. A stub run is never
-   rendered as results: it is gold-keyed by task id, so the card says no
-   results are published instead of showing a table.
-4. Copies the run's `leaderboard.json`, `runconfig.json` and `report.md`
-   into `results/` byte-for-byte. The archived `report.md` is the immutable
-   historical artifact of its run; where its honest-limits text predates a
-   correction, the card carries a dated erratum next to the table rather
-   than editing the artifact.
+   subdirectories, preferring the most recent **complete publishable
+   real-inference** run (`runner: openai_compat`, `partial: false`, valid
+   single-shot metadata and nonempty model rows) over partial runs, malformed
+   real boards, stubs and replays. `--run-dir` overrides the choice, but an
+   explicit directory that does not exist or lacks `leaderboard.json` fails
+   fast rather than silently producing a no-results payload. A stub run is
+   never rendered as results: it is gold-keyed by task id, so the card says
+   no results are published instead of showing a table.
+4. Requires the run's `leaderboard.json`, `runconfig.json` and `report.md`
+   whenever a real results table is rendered, content-matches their run
+   metadata (`run_id`, seed, task count, trials, step count, cost model,
+   model ids and report generation metadata), and copies all three into
+   `results/` byte-for-byte. Missing or mismatched provenance fails closed
+   before output generation; filesystem mtimes are not used. The archived
+   `report.md` is the immutable historical artifact of its run; where its
+   honest-limits text predates a correction, the card carries a dated
+   erratum next to the table rather than editing the artifact.
 5. Emits no `eval.yaml`. The only manifest shape this repo can produce is
    the shape the Hub rejects at push-time validation, and the schema the Hub
    wants needs `lossbench` added to HF's `evaluation_framework` enum first
@@ -101,9 +110,11 @@ uv run python packaging/hf/publish.py --dry-run   # inspect /tmp/lossbench-hf
 uv run python packaging/hf/publish.py             # uploads; needs hf auth login
 ```
 
-The payload is byte-deterministic for a fixed code revision and artifact set
-(`tests/test_publication.py::test_build_payload_is_byte_deterministic`), so
-what the dry run shows is what the upload writes.
+The payload is byte-deterministic for a fixed code revision and artifact
+byte set, independent of source filesystem mtimes
+(`tests/test_publication.py::test_build_payload_is_byte_deterministic` and
+`test_payload_independent_of_source_mtimes`), so what the dry run shows is
+what the upload writes.
 
 ## Versioned releases
 

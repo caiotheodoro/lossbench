@@ -40,6 +40,21 @@ All notable changes to this project are documented here. The format is based on
   three shipped result files are tested byte-for-byte against their source.
   `make lint` now covers `scripts/` and `packaging/` as well as `src/` and
   `tests/`.
+- **Round-13 corrective exactness.** Partial-run coverage now identifies the
+  actual stratified per-domain row ranges rather than falsely calling them a
+  contiguous first-`n` prefix, uses exact fractions rather than rounded-only
+  percentages, and marks missing/wrong-seed coverage unknown even when the
+  task count equals the shipped row count. Real-results publication now
+  requires all three provenance files, content-matches them to the
+  leaderboard, and never uses filesystem mtimes; missing or mismatched
+  provenance fails before output generation. Leaderboard shape metadata is
+  validated, an explicit missing `--run-dir` fails fast, and a malformed
+  empty newer real board cannot suppress an older publishable one. Accepted
+  residual: ordering among equally publishable runs still uses the
+  timestamp-prefixed directory name, and report matching uses its recorded
+  `generated_at`/`cost_model` because the report schema has no run-id field;
+  runconfig has no `generated_at`, so its report association is transitive
+  through leaderboard metadata rather than a direct timestamp comparison.
 - **Generated-report correction.** The honest-limits line "the reconciliation
   prompt does not state every rule its verifier applies" is emitted for
   prompt version 1 runs only; version 2 states the rules. The regenerable
