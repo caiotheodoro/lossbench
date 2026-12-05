@@ -164,6 +164,24 @@ def _validate_nonnegative(
 _RATE_COMPARE_TOLERANCE = 1e-12
 
 
+def _validate_fraction_grid(row: dict, index: int, key: str, denominator: int, unit: str) -> None:
+    """Require a complete-run rate to be a count over its declared denominator.
+
+    Rates are emitted as binary floats, so this is a small numerical tolerance
+    around an integer count, not exact decimal equality. Partial/interrupted
+    boards skip this check because their completed denominator is ambiguous.
+    """
+    value = row.get(key)
+    if value is None:
+        return
+    scaled = float(value) * denominator
+    if abs(scaled - round(scaled)) > 1e-8:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible: {key}="
+            f"{float(value):.12g} is not a count over {denominator} {unit}"
+        )
+
+
 def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
     """Reject rows whose rates cannot describe one trial-outcome measurement.
 
@@ -206,27 +224,65 @@ def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
         )
 
     # The card prints an absent trials key as one trial, so absent metadata is
-    # held to the same single-trial coherence contract as explicit trials=1.
-    if data.get("trials", 1) != 1:
-        return
-    if abs(pass_at_1 - pass_k) > _RATE_COMPARE_TOLERANCE:
-        raise ValueError(
-            f"leaderboard model row {index} is jointly impossible for trials=1: "
-            f"pass_at_1={pass_at_1:.12g} differs from pass_k={pass_k:.12g}, "
-            "but both are the same single-trial quantity"
-        )
-    if pass_at_k is not None and abs(pass_at_1 - float(pass_at_k)) > _RATE_COMPARE_TOLERANCE:
-        raise ValueError(
-            f"leaderboard model row {index} is jointly impossible for trials=1: "
-            f"pass_at_1={pass_at_1:.12g} differs from pass_at_k="
-            f"{float(pass_at_k):.12g}, but both are the same single-trial quantity"
-        )
-    if parse_rate is not None and pass_at_1 > float(parse_rate) + _RATE_COMPARE_TOLERANCE:
+    # held to the same coherence contract as explicit trials=1. In multi-trial
+    # runs there is no equality, but the subset/counting inequalities still
+    # hold: pass@1 contributes at least pass_at_1*n_tasks parsed outcomes, pass^k
+    # contributes at least trials*pass_k*n_tasks, and pass@k contributes at least
+    # pass_at_k*n_tasks. parse_rate is over all trials*n_tasks outcomes.
+    trials = data.get("trials", 1)
+    if trials == 1:
+        if abs(pass_at_1 - pass_k) > _RATE_COMPARE_TOLERANCE:
+            raise ValueError(
+                f"leaderboard model row {index} is jointly impossible for trials=1: "
+                f"pass_at_1={pass_at_1:.12g} differs from pass_k={pass_k:.12g}, "
+                "but both are the same single-trial quantity"
+            )
+        if pass_at_k is not None and abs(pass_at_1 - float(pass_at_k)) > _RATE_COMPARE_TOLERANCE:
+            raise ValueError(
+                f"leaderboard model row {index} is jointly impossible for trials=1: "
+                f"pass_at_1={pass_at_1:.12g} differs from pass_at_k="
+                f"{float(pass_at_k):.12g}, but both are the same single-trial quantity"
+            )
+    if (
+        parse_rate is not None
+        and trials == 1
+        and pass_at_1 > float(parse_rate) + _RATE_COMPARE_TOLERANCE
+    ):
         raise ValueError(
             f"leaderboard model row {index} is jointly impossible for trials=1: "
             f"pass_at_1={pass_at_1:.12g} exceeds parse_rate={float(parse_rate):.12g}, "
             "but a successful single-shot outcome must parse"
         )
+    if parse_rate is not None:
+        minimum_parsed = max(
+            pass_at_1 / trials,
+            pass_k,
+            (float(pass_at_k) / trials) if pass_at_k is not None else 0.0,
+        )
+        if minimum_parsed > float(parse_rate) + _RATE_COMPARE_TOLERANCE:
+            raise ValueError(
+                f"leaderboard model row {index} is jointly impossible: successful "
+                f"trial outcomes require parse_rate >= {minimum_parsed:.12g}, "
+                f"but parse_rate={float(parse_rate):.12g}; for trials=1 a successful "
+                "single-shot outcome must parse"
+            )
+
+    if data.get("max_steps") == 1 and row.get("retry_assisted_pass") is not None:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible: retry_assisted_pass "
+            "is numeric even though max_steps=1 has no retry-assisted measurement"
+        )
+
+    # Complete-run pass rates are task counts and parse/error rates are trial
+    # counts. Interrupted partial boards are exempt because their completed
+    # denominator is not recoverable from the leaderboard metadata alone.
+    if data.get("partial") is False and isinstance(data.get("n_tasks"), int):
+        n_tasks = data["n_tasks"]
+        for key in ("pass_at_1", "pass_k", "pass_at_k", "retry_assisted_pass"):
+            _validate_fraction_grid(row, index, key, n_tasks, "tasks")
+        trial_denominator = n_tasks * trials
+        for key in ("parse_rate", "error_rate"):
+            _validate_fraction_grid(row, index, key, trial_denominator, "trial outcomes")
 
 
 def _validate_results_rows(data: dict) -> None:
@@ -476,7 +532,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
     stub run is gold-keyed by task id and every model scores perfectly by
     construction. Those numbers are not model results and must never ship.
     """
-    if not leaderboard.exists():
+    if not leaderboard.exists() and not os.path.lexists(leaderboard):
         return ("No model results published for this revision yet.", "")
     data = _read_json_object(leaderboard)
     if data.get("runner") != "openai_compat":
@@ -822,7 +878,7 @@ def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | Non
     leaderboard = (
         (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
     )
-    if not leaderboard.exists():
+    if not leaderboard.exists() and not os.path.lexists(leaderboard):
         return
     board_data = _read_json_object(leaderboard)
     if board_data.get("runner") == "openai_compat":
@@ -856,7 +912,11 @@ def _build_payload_into(
         (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
     )
     results_table, generated_at = _results_table(leaderboard)
-    board_data = _read_json_object(leaderboard) if leaderboard.exists() else None
+    board_data = (
+        _read_json_object(leaderboard)
+        if leaderboard.exists() or os.path.lexists(leaderboard)
+        else None
+    )
     runconfig = {}
     runconfig_path = leaderboard.parent / "runconfig.json"
     report_path = leaderboard.parent / "report.md"

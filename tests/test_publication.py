@@ -904,6 +904,81 @@ def test_cli_directory_leaderboard_fails_without_traceback_or_replacement(tmp_pa
     assert sentinel.read_text() == "keep me"
 
 
+def test_cli_dangling_leaderboard_symlink_fails_without_traceback_or_replacement(tmp_path):
+    """A malformed selected leaderboard cannot become a silent no-results payload."""
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / "leaderboard.json").unlink()
+    (run / "leaderboard.json").symlink_to("absent-target")
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "leaderboard.json is missing or is not a regular readable file" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def test_cli_symlink_loop_leaderboard_fails_without_traceback_or_replacement(tmp_path):
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / "leaderboard.json").unlink()
+    (run / "leaderboard.json").symlink_to("leaderboard.json")
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "leaderboard.json" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
 def test_cli_directory_provenance_fails_without_traceback_or_replacement(tmp_path):
     """With no older valid board, malformed provenance is a controlled CLI error."""
     import subprocess
@@ -1031,6 +1106,57 @@ def test_joint_metric_validation_accepts_coherent_multi_trial_ordering(tmp_path)
         },
         trials=3,
     )
+    table, _generated_at = publish._results_table(board_path)
+    assert "real-model-a" in table
+
+
+def test_joint_metric_validation_rejects_impossible_multi_trial_parse_rate(tmp_path):
+    """Positive passes over two trials cannot coexist with zero parsed trials."""
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(
+        run,
+        {
+            "pass_at_1": 0.5,
+            "pass_at_k": 0.8,
+            "pass_k": 0.2,
+            "parse_rate": 0.0,
+            "error_rate": 0.0,
+        },
+        trials=2,
+    )
+    with pytest.raises(ValueError, match="successful trial outcomes require parse_rate"):
+        publish._results_table(board_path)
+
+
+def test_joint_metric_validation_rejects_numeric_retry_metric_in_single_shot(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(run, {"retry_assisted_pass": 0.6})
+    with pytest.raises(ValueError, match="no retry-assisted measurement"):
+        publish._results_table(board_path)
+
+
+def test_joint_metric_validation_rejects_impossible_task_fraction_granularity(tmp_path):
+    """A complete three-task run cannot have exactly one half of its tasks passing."""
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts, n_tasks=3)
+    board_path = _rewrite_single_row(run, {"pass_at_1": 0.5, "pass_k": 0.5, "pass_at_k": 0.5})
+    with pytest.raises(ValueError, match="not a count over 3 tasks"):
+        publish._results_table(board_path)
+
+
+def test_joint_metric_validation_skips_fraction_grid_for_partial_runs(tmp_path):
+    """Interrupted boards have ambiguous completed denominators and are not overfit."""
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts,
+        "2026-12-05T003713-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=3,
+    )
+    board_path = _rewrite_single_row(run, {"pass_at_1": 0.5, "pass_k": 0.5, "pass_at_k": 0.5})
     table, _generated_at = publish._results_table(board_path)
     assert "real-model-a" in table
 
