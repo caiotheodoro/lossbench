@@ -1242,3 +1242,47 @@ The generation ran from 2026-12-03 22:55 UTC to 2026-12-05 00:31 UTC on the shar
 **Replacement of the stale checkpoint pointer (verifier finding F6).** The temporary `/tmp/lb-r6/seed7/` checkpoint is no longer the evidence reference. The committed references are the canonical artifact, the local-evidence mirror, and the repeat-check directory named above. The generation caches are committed in the local-evidence mirror in the same server-cache format already used for repeat evidence; together with the completions and call logs they are the audit surface. The scratch copies may be deleted with the VM without loss of the evidence chain.
 
 **Reversal.** A different model pair, another suite seed, repeated generations, or stronger models are new measurements. They can supersede the scientific picture but cannot alter what this run measured.
+
+## D017 (2026-12-05): bounded vNext hidden-state construct-validity extension, before any model run
+
+Written before any model inference on the extension it governs. This is a new bounded protocol, not an amendment to D005 and not a reinterpretation of the seed-7 result. D016 remains the only pre-registered real-model H1 measurement and remains `not_observed`; nothing in this entry hides, weakens or replaces that negative result.
+
+**Reason.** The seed-7 validity annex measured a cheap signal-to-answer lookup table passing 0.735, above both local models, while the rule oracle reached 1.0. That is direct evidence that the canonical suite can be solved largely by explicit-rule/table lookup. The highest-weighted construct defect is therefore not another model run on the same suite; it is a smaller extension that first proves its trivial floors are low.
+
+**Decision.** `docs/VNEXT-HIDDEN-STATE.md` fixes a bounded v0 protocol: noisy witness evidence over a multi-step payment state, non-trivial reconstruction/reconciliation, no explicit signal-to-answer key in the input state, fixed train/evaluation seeds, fixed schema-only/modal/explicit-lookup/naive-latest/oracle controls, fixed gates, exact discrete power calculations, and exact control-cost accounting. The floor measurement uses no model inference. A model pilot may be considered only after those gates are measured and reported.
+
+**Scope.** The v0 measurement is synthetic and verifier-as-oracle. It is construct-validity evidence about susceptibility to trivial lookup, not external financial validity, not human agreement, and not H1 evidence. It is not integrated into `DOMAINS`, `scripts.full_run`, the D005 seed-7 suite, or the H1 decision rule.
+
+**Reversal.** A generator, control, seed, sample-size, endpoint, power-rule or threshold change after the corresponding measurement is seen requires a new dated entry and post-hoc labelling of the affected comparison. Failure of a preregistered floor gate is a reportable result, not something to tune away silently.
+
+## D018 (2026-12-05): outcome of the D017 hidden-state floor measurement; no protocol change
+
+Written after the control-only measurement fixed in D017 was run. This entry records the outcome; it changes no seed, task, control, gate, endpoint, power rule, scorer, H1 rule or D016 interpretation.
+
+**What ran.** `experiments/vnext_hidden/measure_floors.py` generated the fixed train/evaluation split and scored the five registered deterministic controls. No model inference was run. The committed artifact is `experiments/vnext_hidden/results/floor_measurement_v0.json`. Its recorded measurement revision is `483e4482e1c19ab6a216278579d226584273241d`, clean at measurement time, and that revision is an ancestor of the commit carrying this entry.
+
+**Observed control result.** On the fixed 600 evaluation tasks (seeds 7001, 7002 and 7003; 200 each): `schema_only` passed 0/600, train-fitted `modal_constant` 60/600 (0.1000), `explicit_lookup` 172/600 (0.2867, exact upper 95% binomial bound 0.3186065030), `naive_latest` 318/600 (0.5300), and `evidence_oracle` 600/600 (1.0000). The strongest non-oracle trivial control is `explicit_lookup`. All four D017 gates pass: no explicit answer keys in input states, zero train/evaluation exact state or prompt overlap, oracle ceiling at least 0.98, every trivial control below 0.45 with exact upper 95% bound below 0.50, and oracle minus `naive_latest` at least 0.10.
+
+**Power and cost recorded before any model run.** At n=600 against the 0.2867 floor, the registered exact McNemar planning enumeration under independent Bernoulli correctness gives minimum model pass rates of 0.364 for power 0.80 and 0.377 for power 0.90 on the fixed 0.001 grid. The independence assumption is a planning assumption only. Observed measurement cost was 0 model calls, 0 model tokens, 0 GPU-seconds, 0 USD, 0 human labels, 8.223404066 wall seconds and 8.190761712 process CPU-seconds on the shared VM. Prompt byte/whitespace summaries are exact in the artifact. The artifact's future local-model cost figures are estimates only and are marked as such.
+
+**Interpretation boundary.** The extension is evidence that the specific explicit-signal lookup defeat does not transfer trivially to this hidden-state v0 surface. It is still synthetic and self-oracled; the perfect oracle is a consistency ceiling, not independent label validation. Its richer output contract means its pass rates are not numerically comparable with the canonical seed-7 pass rates. It does not support H1 and does not erase the seed-7 result: D016 remains `not_observed`, with both measured models below the canonical cheap lookup comparator.
+
+**Reversal.** Any change to the generator, controls, fixed seeds, output contract, gates, model-pilot endpoint or power rule after this measurement is a new measurement and needs its own dated entry. Failure to preserve that boundary invalidates the preregistered reading of this floor result.
+
+## D019 (2026-12-05): secondary noise-comparator power reading for the v0 pilot, post hoc but before any model run
+
+Written after the D018 floor measurement was seen and after a scratch calculation showed the numerical consequence of using `naive_latest` as the comparator. It is therefore **post hoc** relative to the v0 floor measurement. It is still before any model inference on the hidden-state extension. It changes no measured control rate, gate, seed or primary D017 endpoint.
+
+**Issue.** D017 fixed the primary future power endpoint against the strongest non-oracle *trivial* control (`explicit_lookup`). D018 measured `naive_latest` at 0.5300. That control is not a pure lookup arm because it performs multi-step state updating, but it is still a small deterministic comparator and is stronger than the trivial floor. A future model that beats 0.2867 while losing to 0.5300 would not be strong evidence of useful hidden-state reconciliation.
+
+**Decision.** The v0 artifact must carry a clearly labelled secondary power block for `naive_latest` alongside the primary explicit-lookup block, using the same exact McNemar enumeration and independence planning assumption. A future pilot report must present both comparisons. Beating the explicit lookup floor is necessary for the narrow anti-trivial-lookup reading; beating `naive_latest` is necessary before describing the model as reconstructing noisy multi-step state better than the shallow deterministic comparator. Neither comparison is an H1 test.
+
+**Post-hoc status.** Because this sharpening was written after the control measurement, the secondary power numbers are post hoc planning evidence. They are nevertheless fixed here before any model result exists. Any later change to this comparator rule requires another dated entry.
+
+## D020 (2026-12-05): regeneration of the v0 floor artifact for the D019 secondary power block
+
+Written after D019 and before any model inference. The floor artifact was regenerated once to add the secondary noise-comparator power calculations required by D019. The generator, tasks, controls, gates, primary endpoint and all measured control outcomes are unchanged. The regeneration is a provenance update, not a new control measurement and not a model result.
+
+The artifact now records measurement revision `5e41d096e000a24723de21d91f231ffcdfca7758`, clean at measurement time. Its observed process cost for the regenerated measurement was 15.943521711 wall seconds and 15.374044877 CPU-seconds on the shared VM; the increase over D018 is the added exact secondary power enumeration. D018's control outcomes remain exact: `schema_only` 0/600, `modal_constant` 60/600, `explicit_lookup` 172/600, `naive_latest` 318/600, `evidence_oracle` 600/600, all gates passing.
+
+The secondary block is post hoc relative to the floor measurement as D019 states. Against `naive_latest` at 0.5300, the exact independent-Bernoulli McNemar planning enumeration at n=600 gives minimum model pass rates of 0.612 for power 0.80 and 0.625 for power 0.90 on the fixed 0.001 grid. This sharpens interpretation but does not alter the primary D017 endpoint or make the extension H1 evidence.

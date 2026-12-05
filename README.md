@@ -157,6 +157,18 @@ the instrument detects a rank flip when one is built in
 (`tests/test_bootstrap.py`). See `docs/CLAIMS.md` and `docs/DECISIONS.md`
 D016.
 
+That lookup-table defeat is now being made interpretable rather than hidden:
+D017 registered a bounded hidden-state v0 extension with noisy witness
+evidence, multi-step amendment reconstruction and consensus reconciliation.
+Its control-only measurement (`experiments/vnext_hidden/results/floor_measurement_v0.json`,
+600 fixed synthetic tasks, zero model calls) passes all four registered
+gates: the strongest trivial lookup/shallow-copy control passes 0.2867, the
+train-fitted constant 0.1000, schema-only 0.0000, noise-blind latest-write
+reading 0.5300, and the self-oracle ceiling 1.0000. This is not H1 evidence
+and does not change D016; it is a synthetic construct-validity floor for the
+next benchmark revision. See `experiments/vnext_hidden/README.md` and C18 in
+`docs/CLAIMS.md`.
+
 ## License
 
 Apache 2.0. See `LICENSE`.
