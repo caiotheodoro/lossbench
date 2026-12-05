@@ -50,6 +50,7 @@ def _make_run(
     seed: int = 7,
     n_tasks: int = 3000,
     prompt_version: int = 2,
+    runconfig_runner: str | None = None,
 ) -> Path:
     run = root / name
     run.mkdir(parents=True)
@@ -69,7 +70,13 @@ def _make_run(
         )
     )
     (run / "runconfig.json").write_text(
-        json.dumps({"run_id": name, "runner": runner, "prompt_version": prompt_version})
+        json.dumps(
+            {
+                "run_id": name,
+                "runner": runconfig_runner or runner,
+                "prompt_version": prompt_version,
+            }
+        )
     )
     (run / "report.md").write_text(f"# report for {name}\n")
     return run
@@ -101,7 +108,9 @@ def test_discover_empty_or_missing_artifacts(tmp_path):
 
 def test_build_payload_renders_real_results_from_nested_run(tmp_path):
     artifacts = tmp_path / "artifacts"
-    _make_run(artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat")
+    _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
     out = tmp_path / "payload"
     certificate = publish.build_payload(out, per_domain=20, artifacts=artifacts)
     assert certificate["valid"] is True
@@ -116,7 +125,9 @@ def test_build_payload_renders_real_results_from_nested_run(tmp_path):
 
 def test_build_payload_is_byte_deterministic(tmp_path):
     artifacts = tmp_path / "artifacts"
-    _make_run(artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat")
+    _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
     first = tmp_path / "first"
     second = tmp_path / "second"
     publish.build_payload(first, per_domain=20, artifacts=artifacts)
@@ -148,7 +159,9 @@ def test_payload_prompt_contract_is_prompt_v2(tmp_path):
 
 def test_card_never_carries_retracted_divergence_language(tmp_path):
     artifacts = tmp_path / "artifacts"
-    _make_run(artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat")
+    _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
     out = tmp_path / "payload"
     publish.build_payload(out, per_domain=20, artifacts=artifacts)
     card = (out / "README.md").read_text(encoding="utf-8")
@@ -187,21 +200,96 @@ def test_payload_against_committed_real_artifact(tmp_path, per_domain):
     assert certificate["valid"] is True
     assert certificate["eval_seed"] == 7
     assert certificate["train_seed"] == 101
-    # the shipped leaderboard is the committed artifact's, byte-for-byte
-    assert (out / "results" / "leaderboard.json").read_bytes() == (
-        discovered / "leaderboard.json"
-    ).read_bytes()
+    # the shipped result files are the committed artifact's, byte-for-byte
+    for name in ("leaderboard.json", "runconfig.json", "report.md"):
+        assert (out / "results" / name).read_bytes() == (discovered / name).read_bytes()
 
 
 def test_seed_mismatch_discloses_unknown_coverage(tmp_path):
     artifacts = tmp_path / "artifacts"
     _make_run(
-        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", seed=2024
+        artifacts,
+        "2026-12-05T003713-openai_compat-seed7-steps1",
+        "openai_compat",
+        seed=2024,
+        n_tasks=60,
     )
     out = tmp_path / "payload"
     publish.build_payload(out, per_domain=20, artifacts=artifacts)
     card = (out / "README.md").read_text(encoding="utf-8")
     assert "is not the shipped eval split" in card
+
+
+def test_discover_does_not_treat_missing_partial_as_complete(tmp_path):
+    complete = _make_run(tmp_path, "2026-12-04T000000-openai_compat-seed7-steps1", "openai_compat")
+    missing = _make_run(tmp_path, "2026-12-05T000000-openai_compat-seed7-steps1", "openai_compat")
+    board_path = missing / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    del board["partial"]
+    board["n_tasks"] = 60
+    board_path.write_text(json.dumps(board))
+    assert publish.discover_run_dir(tmp_path) == complete
+    note = publish._coverage_note(board, 60)
+    assert "partial: unknown (partial key absent)" in note
+    assert "partial: false" not in note
+
+
+def test_runconfig_runner_cannot_promote_stub_over_real_leaderboard(tmp_path):
+    real = _make_run(tmp_path, "2026-12-04T000000-openai_compat-seed7-steps1", "openai_compat")
+    _make_run(
+        tmp_path,
+        "2026-12-05T000000-stub-seed7-steps1",
+        "stub",
+        runconfig_runner="openai_compat",
+    )
+    assert publish.discover_run_dir(tmp_path) == real
+
+
+def test_small_per_domain_refuses_leaderboard_larger_than_shipped_eval(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    _make_run(artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat")
+    out = tmp_path / "payload"
+    with pytest.raises(ValueError, match="exceeds the shipped eval task count"):
+        publish.build_payload(out, per_domain=1, artifacts=artifacts)
+    assert not out.exists()
+
+
+def test_small_positive_per_domain_builds_when_no_leaderboard(tmp_path):
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=1, artifacts=tmp_path / "empty-artifacts")
+    eval_lines = (out / "data" / "eval.jsonl").read_text().splitlines()
+    assert len(eval_lines) == 3
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "All 3 eval tasks ship" in card
+    assert "first 3000 of the 3" not in card
+
+
+@pytest.mark.parametrize("per_domain", ["0", "-1"])
+def test_cli_rejects_non_positive_per_domain_before_replacing_output(tmp_path, per_domain):
+    import subprocess
+
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            per_domain,
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "must be >= 1" in result.stderr
+    assert sentinel.read_text() == "keep me"
 
 
 # --- run-input validation regressions (scripts/full_run.py) ---------------
@@ -232,6 +320,15 @@ def test_full_run_refuses_bad_n_tasks_before_any_output(tmp_path, n_tasks):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("n_tasks", ["1", "2"])
+def test_full_run_nearest_valid_hint_never_suggests_zero(tmp_path, capsys, n_tasks):
+    with pytest.raises(SystemExit):
+        full_run_main(["--out", str(tmp_path), "--n-tasks", n_tasks, "--seed", "7"])
+    err = capsys.readouterr().err
+    assert "nearest valid: 3" in err
+    assert "0 or 3" not in err
+
+
 @pytest.mark.parametrize("trials", ["0", "-2"])
 def test_full_run_refuses_non_positive_trials_before_any_output(tmp_path, trials):
     with pytest.raises(SystemExit):
@@ -256,16 +353,20 @@ def test_documented_module_invocation_works():
 
 
 def test_documented_module_invocation_builds_real_payload(tmp_path):
-    """End-to-end dry run through the documented invocation, at a small
-    per-domain count: the payload must carry the committed real run's rows,
-    not the 'no results' placeholder."""
+    """End-to-end dry run through the documented invocation at the publication
+    size: the payload must carry the committed real run's rows, not the
+    'no results' placeholder."""
     import subprocess
 
     out = tmp_path / "payload"
     result = subprocess.run(
         [
-            sys.executable, "-m", "scripts.publish_hf",
-            "--dry-run", "--per-domain", "20", "--out", str(out),
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--out",
+            str(out),
         ],
         capture_output=True,
         text=True,

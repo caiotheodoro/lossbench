@@ -5,7 +5,9 @@ dataset card and the canonical JSONL task export for the splits.
 
 `build_eval_yaml` / `validate_eval_yaml` are kept for the future benchmark
 registration, but the publisher no longer emits eval.yaml -- that manifest is
-held until blocker B-3 clears (see hf-publication-specs.md 4.2).
+held until blocker B-3 clears. The constraint is recorded in
+packaging/hf/README.md; the hf-publication-specs.md file older revisions cite
+is not in the tree.
 """
 
 from __future__ import annotations

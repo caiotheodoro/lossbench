@@ -12,7 +12,7 @@ install:
 	  > "$$(uv run --no-sync python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/sitecustomize.py"
 
 lint:
-	uv run ruff check src tests
+	uv run ruff check src tests scripts packaging
 
 test:
 	uv run pytest

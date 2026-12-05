@@ -167,7 +167,7 @@ logistic regression take about 91% (289 of 316 CPU-s). Zero model calls, zero ne
 > it was; its cost rows are the estimates made before the run, not the
 > observed figures, which are in `artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`.*
 
-Protocol: D005. Not executed; no key or GPU is available here.
+Protocol: D005. Historical pre-run status: at the time this plan was written, it had not been executed because no key or GPU was available here. That status is retained only as part of the planning record; the correction above and the D016 measurement record the executed run.
 
 | Item | Figure | Status |
 |---|---|---|

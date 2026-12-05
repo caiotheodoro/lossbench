@@ -236,6 +236,13 @@ def _honest_limits(has_results: bool) -> str:
     return "\n".join(f"- {line}" for line in limits)
 
 
+def _partial_label(data: dict) -> str:
+    """Render partial exactly; an absent key is unknown, not false."""
+    if "partial" not in data:
+        return "unknown (partial key absent)"
+    return str(bool(data.get("partial"))).lower()
+
+
 def _coverage_note(data: dict | None, eval_task_count: int) -> str:
     """Disclose how much of the shipped eval split the leaderboard actually covers.
 
@@ -274,7 +281,7 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
             f"that ship in `data/eval.jsonl`: `n_tasks={n}` ({per_domain}/domain), "
             f"seed {data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
             f"`max_steps={data['max_steps']}`, `partial: "
-            f"{str(bool(data.get('partial'))).lower()}`."
+            f"{_partial_label(data)}`."
         ]
     else:
         lines = [
@@ -284,7 +291,7 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
             f"`n_tasks={n}` ({per_domain}/domain), seed "
             f"{data.get('seed', 'not recorded')}, trials {data.get('trials', 1)}, "
             f"`max_steps={data['max_steps']}`, `partial: "
-            f"{str(bool(data.get('partial'))).lower()}`. The remaining eval tasks "
+            f"{_partial_label(data)}`. The remaining eval tasks "
             "have no published scores.",
         ]
     if data.get("partial_note"):
@@ -309,24 +316,17 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     for child in sorted(artifacts.iterdir(), reverse=True):
         if not child.is_dir() or not (child / "leaderboard.json").exists():
             continue
-        runconfig = {}
-        rc_path = child / "runconfig.json"
-        if rc_path.exists():
-            try:
-                runconfig = json.loads(rc_path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                continue
         try:
             board = json.loads((child / "leaderboard.json").read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
-        runner = runconfig.get("runner") or board.get("runner") or ""
-        # Rank: complete real inference first, then partial real inference,
-        # then everything else (stub, replay). Directory names are
-        # timestamp-prefixed, so reverse-sorted order is newest-first inside
-        # each rank.
+        # leaderboard.json is the scored artifact of record. runconfig.json
+        # is provenance metadata and must not promote or demote a run when it
+        # disagrees with the leaderboard. Likewise, a missing `partial` key is
+        # unknown rather than false, so it is never ranked as complete.
+        runner = board.get("runner") or ""
         rank = (
-            0 if runner == "openai_compat" and not board.get("partial")
+            0 if runner == "openai_compat" and board.get("partial") is False
             else 1 if runner == "openai_compat"
             else 2
         )
@@ -340,8 +340,52 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     return candidates[0][1]
 
 
-def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | None = None) -> dict:
+def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | None = None) -> None:
+    """Reject an incoherent leaderboard/eval-size pairing without writing output."""
+    selected = run_dir if run_dir is not None else discover_run_dir(artifacts)
+    leaderboard = (
+        (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
+    )
+    if not leaderboard.exists():
+        return
+    board_data = json.loads(leaderboard.read_text(encoding="utf-8"))
+    eval_task_count = per_domain * len(DOMAINS)
+    if board_data.get("n_tasks") is not None and board_data["n_tasks"] > eval_task_count:
+        raise ValueError(
+            f"leaderboard n_tasks={board_data['n_tasks']} exceeds the shipped eval "
+            f"task count {eval_task_count}; refusing to pair full scores with a "
+            "smaller eval split"
+        )
+
+
+def build_payload(
+    out: Path,
+    per_domain: int,
+    artifacts: Path,
+    run_dir: Path | None = None,
+) -> dict:
     """Materialize everything the Hub repo will contain, under `out`."""
+    if per_domain < 1:
+        raise ValueError("per_domain must be >= 1")
+
+    # Resolve and validate the scored artifact before creating the output
+    # tree. In particular, a size override must never pair a leaderboard with
+    # fewer shipped eval rows than it says it scored.
+    validate_size_override(per_domain, artifacts, run_dir)
+    selected = run_dir if run_dir is not None else discover_run_dir(artifacts)
+    leaderboard = (
+        (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
+    )
+    results_table, generated_at = _results_table(leaderboard)
+    board_data = (
+        json.loads(leaderboard.read_text(encoding="utf-8"))
+        if leaderboard.exists()
+        else None
+    )
+    runconfig = {}
+    runconfig_path = (selected / "runconfig.json") if selected is not None else None
+    if runconfig_path is not None and runconfig_path.exists():
+        runconfig = json.loads(runconfig_path.read_text(encoding="utf-8"))
     exporter = _load_exporter()
     (out / "data").mkdir(parents=True, exist_ok=True)
 
@@ -369,17 +413,6 @@ def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | N
         json.dumps(certificate, indent=2) + "\n", encoding="utf-8"
     )
 
-    selected = run_dir if run_dir is not None else discover_run_dir(artifacts)
-    leaderboard = (selected / "leaderboard.json") if selected is not None else artifacts / "leaderboard.json"
-    results_table, generated_at = _results_table(leaderboard)
-    board_data = (
-        json.loads(leaderboard.read_text(encoding="utf-8"))
-        if leaderboard.exists()
-        else None
-    )
-    runconfig = {}
-    if selected is not None and (selected / "runconfig.json").exists():
-        runconfig = json.loads((selected / "runconfig.json").read_text(encoding="utf-8"))
     coverage_note = _coverage_note(board_data, len(eval_tasks))
     if board_data and board_data.get("seed") is not None and board_data.get("seed") != EVAL_SEED:
         coverage_note += (
@@ -405,10 +438,8 @@ def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | N
     if generated_at:
         (out / "results").mkdir(exist_ok=True)
         shutil.copyfile(leaderboard, out / "results" / "leaderboard.json")
-        if runconfig:
-            (out / "results" / "runconfig.json").write_text(
-                json.dumps(runconfig, indent=2) + "\n", encoding="utf-8"
-            )
+        if runconfig_path is not None and runconfig_path.exists():
+            shutil.copyfile(runconfig_path, out / "results" / "runconfig.json")
         # report.md is only shipped when it belongs to the same run. A
         # stopped run leaves the previous report in place, and the last one
         # written here was a stub whose losses are all 0.0000.
@@ -469,8 +500,9 @@ def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | N
 
     # eval.yaml is intentionally NOT emitted. The only manifest shape this repo
     # can currently produce (id/dataset/task_types/metric/license/paper) is the
-    # exact shape HF rejects at push-time validation -- see section 4.2 of
-    # hf-publication-specs.md. The schema HF actually wants
+    # exact shape HF rejects at push-time validation; the constraint and the
+    # absence of the old specs file are recorded in packaging/hf/README.md.
+    # The schema HF actually wants
     # (name/description/evaluation_framework/tasks[].id) needs `lossbench` added
     # to HF's `evaluation_framework` enum first, which is blocker B-3. Until B-3
     # clears we publish as a plain dataset with no eval.yaml rather than ship a
@@ -479,10 +511,17 @@ def build_payload(out: Path, per_domain: int, artifacts: Path, run_dir: Path | N
     return certificate
 
 
+def _positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be >= 1")
+    return parsed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=DEFAULT_REPO)
-    parser.add_argument("--per-domain", type=int, default=EVAL_PER_DOMAIN)
+    parser.add_argument("--per-domain", type=_positive_int, default=EVAL_PER_DOMAIN)
     parser.add_argument("--artifacts", type=Path, default=_REPO_ROOT / "artifacts")
     parser.add_argument(
         "--run-dir",
@@ -502,9 +541,16 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    try:
+        validate_size_override(args.per_domain, args.artifacts, args.run_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.out.exists():
         shutil.rmtree(args.out)
-    certificate = build_payload(args.out, args.per_domain, args.artifacts, run_dir=args.run_dir)
+    try:
+        certificate = build_payload(args.out, args.per_domain, args.artifacts, run_dir=args.run_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     print(f"payload built in {args.out}")
     for path in sorted(args.out.rglob("*")):

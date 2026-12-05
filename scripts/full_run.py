@@ -907,11 +907,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.n_tasks < 1:
         parser.error("--n-tasks must be >= 1")
     if args.n_tasks % len(DOMAINS) != 0:
+        lower = args.n_tasks - args.n_tasks % len(DOMAINS)
+        upper = lower + len(DOMAINS)
+        valid_nearby = [str(v) for v in (lower, upper) if v >= 1]
         parser.error(
             f"--n-tasks must be divisible by {len(DOMAINS)} so every domain gets "
             f"an equal share; got {args.n_tasks} (nearest valid: "
-            f"{args.n_tasks - args.n_tasks % len(DOMAINS)} or "
-            f"{args.n_tasks - args.n_tasks % len(DOMAINS) + len(DOMAINS)})"
+            f"{' or '.join(valid_nearby)})"
         )
     if args.trials < 1:
         parser.error("--trials must be >= 1")

@@ -28,15 +28,26 @@ All notable changes to this project are documented here. The format is based on
 - **Run-input validation.** `scripts/full_run.py` refuses non-positive or
   non-domain-divisible `--n-tasks` and non-positive `--trials` before any
   output exists; previously a non-divisible count silently scored fewer tasks
-  than the metadata recorded. `make determinism` moves from `--n-tasks 100`
-  (not divisible by 3) to 99.
+  than the metadata recorded. Nearest-valid hints never suggest invalid zero.
+  `make determinism` moves from `--n-tasks 100` (not divisible by 3) to 99.
+- **Publication-size validation.** `--per-domain` must be positive and is
+  documented as a test/debug override. The publisher validates the selected
+  leaderboard before writing the payload and refuses when its `n_tasks` is
+  larger than the shipped eval row count, rather than emitting coverage
+  arithmetic such as "the first 3000 of 3". Artifact discovery ranks only an
+  explicit `partial: false` as complete, uses `leaderboard.json` rather than
+  contradictory runconfig metadata as the scored artifact of record, and all
+  three shipped result files are tested byte-for-byte against their source.
+  `make lint` now covers `scripts/` and `packaging/` as well as `src/` and
+  `tests/`.
 - **Generated-report correction.** The honest-limits line "the reconciliation
   prompt does not state every rule its verifier applies" is emitted for
   prompt version 1 runs only; version 2 states the rules. The regenerable
   stub artifact was regenerated under the corrected template (scores
   unchanged; the change is prose-only).
 - **Documentation reconciled with evidence.** `experiments/h1_control/README.md`
-  no longer says H1 is unmeasured or that the real run was not executed;
+  no longer presents H1 as unmeasured, and its retained pre-run status line is
+  explicitly marked historical rather than current;
   `docs/paper/lossbench-draft.md` section 5 now says which metrics the report
   emits and which are specified-but-unemitted instead of claiming all are
   emitted; `packaging/hf/README.md` records the corrected layout, the working

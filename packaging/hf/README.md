@@ -31,6 +31,11 @@ work: the PyPI `packaging` package shadows this directory on module
 resolution, and giving this directory an `__init__.py` would shadow the real
 `packaging` for everything else run from the repo root.
 
+`--per-domain` is a bounded test/debug size override, not a mechanism for
+pairing a full-size leaderboard with a smaller eval split. It must be at
+least 1, and the build refuses before writing the payload when the selected
+leaderboard's `n_tasks` exceeds the number of eval rows that would ship.
+
 `publish.py`:
 
 1. Regenerates both splits from their seeds — eval is seed **7** at 1,000
