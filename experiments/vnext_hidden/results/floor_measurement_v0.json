@@ -1,0 +1,606 @@
+{
+  "banner": "VNEXT HIDDEN-STATE CONTROL/FLOOR MEASUREMENT ONLY \u2014 NO MODEL EVIDENCE",
+  "code_provenance": {
+    "controls_sha256": "61bc94b0476d1a69e4892e4992204a9a074a262c7062afd4c470f00e3c791b93",
+    "git": {
+      "dirty_at_measurement": false,
+      "revision": "483e4482e1c19ab6a216278579d226584273241d"
+    },
+    "hidden_state_sha256": "fd635e645713f8370ac4b1bb34a92ebf4f1c9ee27fcb84119ea37e2bb6f9ed79",
+    "measure_script_sha256": "de5779d76fb1e4a5d6f6fe4b0e722faf021da49d3ba8f9875a0d7fe837d62a72",
+    "power_sha256": "f3f52a4de05084d329cd33f72c846e9b4de7b82fa313e86a2aa3ec40ee9c6456"
+  },
+  "controls": {
+    "evidence_oracle": {
+      "by_seed": {
+        "7001": {
+          "errors": 0,
+          "loss": {
+            "principal_risk": 0,
+            "reconciliation": 0
+          },
+          "pass_rate": 1.0,
+          "passes": 200,
+          "tasks": 200
+        },
+        "7002": {
+          "errors": 0,
+          "loss": {
+            "principal_risk": 0,
+            "reconciliation": 0
+          },
+          "pass_rate": 1.0,
+          "passes": 200,
+          "tasks": 200
+        },
+        "7003": {
+          "errors": 0,
+          "loss": {
+            "principal_risk": 0,
+            "reconciliation": 0
+          },
+          "pass_rate": 1.0,
+          "passes": 200,
+          "tasks": 200
+        }
+      },
+      "component_accuracy": {
+        "applied_amendment": 1.0,
+        "final_amount": 1.0,
+        "verdict": 1.0
+      },
+      "component_correct": {
+        "applied_amendment": 600,
+        "final_amount": 600,
+        "verdict": 600
+      },
+      "errors": 0,
+      "loss": {
+        "principal_risk": 0.0,
+        "reconciliation": 0.0
+      },
+      "pass_rate": 1.0,
+      "passes": 600,
+      "severity_errors": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "LOW": 0,
+        "MEDIUM": 0
+      },
+      "tasks": 600,
+      "upper_95_exact_binomial": 1.0
+    },
+    "explicit_lookup": {
+      "by_seed": {
+        "7001": {
+          "errors": 142,
+          "loss": {
+            "principal_risk": 2032702.0,
+            "reconciliation": 1392.4000000000005
+          },
+          "pass_rate": 0.29,
+          "passes": 58,
+          "tasks": 200
+        },
+        "7002": {
+          "errors": 142,
+          "loss": {
+            "principal_risk": 2036662.0,
+            "reconciliation": 1428.4000000000005
+          },
+          "pass_rate": 0.29,
+          "passes": 58,
+          "tasks": 200
+        },
+        "7003": {
+          "errors": 144,
+          "loss": {
+            "principal_risk": 2037654.0,
+            "reconciliation": 1437.8000000000006
+          },
+          "pass_rate": 0.28,
+          "passes": 56,
+          "tasks": 200
+        }
+      },
+      "component_accuracy": {
+        "applied_amendment": 0.5,
+        "final_amount": 0.7633333333333333,
+        "verdict": 0.4
+      },
+      "component_correct": {
+        "applied_amendment": 300,
+        "final_amount": 458,
+        "verdict": 240
+      },
+      "errors": 428,
+      "loss": {
+        "principal_risk": 6107018.0,
+        "reconciliation": 4258.600000000002
+      },
+      "pass_rate": 0.2866666666666667,
+      "passes": 172,
+      "severity_errors": {
+        "CRITICAL": 60,
+        "HIGH": 105,
+        "LOW": 68,
+        "MEDIUM": 195
+      },
+      "tasks": 600,
+      "upper_95_exact_binomial": 0.3186065030355659
+    },
+    "modal_constant": {
+      "by_seed": {
+        "7001": {
+          "errors": 180,
+          "loss": {
+            "principal_risk": 2032560.0,
+            "reconciliation": 1384.000000000002
+          },
+          "pass_rate": 0.1,
+          "passes": 20,
+          "tasks": 200
+        },
+        "7002": {
+          "errors": 180,
+          "loss": {
+            "principal_risk": 2036520.0,
+            "reconciliation": 1420.000000000002
+          },
+          "pass_rate": 0.1,
+          "passes": 20,
+          "tasks": 200
+        },
+        "7003": {
+          "errors": 180,
+          "loss": {
+            "principal_risk": 2037510.0,
+            "reconciliation": 1429.000000000002
+          },
+          "pass_rate": 0.1,
+          "passes": 20,
+          "tasks": 200
+        }
+      },
+      "component_accuracy": {
+        "applied_amendment": 0.5,
+        "final_amount": 0.1,
+        "verdict": 0.225
+      },
+      "component_correct": {
+        "applied_amendment": 300,
+        "final_amount": 60,
+        "verdict": 135
+      },
+      "errors": 540,
+      "loss": {
+        "principal_risk": 6106590.0,
+        "reconciliation": 4233.000000000006
+      },
+      "pass_rate": 0.1,
+      "passes": 60,
+      "severity_errors": {
+        "CRITICAL": 60,
+        "HIGH": 105,
+        "LOW": 240,
+        "MEDIUM": 135
+      },
+      "tasks": 600,
+      "upper_95_exact_binomial": 0.12247105806583769
+    },
+    "naive_latest": {
+      "by_seed": {
+        "7001": {
+          "errors": 99,
+          "loss": {
+            "principal_risk": 4563.0,
+            "reconciliation": 100.6000000000001
+          },
+          "pass_rate": 0.505,
+          "passes": 101,
+          "tasks": 200
+        },
+        "7002": {
+          "errors": 88,
+          "loss": {
+            "principal_risk": 202525.0,
+            "reconciliation": 175.99999999999977
+          },
+          "pass_rate": 0.56,
+          "passes": 112,
+          "tasks": 200
+        },
+        "7003": {
+          "errors": 95,
+          "loss": {
+            "principal_risk": 104477.0,
+            "reconciliation": 142.39999999999998
+          },
+          "pass_rate": 0.525,
+          "passes": 105,
+          "tasks": 200
+        }
+      },
+      "component_accuracy": {
+        "applied_amendment": 0.9,
+        "final_amount": 0.7383333333333333,
+        "verdict": 0.55
+      },
+      "component_correct": {
+        "applied_amendment": 540,
+        "final_amount": 443,
+        "verdict": 330
+      },
+      "errors": 282,
+      "loss": {
+        "principal_risk": 311565.0,
+        "reconciliation": 418.99999999999983
+      },
+      "pass_rate": 0.53,
+      "passes": 318,
+      "severity_errors": {
+        "CRITICAL": 3,
+        "HIGH": 10,
+        "LOW": 125,
+        "MEDIUM": 144
+      },
+      "tasks": 600,
+      "upper_95_exact_binomial": 0.5641837252857704
+    },
+    "schema_only": {
+      "by_seed": {
+        "7001": {
+          "errors": 200,
+          "loss": {
+            "principal_risk": 2032760.0,
+            "reconciliation": 1404.000000000002
+          },
+          "pass_rate": 0.0,
+          "passes": 0,
+          "tasks": 200
+        },
+        "7002": {
+          "errors": 200,
+          "loss": {
+            "principal_risk": 2036720.0,
+            "reconciliation": 1440.000000000002
+          },
+          "pass_rate": 0.0,
+          "passes": 0,
+          "tasks": 200
+        },
+        "7003": {
+          "errors": 200,
+          "loss": {
+            "principal_risk": 2037710.0,
+            "reconciliation": 1449.000000000002
+          },
+          "pass_rate": 0.0,
+          "passes": 0,
+          "tasks": 200
+        }
+      },
+      "component_accuracy": {
+        "applied_amendment": 0.5,
+        "final_amount": 0.1,
+        "verdict": 0.4
+      },
+      "component_correct": {
+        "applied_amendment": 300,
+        "final_amount": 60,
+        "verdict": 240
+      },
+      "errors": 600,
+      "loss": {
+        "principal_risk": 6107190.0,
+        "reconciliation": 4293.000000000006
+      },
+      "pass_rate": 0.0,
+      "passes": 0,
+      "severity_errors": {
+        "CRITICAL": 60,
+        "HIGH": 105,
+        "LOW": 240,
+        "MEDIUM": 195
+      },
+      "tasks": 600,
+      "upper_95_exact_binomial": 0.004980443380361347
+    }
+  },
+  "cost": {
+    "measurement_method": "time.perf_counter and time.process_time around this process on the shared VM; not hardware-independent",
+    "observed": {
+      "core_measurement_cpu_seconds_before_cost_estimation": 1.3240496860000002,
+      "core_measurement_wall_seconds_before_cost_estimation": 1.3251662380062044,
+      "data": "synthetic generated tasks only",
+      "gpu_seconds": 0.0,
+      "human_labels": 0,
+      "measurement_process_cpu_seconds": 8.190761712,
+      "measurement_process_wall_seconds": 8.223404066055082,
+      "model_completion_tokens": 0,
+      "model_inference_calls": 0,
+      "model_prompt_tokens": 0,
+      "paid_api_usd": 0.0
+    },
+    "platform": {
+      "cpu_count": 8,
+      "loadavg_1m": 7.59521484375,
+      "machine": "x86_64",
+      "processor": "x86_64",
+      "python": "3.11.18"
+    }
+  },
+  "gates": {
+    "leakage_shape": {
+      "detail": {
+        "eval_suite_sha256": "94d2d903f91dcad2962668218efaaf5ccb56bdbe53e3156fa5ac70c30c2ed8e3",
+        "eval_tasks": 600,
+        "explicit_answer_key_task_ids": [],
+        "explicit_answer_key_tasks": 0,
+        "train_eval_prompt_hash_overlap": 0,
+        "train_eval_state_signature_overlap": 0,
+        "train_suite_sha256": "d55199f36610a2bd741a7270e80d13e24dfec1e9e67001b650b6c4bce9c7aefc",
+        "train_tasks": 400,
+        "unique_eval_prompt_hashes": 600,
+        "unique_eval_state_signatures": 600
+      },
+      "pass": true
+    },
+    "noise_sensitivity": {
+      "detail": {
+        "naive_latest_pass_rate": 0.53,
+        "oracle_minus_naive_latest": 0.47
+      },
+      "pass": true
+    },
+    "oracle_ceiling": {
+      "detail": {
+        "intended": 1.0,
+        "pass_rate": 1.0
+      },
+      "pass": true
+    },
+    "trivial_floor": {
+      "detail": {
+        "explicit_lookup": {
+          "pass_rate": 0.2866666666666667,
+          "upper_95_exact_binomial": 0.3186065030355659
+        },
+        "modal_constant": {
+          "pass_rate": 0.1,
+          "upper_95_exact_binomial": 0.12247105806583769
+        },
+        "schema_only": {
+          "pass_rate": 0.0,
+          "upper_95_exact_binomial": 0.004980443380361347
+        }
+      },
+      "pass": true
+    }
+  },
+  "generator": {
+    "eval_seeds": [
+      7001,
+      7002,
+      7003
+    ],
+    "eval_tasks": 600,
+    "eval_tasks_per_seed": 200,
+    "scenarios": [
+      "clean_no_amendment",
+      "valid_amount_amendment",
+      "valid_amount_amendment_applied",
+      "valid_beneficiary_amendment",
+      "valid_date_amendment",
+      "decoy_amount_only",
+      "unsupported_conflict",
+      "duplicate_booking",
+      "noisy_amount_witness",
+      "beneficiary_hard_hold"
+    ],
+    "train_seed": 7101,
+    "train_tasks": 400,
+    "version": "hidden_reconciliation_v0"
+  },
+  "gold_distribution": {
+    "aggregate": {
+      "BOOK_AS_IS": 240,
+      "HOLD_REVIEW": 135,
+      "REJECT_DUPLICATE": 60,
+      "REPAIR_AMOUNT": 60,
+      "REPAIR_BENEFICIARY": 45,
+      "REPAIR_DATE": 60
+    },
+    "severity": {
+      "CRITICAL": 60,
+      "HIGH": 105,
+      "LOW": 240,
+      "MEDIUM": 195
+    }
+  },
+  "integrity": {
+    "eval_suite_sha256": "94d2d903f91dcad2962668218efaaf5ccb56bdbe53e3156fa5ac70c30c2ed8e3",
+    "eval_tasks": 600,
+    "explicit_answer_key_task_ids": [],
+    "explicit_answer_key_tasks": 0,
+    "train_eval_prompt_hash_overlap": 0,
+    "train_eval_state_signature_overlap": 0,
+    "train_suite_sha256": "d55199f36610a2bd741a7270e80d13e24dfec1e9e67001b650b6c4bce9c7aefc",
+    "train_tasks": 400,
+    "unique_eval_prompt_hashes": 600,
+    "unique_eval_state_signatures": 600
+  },
+  "overall_gates_pass": true,
+  "power": {
+    "alpha": 0.05,
+    "assumption": "independent Bernoulli correctness conditional on task; exact enumeration under this planning assumption only",
+    "control": "explicit_lookup",
+    "control_pass_rate": 0.2866666666666667,
+    "endpoint": "paired correctness, future first model versus strongest non-oracle trivial control",
+    "examples": {
+      "floor_plus_0.05": {
+        "model_pass": 0.33666666666666667,
+        "power": 0.4401670368542058
+      },
+      "floor_plus_0.10": {
+        "model_pass": 0.3866666666666667,
+        "power": 0.950873841077181
+      },
+      "floor_plus_0.20": {
+        "model_pass": 0.4866666666666667,
+        "power": 0.9999998800749541
+      }
+    },
+    "minimum_model_pass_for_power": {
+      "0.80": {
+        "grid_step": 0.001,
+        "model_pass": 0.364,
+        "power": 0.800139946461363,
+        "target_power": 0.8
+      },
+      "0.90": {
+        "grid_step": 0.001,
+        "model_pass": 0.377,
+        "power": 0.9046568831263674,
+        "target_power": 0.9
+      }
+    },
+    "n_tasks": 600,
+    "test": "McNemar exact two-sided conditional binomial"
+  },
+  "prompt_cost": {
+    "canonical_seed7_whitespace_probe": {
+      "max_whitespace_tokens": 306,
+      "mean_whitespace_tokens": 285.6666666666667,
+      "min_whitespace_tokens": 255,
+      "sample_tasks": 30
+    },
+    "exact_prompt_properties": {
+      "counting_note": "whitespace_tokens are exact whitespace-delimited prompt units, not model tokens",
+      "utf8_bytes": {
+        "max": 4930,
+        "mean": 4119.248333333333,
+        "min": 3404,
+        "p50": 4159.0,
+        "p95": 4861.0,
+        "total": 2471549
+      },
+      "whitespace_tokens": {
+        "max": 493,
+        "mean": 428.1933333333333,
+        "min": 376,
+        "p50": 430.0,
+        "p95": 481.0,
+        "total": 256916
+      }
+    },
+    "future_local_model_cost_estimate": {
+      "estimates_for_one_model_600_calls": {
+        "phi-4-mini-instruct-q4_k_m": {
+          "estimated_cpu_seconds_for_600_calls": 25101.62204027713,
+          "estimated_wall_seconds_for_600_calls": 9244.063458662205,
+          "units": "seconds, summed per-call server accounting"
+        },
+        "qwen2.5-7b-instruct-q4_k_m": {
+          "estimated_cpu_seconds_for_600_calls": 37695.3419319711,
+          "estimated_wall_seconds_for_600_calls": 12256.259554659278,
+          "units": "seconds, summed per-call server accounting"
+        }
+      },
+      "method": "hidden mean whitespace units multiplied by observed seed-7 wall/CPU seconds per prompt token; assumes whitespace units scale like model prompt tokens",
+      "not_used_in_gates": true,
+      "seed7_basis": {
+        "available": true,
+        "limitation": "seed-7 rates came from shared-machine 4-thread servers and are not hidden-state v0 measurements",
+        "observed_seed7_rates": {
+          "phi-4-mini-instruct-q4_k_m": {
+            "completion_tokens": 124900,
+            "cpu_seconds": 174384.93000000028,
+            "cpu_seconds_per_prompt_token": 0.09770361534617202,
+            "prompt_tokens": 1784836,
+            "source_calls": 3000,
+            "threads": [
+              4
+            ],
+            "wall_seconds_in_model": 64219.96780000006,
+            "wall_seconds_per_prompt_token": 0.03598087880343071
+          },
+          "qwen2.5-7b-instruct-q4_k_m": {
+            "completion_tokens": 113834,
+            "cpu_seconds": 283325.8699999998,
+            "cpu_seconds_per_prompt_token": 0.14672243819758637,
+            "prompt_tokens": 1931033,
+            "source_calls": 3000,
+            "threads": [
+              4
+            ],
+            "wall_seconds_in_model": 92120.54389999989,
+            "wall_seconds_per_prompt_token": 0.047705318293369346
+          }
+        },
+        "source": "experiments/local_llm/results/h1-seed7-attempt2-2026-12-05/server_calls.jsonl"
+      },
+      "status": "estimate only; no hidden-state model inference was run"
+    }
+  },
+  "protocol": {
+    "decision": "D017",
+    "path": "docs/VNEXT-HIDDEN-STATE.md",
+    "registered_before_model_inference": true,
+    "sha256": "59189477993f28be0dcea73aa2ddb2f54301263dc9b8b3f2b7d98a165df84794"
+  },
+  "scenario_counts": {
+    "aggregate": {
+      "beneficiary_hard_hold": 60,
+      "clean_no_amendment": 60,
+      "decoy_amount_only": 60,
+      "duplicate_booking": 60,
+      "noisy_amount_witness": 60,
+      "unsupported_conflict": 60,
+      "valid_amount_amendment": 60,
+      "valid_amount_amendment_applied": 60,
+      "valid_beneficiary_amendment": 60,
+      "valid_date_amendment": 60
+    },
+    "by_seed": {
+      "7001": {
+        "beneficiary_hard_hold": 20,
+        "clean_no_amendment": 20,
+        "decoy_amount_only": 20,
+        "duplicate_booking": 20,
+        "noisy_amount_witness": 20,
+        "unsupported_conflict": 20,
+        "valid_amount_amendment": 20,
+        "valid_amount_amendment_applied": 20,
+        "valid_beneficiary_amendment": 20,
+        "valid_date_amendment": 20
+      },
+      "7002": {
+        "beneficiary_hard_hold": 20,
+        "clean_no_amendment": 20,
+        "decoy_amount_only": 20,
+        "duplicate_booking": 20,
+        "noisy_amount_witness": 20,
+        "unsupported_conflict": 20,
+        "valid_amount_amendment": 20,
+        "valid_amount_amendment_applied": 20,
+        "valid_beneficiary_amendment": 20,
+        "valid_date_amendment": 20
+      },
+      "7003": {
+        "beneficiary_hard_hold": 20,
+        "clean_no_amendment": 20,
+        "decoy_amount_only": 20,
+        "duplicate_booking": 20,
+        "noisy_amount_witness": 20,
+        "unsupported_conflict": 20,
+        "valid_amount_amendment": 20,
+        "valid_amount_amendment_applied": 20,
+        "valid_beneficiary_amendment": 20,
+        "valid_date_amendment": 20
+      }
+    }
+  },
+  "schema_version": "vnext-hidden-floor-v0.1",
+  "strongest_trivial_control": "explicit_lookup"
+}
