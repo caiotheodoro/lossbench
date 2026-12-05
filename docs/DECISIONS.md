@@ -1268,3 +1268,13 @@ Written after the control-only measurement fixed in D017 was run. This entry rec
 **Interpretation boundary.** The extension is evidence that the specific explicit-signal lookup defeat does not transfer trivially to this hidden-state v0 surface. It is still synthetic and self-oracled; the perfect oracle is a consistency ceiling, not independent label validation. Its richer output contract means its pass rates are not numerically comparable with the canonical seed-7 pass rates. It does not support H1 and does not erase the seed-7 result: D016 remains `not_observed`, with both measured models below the canonical cheap lookup comparator.
 
 **Reversal.** Any change to the generator, controls, fixed seeds, output contract, gates, model-pilot endpoint or power rule after this measurement is a new measurement and needs its own dated entry. Failure to preserve that boundary invalidates the preregistered reading of this floor result.
+
+## D019 (2026-12-05): secondary noise-comparator power reading for the v0 pilot, post hoc but before any model run
+
+Written after the D018 floor measurement was seen and after a scratch calculation showed the numerical consequence of using `naive_latest` as the comparator. It is therefore **post hoc** relative to the v0 floor measurement. It is still before any model inference on the hidden-state extension. It changes no measured control rate, gate, seed or primary D017 endpoint.
+
+**Issue.** D017 fixed the primary future power endpoint against the strongest non-oracle *trivial* control (`explicit_lookup`). D018 measured `naive_latest` at 0.5300. That control is not a pure lookup arm because it performs multi-step state updating, but it is still a small deterministic comparator and is stronger than the trivial floor. A future model that beats 0.2867 while losing to 0.5300 would not be strong evidence of useful hidden-state reconciliation.
+
+**Decision.** The v0 artifact must carry a clearly labelled secondary power block for `naive_latest` alongside the primary explicit-lookup block, using the same exact McNemar enumeration and independence planning assumption. A future pilot report must present both comparisons. Beating the explicit lookup floor is necessary for the narrow anti-trivial-lookup reading; beating `naive_latest` is necessary before describing the model as reconstructing noisy multi-step state better than the shallow deterministic comparator. Neither comparison is an H1 test.
+
+**Post-hoc status.** Because this sharpening was written after the control measurement, the secondary power numbers are post hoc planning evidence. They are nevertheless fixed here before any model result exists. Any later change to this comparator rule requires another dated entry.

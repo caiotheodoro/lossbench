@@ -309,6 +309,15 @@ def measure(out_path: Path) -> dict[str, Any]:
             "power": exact_mcnemar_power_independent(n_eval, candidate, floor_pass, ALPHA),
         }
 
+    noise_pass = controls["naive_latest"]["pass_rate"]
+    noise_power_examples = {}
+    for delta in (0.05, 0.10, 0.20):
+        candidate = min(1.0, noise_pass + delta)
+        noise_power_examples[f"comparator_plus_{delta:.2f}"] = {
+            "model_pass": candidate,
+            "power": exact_mcnemar_power_independent(n_eval, candidate, noise_pass, ALPHA),
+        }
+
     gates = {
         "leakage_shape": {
             "pass": integrity["explicit_answer_key_tasks"] == 0
@@ -427,6 +436,20 @@ def measure(out_path: Path) -> dict[str, Any]:
                 "0.90": minimum_pass_for_power(n_eval, floor_pass, 0.90, ALPHA),
             },
             "examples": power_examples,
+            "secondary_noise_comparator": {
+                "status": "post hoc sharpening fixed in D019 before any hidden-state model run",
+                "control": "naive_latest",
+                "control_pass_rate": noise_pass,
+                "minimum_model_pass_for_power": {
+                    "0.80": minimum_pass_for_power(n_eval, noise_pass, 0.80, ALPHA),
+                    "0.90": minimum_pass_for_power(n_eval, noise_pass, 0.90, ALPHA),
+                },
+                "examples": noise_power_examples,
+                "interpretation": (
+                    "a future model below this comparator is not strong evidence of "
+                    "useful noisy multi-step state reconstruction"
+                ),
+            },
         },
         "prompt_cost": {
             "exact_prompt_properties": prompt_stats,
