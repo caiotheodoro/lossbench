@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-05T00:38:13.881444+00:00",
+  "suite": "finance-v1",
+  "cost_model": "reconciliation",
+  "runner": "openai_compat",
+  "partial": false,
+  "seed": 7,
+  "n_tasks": 3000,
+  "trials": 1,
+  "max_steps": 1,
+  "metric_mode": "single_shot",
+  "models": [
+    {
+      "model_id": "qwen2.5-7b-instruct-q4_k_m",
+      "pass_at_1": 0.6466666666666666,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.6466666666666666,
+      "pass_k": 0.6466666666666666,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 3465.4,
+      "ece": 0.3298,
+      "total_cost": 0.0,
+      "mean_duration_ms": 2.259453003799232
+    },
+    {
+      "model_id": "phi-4-mini-instruct-q4_k_m",
+      "pass_at_1": 0.689,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.689,
+      "pass_k": 0.689,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 2890.8,
+      "ece": 0.306,
+      "total_cost": 0.0,
+      "mean_duration_ms": 1.6912442996205452
+    }
+  ],
+  "floors": [
+    {
+      "model_id": "modal_constant",
+      "pass_at_1": 0.24766666666666667,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.24766666666666667,
+      "pass_k": 0.24766666666666667,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 23474.8,
+      "ece": 0.0177,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.05027548231494924
+    },
+    {
+      "model_id": "blind_enumerator",
+      "pass_at_1": 0.24766666666666667,
+      "retry_assisted_pass": null,
+      "pass_at_k": 0.24766666666666667,
+      "pass_k": 0.24766666666666667,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 23474.8,
+      "ece": 0.0177,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.05075519531965256
+    },
+    {
+      "model_id": "rule_oracle",
+      "pass_at_1": 1.0,
+      "retry_assisted_pass": null,
+      "pass_at_k": 1.0,
+      "pass_k": 1.0,
+      "false_success_rate": null,
+      "false_success_applicable": false,
+      "parse_rate": 1.0,
+      "error_rate": 0.0,
+      "severity_weighted_loss": 0,
+      "ece": 0.0,
+      "total_cost": 0.0,
+      "mean_duration_ms": 0.05936475492004926
+    }
+  ],
+  "floors_note": "Key-free reference arms scored on the same suite: modal_constant and blind_enumerator never read the input (chance floor); rule_oracle applies the published domain rules to the prompt's INPUT block (ceiling). They are measurements even in a stub run.",
+  "calibration": {
+    "modal_constant": {
+      "ece": 0.0177,
+      "n_bins": 10,
+      "n": 3000,
+      "n_stated_confidence": 3000
+    },
+    "blind_enumerator": {
+      "ece": 0.0177,
+      "n_bins": 10,
+      "n": 3000,
+      "n_stated_confidence": 3000
+    },
+    "rule_oracle": {
+      "ece": 0.0,
+      "n_bins": 10,
+      "n": 3000,
+      "n_stated_confidence": 3000
+    },
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "ece": 0.3298,
+      "n_bins": 10,
+      "n": 3000,
+      "n_stated_confidence": 3000
+    },
+    "phi-4-mini-instruct-q4_k_m": {
+      "ece": 0.306,
+      "n_bins": 10,
+      "n": 3000,
+      "n_stated_confidence": 3000
+    }
+  }
+}

@@ -1,0 +1,1545 @@
+{
+  "runner": "openai_compat",
+  "unit": "task (trials clustered within task; resampling stratified by domain)",
+  "statistic": "arm_a minus arm_b; total severity-weighted loss and mean error rate",
+  "n_resamples": 10000,
+  "n_resamples_rule": "max(10000, smallest n with m * 2/(n+1) <= alpha/5 for the largest family m), capped at 100000",
+  "p_value_floor": 0.00019998000199980003,
+  "bootstrap_seed": 20260828,
+  "n_comparisons": 40,
+  "n_measurements": 40,
+  "reference_arms": [
+    "modal_constant",
+    "blind_enumerator",
+    "rule_oracle"
+  ],
+  "multiplicity": "Holm step-down on loss_diff_p within each family; families are fixed by arm role (models: any comparison involving a model arm; reference_controls: reference arms against each other), x cost profiles. Error is controlled at alpha per family, not jointly. 'separated' is null when the comparison is not a measurement or the flag cannot fire.",
+  "families": {
+    "models": {
+      "n_comparisons": 28,
+      "alpha": 0.05,
+      "min_attainable_p_holm": 0.005599440055994401,
+      "flag_can_fire": true,
+      "n_separated": 28
+    },
+    "reference_controls": {
+      "n_comparisons": 12,
+      "alpha": 0.05,
+      "min_attainable_p_holm": 0.0023997600239976003,
+      "flag_can_fire": true,
+      "n_separated": 8
+    }
+  },
+  "arm_class": {
+    "modal_constant": "reference",
+    "blind_enumerator": "reference",
+    "rule_oracle": "reference",
+    "qwen2.5-7b-instruct-q4_k_m": "llm_endpoint",
+    "phi-4-mini-instruct-q4_k_m": "llm_endpoint"
+  },
+  "h1": {
+    "hypothesis": "H1: loss ranking reverses accuracy ranking under asymmetric cost",
+    "evidence": "model",
+    "rule": "p_flip = max(two-sided bootstrap p of the error-rate difference, two-sided bootstrap p of the loss difference) when the two point estimates have opposite signs, else 1. Holm step-down over (class-eligible pairs) x ['reconciliation', 'principal_risk']. A pair is 'supported' when any of its profiles has Holm-adjusted p_flip < alpha and both arms clear the modal floor and have >= 20 erring tasks. D007: no verdict for an arm whose runner error rate exceeds 0.01; the verdict must also hold with tasks on which either arm's provider call failed counted as ties; a flip under a profile is withheld when the lower-loss arm has zero observed errors at a severity and the loss interval does not clear zero by the cost of the 95% upper bound on its unobserved error count there.",
+    "profiles": [
+      "reconciliation",
+      "principal_risk"
+    ],
+    "eligible_classes": [
+      "llm_endpoint"
+    ],
+    "alpha": 0.05,
+    "min_erring_tasks": 20,
+    "max_runner_error_rate": 0.01,
+    "runner_error_sensitivity": "computed",
+    "max_no_answer_rate": 0.05,
+    "no_answer_sensitivity": "computed",
+    "no_answer_rule": "D008: no verdict for an arm whose no-answer rate exceeds 0.05 (no answer: the provider call failed, the content was empty, no JSON object could be read, or the object has no verdict field); the verdict must also hold with every task on which either arm gave no answer counted as a tie.",
+    "tail_guard_alpha": 0.05,
+    "modal_floor_pass_rate": 0.2476666666666667,
+    "unit": "task (trials clustered within task; resampling stratified by domain)",
+    "n_tasks": 3000,
+    "trials": 1,
+    "n_resamples": 10000,
+    "bootstrap_seed": 20260828,
+    "family_size": 2,
+    "min_attainable_p_holm": 0.00039996000399960006,
+    "arms": {
+      "modal_constant": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2476666666666667,
+        "erring_tasks": 2257,
+        "runner_error_rate": 0.0,
+        "runner_errored_trials": 0,
+        "parse_rate": 1.0,
+        "no_answer_rate": 0.0,
+        "no_answer_trials": 0
+      },
+      "blind_enumerator": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 0.2476666666666667,
+        "erring_tasks": 2257,
+        "runner_error_rate": 0.0,
+        "runner_errored_trials": 0,
+        "parse_rate": 1.0,
+        "no_answer_rate": 0.0,
+        "no_answer_trials": 0
+      },
+      "rule_oracle": {
+        "class": "reference",
+        "class_eligible": false,
+        "pass_rate": 1.0,
+        "erring_tasks": 0,
+        "runner_error_rate": 0.0,
+        "runner_errored_trials": 0,
+        "parse_rate": 1.0,
+        "no_answer_rate": 0.0,
+        "no_answer_trials": 0
+      },
+      "qwen2.5-7b-instruct-q4_k_m": {
+        "class": "llm_endpoint",
+        "class_eligible": true,
+        "pass_rate": 0.6466666666666667,
+        "erring_tasks": 1060,
+        "runner_error_rate": 0.0,
+        "runner_errored_trials": 0,
+        "parse_rate": 1.0,
+        "no_answer_rate": 0.0,
+        "no_answer_trials": 0
+      },
+      "phi-4-mini-instruct-q4_k_m": {
+        "class": "llm_endpoint",
+        "class_eligible": true,
+        "pass_rate": 0.6890000000000001,
+        "erring_tasks": 933,
+        "runner_error_rate": 0.0,
+        "runner_errored_trials": 0,
+        "parse_rate": 1.0,
+        "no_answer_rate": 0.0,
+        "no_answer_trials": 0
+      }
+    },
+    "pairs": [
+      {
+        "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+        "arm_b": "phi-4-mini-instruct-q4_k_m",
+        "error_rate_diff": 0.042333333333333334,
+        "error_rate_diff_ci": [
+          0.024333333333333332,
+          0.06000833333333321
+        ],
+        "error_rate_diff_p": 0.00019998000199980003,
+        "severity_error_diff": {
+          "LOW": {
+            "n_tasks": 947,
+            "errors_a": 357.0,
+            "errors_b": 264.0,
+            "diff": 93.0,
+            "diff_ci": [
+              60.0,
+              126.0
+            ]
+          },
+          "MEDIUM": {
+            "n_tasks": 871,
+            "errors_a": 404.0,
+            "errors_b": 428.0,
+            "diff": -24.0,
+            "diff_ci": [
+              -42.0,
+              -6.0
+            ]
+          },
+          "HIGH": {
+            "n_tasks": 873,
+            "errors_a": 299.0,
+            "errors_b": 241.0,
+            "diff": 58.0,
+            "diff_ci": [
+              20.0,
+              96.0
+            ]
+          },
+          "CRITICAL": {
+            "n_tasks": 309,
+            "errors_a": 0.0,
+            "errors_b": 0.0,
+            "diff": 0.0,
+            "diff_ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "severity_diff_mixed_sign": true,
+        "profiles": {
+          "reconciliation": {
+            "loss_diff": 574.5999999999999,
+            "loss_diff_ci": [
+              193.78999999999996,
+              951.6249999999997
+            ],
+            "loss_diff_p": 0.0035996400359964,
+            "point_rank_disagrees": false,
+            "rank_disagreement_share": 0.0017,
+            "p_flip": 1.0,
+            "p_flip_holm": 1.0,
+            "flip": false,
+            "flip_before_tail_guard": false,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 149.06286934724682,
+              "clears": true
+            }
+          },
+          "principal_risk": {
+            "loss_diff": 57853.0,
+            "loss_diff_ci": [
+              19835.85,
+              95763.125
+            ],
+            "loss_diff_p": 0.0035996400359964,
+            "point_rank_disagrees": false,
+            "rank_disagreement_share": 0.0017,
+            "p_flip": 1.0,
+            "p_flip_holm": 1.0,
+            "flip": false,
+            "flip_before_tail_guard": false,
+            "tail_guard": {
+              "lower_loss_arm": "arm_b",
+              "zero_error_severities": [
+                "CRITICAL"
+              ],
+              "margin": 298125.73869449366,
+              "clears": false
+            }
+          }
+        },
+        "runner_error_sensitivity": {
+          "dropped_tasks": 0,
+          "erring_tasks_a": 1060,
+          "erring_tasks_b": 933,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_p": 0.00019998000199980003,
+          "profiles": {
+            "reconciliation": {
+              "loss_diff": 574.5999999999999,
+              "loss_diff_ci": [
+                193.78999999999996,
+                951.6249999999997
+              ],
+              "loss_diff_p": 0.0035996400359964,
+              "point_rank_disagrees": false,
+              "rank_disagreement_share": 0.0017,
+              "p_flip": 1.0,
+              "p_flip_holm": 1.0,
+              "flip": false,
+              "flip_before_tail_guard": false,
+              "tail_guard": {
+                "lower_loss_arm": "arm_b",
+                "zero_error_severities": [
+                  "CRITICAL"
+                ],
+                "margin": 149.06286934724682,
+                "clears": true
+              }
+            },
+            "principal_risk": {
+              "loss_diff": 57853.0,
+              "loss_diff_ci": [
+                19835.85,
+                95763.125
+              ],
+              "loss_diff_p": 0.0035996400359964,
+              "point_rank_disagrees": false,
+              "rank_disagreement_share": 0.0017,
+              "p_flip": 1.0,
+              "p_flip_holm": 1.0,
+              "flip": false,
+              "flip_before_tail_guard": false,
+              "tail_guard": {
+                "lower_loss_arm": "arm_b",
+                "zero_error_severities": [
+                  "CRITICAL"
+                ],
+                "margin": 298125.73869449366,
+                "clears": false
+              }
+            }
+          },
+          "verdict": "not_observed",
+          "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+        },
+        "no_answer_sensitivity": {
+          "dropped_tasks": 0,
+          "erring_tasks_a": 1060,
+          "erring_tasks_b": 933,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_p": 0.00019998000199980003,
+          "profiles": {
+            "reconciliation": {
+              "loss_diff": 574.5999999999999,
+              "loss_diff_ci": [
+                193.78999999999996,
+                951.6249999999997
+              ],
+              "loss_diff_p": 0.0035996400359964,
+              "point_rank_disagrees": false,
+              "rank_disagreement_share": 0.0017,
+              "p_flip": 1.0,
+              "p_flip_holm": 1.0,
+              "flip": false,
+              "flip_before_tail_guard": false,
+              "tail_guard": {
+                "lower_loss_arm": "arm_b",
+                "zero_error_severities": [
+                  "CRITICAL"
+                ],
+                "margin": 149.06286934724682,
+                "clears": true
+              }
+            },
+            "principal_risk": {
+              "loss_diff": 57853.0,
+              "loss_diff_ci": [
+                19835.85,
+                95763.125
+              ],
+              "loss_diff_p": 0.0035996400359964,
+              "point_rank_disagrees": false,
+              "rank_disagreement_share": 0.0017,
+              "p_flip": 1.0,
+              "p_flip_holm": 1.0,
+              "flip": false,
+              "flip_before_tail_guard": false,
+              "tail_guard": {
+                "lower_loss_arm": "arm_b",
+                "zero_error_severities": [
+                  "CRITICAL"
+                ],
+                "margin": 298125.73869449366,
+                "clears": false
+              }
+            }
+          },
+          "verdict": "not_observed",
+          "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+        },
+        "verdict": "not_observed",
+        "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+      }
+    ],
+    "n_supported": 0,
+    "n_not_observed": 1,
+    "n_no_verdict": 0,
+    "n_ineligible": 0,
+    "status": "tested"
+  },
+  "comparisons": [
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 2257.0,
+      "loss_diff_ci": [
+        2213.0,
+        2301.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 1197.0,
+      "loss_diff_ci": [
+        1135.0,
+        1259.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "modal_constant",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 1324.0,
+      "loss_diff_ci": [
+        1260.0,
+        1387.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 2257.0,
+      "loss_diff_ci": [
+        2213.0,
+        2301.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 1197.0,
+      "loss_diff_ci": [
+        1135.0,
+        1259.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "blind_enumerator",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 1324.0,
+      "loss_diff_ci": [
+        1260.0,
+        1387.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -1060.0,
+      "loss_diff_ci": [
+        -1107.0,
+        -1013.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.35333333333333333,
+      "error_rate_diff_ci": [
+        -0.369,
+        -0.33766666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "rule_oracle",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -933.0,
+      "loss_diff_ci": [
+        -982.0,
+        -885.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.311,
+      "error_rate_diff_ci": [
+        -0.3273333333333333,
+        -0.295
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "flat",
+      "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_model",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 127.0,
+      "loss_diff_ci": [
+        73.0,
+        180.02499999999964
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31617079.0,
+      "loss_diff_ci": [
+        28454705.65,
+        34818313.95
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31313682.0,
+      "loss_diff_ci": [
+        28145604.125,
+        34516645.3
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "modal_constant",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31371535.0,
+      "loss_diff_ci": [
+        28218333.25,
+        34578837.1
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31617079.0,
+      "loss_diff_ci": [
+        28454705.65,
+        34818313.95
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31313682.0,
+      "loss_diff_ci": [
+        28145604.125,
+        34516645.3
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "blind_enumerator",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 31371535.0,
+      "loss_diff_ci": [
+        28218333.25,
+        34578837.1
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -303397.0,
+      "loss_diff_ci": [
+        -335249.05,
+        -272577.625
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.35333333333333333,
+      "error_rate_diff_ci": [
+        -0.369,
+        -0.33766666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "rule_oracle",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -245544.0,
+      "loss_diff_ci": [
+        -275405.075,
+        -217681.8
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.311,
+      "error_rate_diff_ci": [
+        -0.3273333333333333,
+        -0.295
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "principal_risk",
+      "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_model",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 57853.0,
+      "loss_diff_ci": [
+        19835.85,
+        95763.125
+      ],
+      "loss_diff_p": 0.0035996400359964,
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0017,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.010798920107989201,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 23474.8,
+      "loss_diff_ci": [
+        21925.59,
+        25046.399999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 20009.4,
+      "loss_diff_ci": [
+        18410.755,
+        21606.035
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "modal_constant",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 20584.0,
+      "loss_diff_ci": [
+        19006.55,
+        22185.434999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 23474.8,
+      "loss_diff_ci": [
+        21925.59,
+        25046.399999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 20009.4,
+      "loss_diff_ci": [
+        18410.755,
+        21606.035
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "blind_enumerator",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 20584.0,
+      "loss_diff_ci": [
+        19006.55,
+        22185.434999999998
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -3465.3999999999996,
+      "loss_diff_ci": [
+        -3779.3999999999996,
+        -3160.4
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.35333333333333333,
+      "error_rate_diff_ci": [
+        -0.369,
+        -0.33766666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "rule_oracle",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -2890.8,
+      "loss_diff_ci": [
+        -3185.4049999999997,
+        -2616.195
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.311,
+      "error_rate_diff_ci": [
+        -0.3273333333333333,
+        -0.295
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "reconciliation",
+      "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_model",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 574.5999999999999,
+      "loss_diff_ci": [
+        193.78999999999996,
+        951.6249999999997
+      ],
+      "loss_diff_p": 0.0035996400359964,
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0017,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.010798920107989201,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "blind_enumerator",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 0.0,
+      "loss_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "loss_diff_p": 1.0,
+      "error_rate_diff": 0.0,
+      "error_rate_diff_ci": [
+        0.0,
+        0.0
+      ],
+      "error_rate_diff_p": 1.0,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": false,
+      "loss_diff_p_holm": 1.0,
+      "separated": false,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 117374.0,
+      "loss_diff_ci": [
+        109627.95,
+        125232.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 100047.0,
+      "loss_diff_ci": [
+        92053.775,
+        108030.175
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "modal_constant",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 102920.0,
+      "loss_diff_ci": [
+        95032.75,
+        110927.175
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "rule_oracle",
+      "kind": "reference_vs_reference",
+      "family": "reference_controls",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 117374.0,
+      "loss_diff_ci": [
+        109627.95,
+        125232.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.7523333333333333,
+      "error_rate_diff_ci": [
+        0.7376666666666667,
+        0.767
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.0023997600239976003,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 100047.0,
+      "loss_diff_ci": [
+        92053.775,
+        108030.175
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.399,
+      "error_rate_diff_ci": [
+        0.37833333333333335,
+        0.4196666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "blind_enumerator",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 102920.0,
+      "loss_diff_ci": [
+        95032.75,
+        110927.175
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": 0.44133333333333336,
+      "error_rate_diff_ci": [
+        0.42,
+        0.4623333333333333
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "qwen2.5-7b-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -17327.0,
+      "loss_diff_ci": [
+        -18897.0,
+        -15802.0
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.35333333333333333,
+      "error_rate_diff_ci": [
+        -0.369,
+        -0.33766666666666667
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "rule_oracle",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_reference",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": -14454.0,
+      "loss_diff_ci": [
+        -15927.025,
+        -13080.975
+      ],
+      "loss_diff_p": 0.00019998000199980003,
+      "error_rate_diff": -0.311,
+      "error_rate_diff_ci": [
+        -0.3273333333333333,
+        -0.295
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.005599440055994401,
+      "separated": true,
+      "separated_note": null
+    },
+    {
+      "cost_model": "review_heavy",
+      "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+      "arm_b": "phi-4-mini-instruct-q4_k_m",
+      "kind": "model_vs_model",
+      "family": "models",
+      "measurement": true,
+      "n_tasks": 3000,
+      "n_resamples": 10000,
+      "seed": 20260828,
+      "alpha": 0.05,
+      "loss_diff": 2873.0,
+      "loss_diff_ci": [
+        968.95,
+        4758.124999999998
+      ],
+      "loss_diff_p": 0.0035996400359964,
+      "error_rate_diff": 0.042333333333333334,
+      "error_rate_diff_ci": [
+        0.024333333333333332,
+        0.06000833333333321
+      ],
+      "error_rate_diff_p": 0.00019998000199980003,
+      "point_rank_disagrees": false,
+      "rank_disagreement_share": 0.0017,
+      "loss_ci_excludes_zero": true,
+      "loss_diff_p_holm": 0.010798920107989201,
+      "separated": true,
+      "separated_note": null
+    }
+  ]
+}

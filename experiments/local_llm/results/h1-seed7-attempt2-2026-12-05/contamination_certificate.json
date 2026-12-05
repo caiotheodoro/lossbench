@@ -1,0 +1,13 @@
+{
+  "runner": "openai_compat",
+  "train_seed": 101,
+  "eval_seed": 7,
+  "train_tasks": 600,
+  "eval_tasks": 3000,
+  "signature_overlap": 0.0,
+  "content_overlap": 0.0,
+  "template_twin_rate": 0.11633333333333333,
+  "template_twin_note": "share of scored tasks whose digit-masked content also occurs in train; descriptive, a lower bound on template reuse, not a pass/fail criterion",
+  "clean": 1.0,
+  "valid": true
+}

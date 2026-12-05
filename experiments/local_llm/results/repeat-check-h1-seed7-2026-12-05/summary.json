@@ -1,0 +1,626 @@
+{
+  "run": "h1-seed7-attempt2-2026-12-05",
+  "suite_seed": 7,
+  "n_tasks": 3000,
+  "sample_seed": 20261202,
+  "positions": [
+    34,
+    47,
+    147,
+    274,
+    306,
+    543,
+    618,
+    636,
+    686,
+    967,
+    969,
+    1235,
+    1271,
+    1272,
+    1365,
+    1367,
+    1520,
+    1688,
+    1942,
+    2040,
+    2073,
+    2238,
+    2284,
+    2301,
+    2498,
+    2673,
+    2723,
+    2760,
+    2810,
+    2990
+  ],
+  "compared": 60,
+  "differ": 0,
+  "pass_changed": 0,
+  "no_answer_changed": 0,
+  "arms": {
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "weights_sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+      "compared": 30,
+      "differ": 0,
+      "pass_changed": 0,
+      "no_answer_changed": 0,
+      "stored_passes": 22,
+      "regenerated_passes": 22,
+      "stored_no_answers": 0,
+      "regenerated_no_answers": 0,
+      "generated_calls": 30,
+      "cache_hits": 0,
+      "cpu_s": 2537.76,
+      "wall_s_in_model": 645.87,
+      "prompt_tokens": 19156,
+      "completion_tokens": 1121,
+      "loadavg_1m_min": 2.16,
+      "loadavg_1m_max": 4.07,
+      "rows": [
+        {
+          "position": 34,
+          "task_id": "reconciliation:7:34",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 47,
+          "task_id": "reconciliation:7:47",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 147,
+          "task_id": "reconciliation:7:147",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 274,
+          "task_id": "reconciliation:7:274",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 306,
+          "task_id": "reconciliation:7:306",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 543,
+          "task_id": "reconciliation:7:543",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 618,
+          "task_id": "reconciliation:7:618",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 636,
+          "task_id": "reconciliation:7:636",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 686,
+          "task_id": "reconciliation:7:686",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 967,
+          "task_id": "reconciliation:7:967",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 969,
+          "task_id": "reconciliation:7:969",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1235,
+          "task_id": "payment_repair:7:235",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1271,
+          "task_id": "payment_repair:7:271",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1272,
+          "task_id": "payment_repair:7:272",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1365,
+          "task_id": "payment_repair:7:365",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1367,
+          "task_id": "payment_repair:7:367",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1520,
+          "task_id": "payment_repair:7:520",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1688,
+          "task_id": "payment_repair:7:688",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1942,
+          "task_id": "payment_repair:7:942",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2040,
+          "task_id": "settlement:7:40",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2073,
+          "task_id": "settlement:7:73",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2238,
+          "task_id": "settlement:7:238",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2284,
+          "task_id": "settlement:7:284",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2301,
+          "task_id": "settlement:7:301",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2498,
+          "task_id": "settlement:7:498",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2673,
+          "task_id": "settlement:7:673",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2723,
+          "task_id": "settlement:7:723",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2760,
+          "task_id": "settlement:7:760",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2810,
+          "task_id": "settlement:7:810",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2990,
+          "task_id": "settlement:7:990",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        }
+      ]
+    },
+    "phi-4-mini-instruct-q4_k_m": {
+      "weights_sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+      "compared": 30,
+      "differ": 0,
+      "pass_changed": 0,
+      "no_answer_changed": 0,
+      "stored_passes": 19,
+      "regenerated_passes": 19,
+      "stored_no_answers": 0,
+      "regenerated_no_answers": 0,
+      "generated_calls": 30,
+      "cache_hits": 0,
+      "cpu_s": 1573.49,
+      "wall_s_in_model": 400.48,
+      "prompt_tokens": 17648,
+      "completion_tokens": 1206,
+      "loadavg_1m_min": 3.3,
+      "loadavg_1m_max": 3.97,
+      "rows": [
+        {
+          "position": 34,
+          "task_id": "reconciliation:7:34",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 47,
+          "task_id": "reconciliation:7:47",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 147,
+          "task_id": "reconciliation:7:147",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 274,
+          "task_id": "reconciliation:7:274",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 306,
+          "task_id": "reconciliation:7:306",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 543,
+          "task_id": "reconciliation:7:543",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 618,
+          "task_id": "reconciliation:7:618",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 636,
+          "task_id": "reconciliation:7:636",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 686,
+          "task_id": "reconciliation:7:686",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 967,
+          "task_id": "reconciliation:7:967",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 969,
+          "task_id": "reconciliation:7:969",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1235,
+          "task_id": "payment_repair:7:235",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1271,
+          "task_id": "payment_repair:7:271",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1272,
+          "task_id": "payment_repair:7:272",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1365,
+          "task_id": "payment_repair:7:365",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1367,
+          "task_id": "payment_repair:7:367",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1520,
+          "task_id": "payment_repair:7:520",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1688,
+          "task_id": "payment_repair:7:688",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 1942,
+          "task_id": "payment_repair:7:942",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2040,
+          "task_id": "settlement:7:40",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2073,
+          "task_id": "settlement:7:73",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2238,
+          "task_id": "settlement:7:238",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2284,
+          "task_id": "settlement:7:284",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2301,
+          "task_id": "settlement:7:301",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2498,
+          "task_id": "settlement:7:498",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2673,
+          "task_id": "settlement:7:673",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2723,
+          "task_id": "settlement:7:723",
+          "identical": true,
+          "stored_pass": false,
+          "stored_no_answer": false,
+          "regenerated_pass": false,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2760,
+          "task_id": "settlement:7:760",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2810,
+          "task_id": "settlement:7:810",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        },
+        {
+          "position": 2990,
+          "task_id": "settlement:7:990",
+          "identical": true,
+          "stored_pass": true,
+          "stored_no_answer": false,
+          "regenerated_pass": true,
+          "regenerated_no_answer": false
+        }
+      ]
+    }
+  }
+}

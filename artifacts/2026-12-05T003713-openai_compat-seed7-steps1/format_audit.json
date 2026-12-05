@@ -1,0 +1,27 @@
+{
+  "arms": {
+    "phi-4-mini-instruct-q4_k_m": {
+      "format_only": 0,
+      "format_only_share_of_failures": 0.0,
+      "lenient_pass_rate": 0.689,
+      "n": 3000,
+      "no_answer": 0,
+      "pass_strict": 2067,
+      "strict_pass_rate": 0.689,
+      "wrong": 933
+    },
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "format_only": 0,
+      "format_only_share_of_failures": 0.0,
+      "lenient_pass_rate": 0.6466666666666666,
+      "n": 3000,
+      "no_answer": 0,
+      "pass_strict": 1940,
+      "strict_pass_rate": 0.6466666666666666,
+      "wrong": 1060
+    }
+  },
+  "label": "post hoc diagnostic; not part of the scored protocol or the H1 block",
+  "run_id": "2026-12-05T003713-openai_compat-seed7-steps1",
+  "seed": 7
+}
