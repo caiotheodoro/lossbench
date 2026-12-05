@@ -4,7 +4,7 @@
 
 - cost_model: reconciliation
 
-- generated_at: 2026-12-02T21:45:09.262917+00:00
+- generated_at: 2026-12-05T19:41:11.843268+00:00
 
 - suite: finance-v1
 
@@ -146,10 +146,8 @@
 
 4. intervals resample tasks within one generated suite (one suite seed); they do not cover variation across suite seeds or across model samples
 
-5. the reconciliation prompt does not state every rule its verifier applies (amount tolerance, value-date rule); see docs/CLAIMS.md
+5. paired intervals, STUB PIPELINE SMOKE OUTPUT: Model arms in this run are the gold-keyed stub (answers looked up by task id), not models. A comparison that involves one is arithmetic on the answer key, not a measurement: it is listed with measurement=false, belongs to no multiplicity family, and its 'separated' flag is null. Only reference_vs_reference comparisons are measurements here.
 
-6. paired intervals, STUB PIPELINE SMOKE OUTPUT: Model arms in this run are the gold-keyed stub (answers looked up by task id), not models. A comparison that involves one is arithmetic on the answer key, not a measurement: it is listed with measurement=false, belongs to no multiplicity family, and its 'separated' flag is null. Only reference_vs_reference comparisons are measurements here.
+6. paired intervals, family `reference_controls`: Holm over 12 comparisons across all cost profiles; best attainable Holm-adjusted p 0.0024 against alpha 0.05; 8 separated.
 
-7. paired intervals, family `reference_controls`: Holm over 12 comparisons across all cost profiles; best attainable Holm-adjusted p 0.0024 against alpha 0.05; 8 separated.
-
-8. H1: no class-eligible pair: H1 is not tested by this run (arm classes: {'modal_constant': 'reference', 'blind_enumerator': 'reference', 'rule_oracle': 'reference', 'reconforge-1.7b': 'stub', 'qwen3.8-27b': 'stub', 'nemotron-3.5-lightning': 'stub', 'deepseek-v4-flash': 'stub'}).
+7. H1: no class-eligible pair: H1 is not tested by this run (arm classes: {'modal_constant': 'reference', 'blind_enumerator': 'reference', 'rule_oracle': 'reference', 'reconforge-1.7b': 'stub', 'qwen3.8-27b': 'stub', 'nemotron-3.5-lightning': 'stub', 'deepseek-v4-flash': 'stub'}).

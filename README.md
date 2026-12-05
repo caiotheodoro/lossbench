@@ -135,7 +135,7 @@ exists yet. What is and is not measured is listed in `docs/CLAIMS.md`.
 | `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
 | `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
-| `packaging/hf/README.md` | HF dataset + Community Evals registration procedure |
+| `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
 
 ## The core claim (tested once on two local models; not observed)
