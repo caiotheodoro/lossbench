@@ -4,10 +4,10 @@
     "controls_sha256": "61bc94b0476d1a69e4892e4992204a9a074a262c7062afd4c470f00e3c791b93",
     "git": {
       "dirty_at_measurement": false,
-      "revision": "483e4482e1c19ab6a216278579d226584273241d"
+      "revision": "5e41d096e000a24723de21d91f231ffcdfca7758"
     },
     "hidden_state_sha256": "fd635e645713f8370ac4b1bb34a92ebf4f1c9ee27fcb84119ea37e2bb6f9ed79",
-    "measure_script_sha256": "de5779d76fb1e4a5d6f6fe4b0e722faf021da49d3ba8f9875a0d7fe837d62a72",
+    "measure_script_sha256": "333dbef3336169050de33d2d58fb4e66644b74684083e6bc9aadb20de4f8bbaa",
     "power_sha256": "f3f52a4de05084d329cd33f72c846e9b4de7b82fa313e86a2aa3ec40ee9c6456"
   },
   "controls": {
@@ -310,13 +310,13 @@
   "cost": {
     "measurement_method": "time.perf_counter and time.process_time around this process on the shared VM; not hardware-independent",
     "observed": {
-      "core_measurement_cpu_seconds_before_cost_estimation": 1.3240496860000002,
-      "core_measurement_wall_seconds_before_cost_estimation": 1.3251662380062044,
+      "core_measurement_cpu_seconds_before_cost_estimation": 1.60305352,
+      "core_measurement_wall_seconds_before_cost_estimation": 1.7346980820293538,
       "data": "synthetic generated tasks only",
       "gpu_seconds": 0.0,
       "human_labels": 0,
-      "measurement_process_cpu_seconds": 8.190761712,
-      "measurement_process_wall_seconds": 8.223404066055082,
+      "measurement_process_cpu_seconds": 15.374044877000001,
+      "measurement_process_wall_seconds": 15.943521710985806,
       "model_completion_tokens": 0,
       "model_inference_calls": 0,
       "model_prompt_tokens": 0,
@@ -324,7 +324,7 @@
     },
     "platform": {
       "cpu_count": 8,
-      "loadavg_1m": 7.59521484375,
+      "loadavg_1m": 11.5087890625,
       "machine": "x86_64",
       "processor": "x86_64",
       "python": "3.11.18"
@@ -466,6 +466,40 @@
       }
     },
     "n_tasks": 600,
+    "secondary_noise_comparator": {
+      "control": "naive_latest",
+      "control_pass_rate": 0.53,
+      "examples": {
+        "comparator_plus_0.05": {
+          "model_pass": 0.5800000000000001,
+          "power": 0.3915322700702976
+        },
+        "comparator_plus_0.10": {
+          "model_pass": 0.63,
+          "power": 0.9326366652004708
+        },
+        "comparator_plus_0.20": {
+          "model_pass": 0.73,
+          "power": 0.9999999161506922
+        }
+      },
+      "interpretation": "a future model below this comparator is not strong evidence of useful noisy multi-step state reconstruction",
+      "minimum_model_pass_for_power": {
+        "0.80": {
+          "grid_step": 0.001,
+          "model_pass": 0.612,
+          "power": 0.8032219623892611,
+          "target_power": 0.8
+        },
+        "0.90": {
+          "grid_step": 0.001,
+          "model_pass": 0.625,
+          "power": 0.9060123454427886,
+          "target_power": 0.9
+        }
+      },
+      "status": "post hoc sharpening fixed in D019 before any hidden-state model run"
+    },
     "test": "McNemar exact two-sided conditional binomial"
   },
   "prompt_cost": {

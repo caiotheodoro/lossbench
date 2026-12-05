@@ -228,6 +228,15 @@ def test_committed_floor_measurement_scientific_results_are_pinned():
     assert minimum_power["0.90"]["model_pass"] == pytest.approx(0.377)
     example_power = artifact["power"]["examples"]["floor_plus_0.05"]["power"]
     assert example_power == pytest.approx(0.4401670368542058)
+    secondary = artifact["power"]["secondary_noise_comparator"]
+    assert secondary["control"] == "naive_latest"
+    assert "post hoc" in secondary["status"]
+    assert secondary["control_pass_rate"] == pytest.approx(0.53)
+    assert secondary["minimum_model_pass_for_power"]["0.80"]["model_pass"] == pytest.approx(0.612)
+    assert secondary["minimum_model_pass_for_power"]["0.90"]["model_pass"] == pytest.approx(0.625)
+    assert secondary["examples"]["comparator_plus_0.10"]["power"] == pytest.approx(
+        0.9326366652004708
+    )
     assert artifact["gold_distribution"]["aggregate"] == {
         "BOOK_AS_IS": 240,
         "HOLD_REVIEW": 135,

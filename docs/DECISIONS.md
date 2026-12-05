@@ -1278,3 +1278,11 @@ Written after the D018 floor measurement was seen and after a scratch calculatio
 **Decision.** The v0 artifact must carry a clearly labelled secondary power block for `naive_latest` alongside the primary explicit-lookup block, using the same exact McNemar enumeration and independence planning assumption. A future pilot report must present both comparisons. Beating the explicit lookup floor is necessary for the narrow anti-trivial-lookup reading; beating `naive_latest` is necessary before describing the model as reconstructing noisy multi-step state better than the shallow deterministic comparator. Neither comparison is an H1 test.
 
 **Post-hoc status.** Because this sharpening was written after the control measurement, the secondary power numbers are post hoc planning evidence. They are nevertheless fixed here before any model result exists. Any later change to this comparator rule requires another dated entry.
+
+## D020 (2026-12-05): regeneration of the v0 floor artifact for the D019 secondary power block
+
+Written after D019 and before any model inference. The floor artifact was regenerated once to add the secondary noise-comparator power calculations required by D019. The generator, tasks, controls, gates, primary endpoint and all measured control outcomes are unchanged. The regeneration is a provenance update, not a new control measurement and not a model result.
+
+The artifact now records measurement revision `5e41d096e000a24723de21d91f231ffcdfca7758`, clean at measurement time. Its observed process cost for the regenerated measurement was 15.943521711 wall seconds and 15.374044877 CPU-seconds on the shared VM; the increase over D018 is the added exact secondary power enumeration. D018's control outcomes remain exact: `schema_only` 0/600, `modal_constant` 60/600, `explicit_lookup` 172/600, `naive_latest` 318/600, `evidence_oracle` 600/600, all gates passing.
+
+The secondary block is post hoc relative to the floor measurement as D019 states. Against `naive_latest` at 0.5300, the exact independent-Bernoulli McNemar planning enumeration at n=600 gives minimum model pass rates of 0.612 for power 0.80 and 0.625 for power 0.90 on the fixed 0.001 grid. This sharpens interpretation but does not alter the primary D017 endpoint or make the extension H1 evidence.
