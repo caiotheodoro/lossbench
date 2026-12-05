@@ -65,6 +65,16 @@ All notable changes to this project are documented here. The format is based on
   previous payload. Discovery's publishability test now includes the mandatory
   provenance match, so a provenance-incomplete newer real board cannot suppress
   an older publishable board and merely fail closed (`docs/DECISIONS.md` D023).
+- **Round-13 publication corrective-4.** Publication input handling is total
+  for non-regular and unreadable leaderboard/provenance paths: directories,
+  permission failures and other filesystem `OSError` states are malformed
+  measurement/provenance input rather than discovery tracebacks, and they rank
+  below every publishable older board while still failing closed in a controlled
+  CLI error when no valid board exists. Metric validation is now joint as well
+  as marginal: single-step disjoint parse/error outcomes cannot sum above 1, pass@1/pass^k
+  ordering follows the metric definitions, and single-trial rows cannot claim a
+  pass rate above their parse rate or unequal single-trial pass quantities
+  (`docs/DECISIONS.md` D024).
 - **Generated-report correction.** The honest-limits line "the reconciliation
   prompt does not state every rule its verifier applies" is emitted for
   prompt version 1 runs only; version 2 states the rules. The regenerable

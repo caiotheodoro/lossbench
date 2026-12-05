@@ -731,6 +731,310 @@ def test_provenance_incomplete_newer_board_does_not_suppress_valid_older_board(t
     ).read_bytes()
 
 
+@pytest.mark.parametrize("provenance_name", ["runconfig.json", "report.md"])
+def test_nonregular_provenance_newer_board_does_not_suppress_valid_older(
+    tmp_path, provenance_name
+):
+    """A directory at a provenance path is malformed provenance, not a crash."""
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (malformed / provenance_name).unlink()
+    (malformed / provenance_name).mkdir()
+
+    assert publish.discover_run_dir(tmp_path) == valid
+    out = tmp_path / "payload"
+    publish.build_payload(out, per_domain=20, artifacts=tmp_path)
+    assert (out / "results" / "leaderboard.json").read_bytes() == (
+        valid / "leaderboard.json"
+    ).read_bytes()
+
+
+def test_nonregular_leaderboard_newer_board_does_not_suppress_valid_older(tmp_path):
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (malformed / "leaderboard.json").unlink()
+    (malformed / "leaderboard.json").mkdir()
+
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+def test_permission_error_inspecting_leaderboard_does_not_crash_discovery(
+    tmp_path, monkeypatch
+):
+    """An inaccessible run path is malformed evidence, not silent/crashing input."""
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    blocked = (malformed / "leaderboard.json").resolve()
+    real_lstat = publish.os.lstat
+
+    def deny_lstat(path, *args, **kwargs):
+        if Path(path) == blocked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(publish.os, "lstat", deny_lstat)
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+def test_permission_error_reading_leaderboard_does_not_crash_discovery(
+    tmp_path, monkeypatch
+):
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    blocked = (malformed / "leaderboard.json").resolve()
+    real_read_text = Path.read_text
+
+    def deny_blocked_path(self, *args, **kwargs):
+        if self.resolve() == blocked:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny_blocked_path)
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+@pytest.mark.parametrize("provenance_name", ["runconfig.json", "report.md"])
+def test_nonregular_provenance_fails_closed_when_it_is_the_only_board(
+    tmp_path, provenance_name
+):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / provenance_name).unlink()
+    (run / provenance_name).mkdir()
+    with pytest.raises(ValueError, match="incomplete provenance"):
+        publish.build_payload(tmp_path / "payload", per_domain=20, artifacts=artifacts)
+    assert not (tmp_path / "payload").exists()
+
+
+@pytest.mark.parametrize("provenance_name", ["runconfig.json", "report.md"])
+def test_permission_error_reading_provenance_does_not_crash_discovery(
+    tmp_path, monkeypatch, provenance_name
+):
+    """PermissionError is an unreadable provenance state, not a discovery crash."""
+    valid = _make_run(
+        tmp_path,
+        "2026-12-04T000000-openai_compat-seed7-steps1",
+        "openai_compat",
+        partial=True,
+        n_tasks=60,
+    )
+    malformed = _make_run(
+        tmp_path, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    blocked = (malformed / provenance_name).resolve()
+    real_read_text = Path.read_text
+
+    def deny_blocked_path(self, *args, **kwargs):
+        if self.resolve() == blocked:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny_blocked_path)
+    assert publish.discover_run_dir(tmp_path) == valid
+
+
+def test_cli_directory_leaderboard_fails_without_traceback_or_replacement(tmp_path):
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / "leaderboard.json").unlink()
+    (run / "leaderboard.json").mkdir()
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "leaderboard.json is missing or is not a regular readable file" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def test_cli_directory_provenance_fails_without_traceback_or_replacement(tmp_path):
+    """With no older valid board, malformed provenance is a controlled CLI error."""
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    (run / "runconfig.json").unlink()
+    (run / "runconfig.json").mkdir()
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "incomplete provenance" in result.stderr
+    assert "runconfig.json is not a regular file" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def _rewrite_single_row(run: Path, updates: dict, *, trials: int | None = None) -> Path:
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0].update(updates)
+    if trials is not None:
+        board["trials"] = trials
+    board_path.write_text(json.dumps(board))
+    return board_path
+
+
+def _publication_test_run(artifacts: Path, n_tasks: int = 60) -> Path:
+    return _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=n_tasks
+    )
+
+
+@pytest.mark.parametrize(
+    ("updates", "match"),
+    [
+        (
+            {"pass_at_1": 1.0, "pass_k": 1.0, "pass_at_k": 1.0, "parse_rate": 0.0},
+            "a successful single-shot outcome must parse",
+        ),
+        (
+            {
+                "pass_at_1": 0.5,
+                "pass_k": 0.5,
+                "pass_at_k": 0.5,
+                "parse_rate": 0.8,
+                "error_rate": 0.8,
+            },
+            "parse and provider-error outcomes are disjoint",
+        ),
+        (
+            {"pass_at_1": 1.0, "pass_k": 1.0, "pass_at_k": 1.0, "parse_rate": 0.0},
+            "pass_at_1=1 exceeds parse_rate=0",
+        ),
+    ],
+)
+def test_joint_metric_validation_rejects_exact_rendered_contradictions(tmp_path, updates, match):
+    """The three contradictory rows from round-13 verification never render."""
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(run, updates)
+    with pytest.raises(ValueError, match=match):
+        publish._results_table(board_path)
+
+
+@pytest.mark.parametrize(
+    ("updates", "match"),
+    [
+        (
+            {"pass_at_1": 0.6, "pass_k": 0.7},
+            "pass_k=0.7 exceeds pass_at_1=0.6",
+        ),
+        (
+            {"pass_at_1": 0.7, "pass_k": 0.6, "pass_at_k": 0.6},
+            "pass_at_1=0.7 exceeds pass_at_k=0.6",
+        ),
+        (
+            {"pass_at_1": 0.7, "pass_k": 0.6},
+            "both are the same single-trial quantity",
+        ),
+    ],
+)
+def test_joint_metric_validation_rejects_impossible_pass_ordering(tmp_path, updates, match):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(run, updates)
+    with pytest.raises(ValueError, match=match):
+        publish._results_table(board_path)
+
+
+def test_joint_metric_validation_accepts_coherent_multi_trial_ordering(tmp_path):
+    """The ordering check is semantic, not a spurious demand that k=1."""
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(
+        run,
+        {
+            "pass_at_1": 0.5,
+            "pass_at_k": 0.8,
+            "pass_k": 0.2,
+            "parse_rate": 0.5,
+            "error_rate": 0.2,
+        },
+        trials=3,
+    )
+    table, _generated_at = publish._results_table(board_path)
+    assert "real-model-a" in table
+
+
 # --- run-input validation regressions (scripts/full_run.py) ---------------
 
 def _load_full_run():

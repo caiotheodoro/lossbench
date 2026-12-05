@@ -59,12 +59,17 @@ evidence of a full-size publication.
    whenever a real results table is rendered, content-matches their run
    metadata (`run_id`, seed, task count, trials, step count, cost model,
    model ids and report generation metadata), and copies all three into
-   `results/` byte-for-byte. Missing or mismatched provenance fails closed
-   before output generation and also makes the board non-publishable for
-   discovery ranking; filesystem mtimes are not used. Rendered or copied rates
-   must be finite and in [0, 1], expected loss and recorded nonnegative
-   measurements must be finite and nonnegative, and strict JSON parsing rejects
-   `NaN`/`Infinity` rather than printing them as measurements.
+   `results/` byte-for-byte. Missing, non-regular, unreadable or mismatched
+   provenance fails closed before output generation and also makes the board
+   non-publishable for discovery ranking; filesystem mtimes are not used. A
+   directory or permission failure at a required path is a controlled
+   publication error, not a traceback. Rendered or copied rates must be finite
+   and in [0, 1], expected loss and recorded nonnegative measurements must be
+   finite and nonnegative, and strict JSON parsing rejects `NaN`/`Infinity`
+   rather than printing them as measurements. Rates must also be jointly
+   coherent: single-step parse and provider-error outcomes are disjoint,
+   pass@1/pass@k and pass^k obey their subset ordering, and a single-trial
+   pass requires a parsed outcome.
    The archived `report.md` is the immutable historical artifact of its run;
    where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.

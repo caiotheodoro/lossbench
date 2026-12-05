@@ -24,6 +24,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import uuid
@@ -160,6 +161,74 @@ def _validate_nonnegative(
         )
 
 
+_RATE_COMPARE_TOLERANCE = 1e-12
+
+
+def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
+    """Reject rows whose rates cannot describe one trial-outcome measurement.
+
+    Marginal range checks are not enough. In the harness a successful final
+    outcome is parsed by construction (``matched = parse_ok and verifier``).
+    In the publishable single-step configuration, a provider-error outcome is
+    not a parsed outcome. pass@1 is success on trial 0, pass@k is any success
+    among the first k trials, and pass^k is all of the first k trials
+    succeeding; therefore all-of-k success is a subset of trial-0 success, and
+    trial-0 success is a subset of best-of-k success. These ordering
+    relations are metric definitions, not fitted expectations.
+    """
+    parse_rate = row.get("parse_rate")
+    error_rate = row.get("error_rate")
+    if (
+        parse_rate is not None
+        and error_rate is not None
+        and float(parse_rate) + float(error_rate) > 1.0 + _RATE_COMPARE_TOLERANCE
+    ):
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible: parse_rate + "
+            f"error_rate is {float(parse_rate) + float(error_rate):.12g}, exceeding 1 "
+            "even though parse and provider-error outcomes are disjoint"
+        )
+
+    pass_at_1 = float(row["pass_at_1"])
+    pass_k = float(row["pass_k"])
+    if pass_k > pass_at_1 + _RATE_COMPARE_TOLERANCE:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible: pass_k={pass_k:.12g} "
+            f"exceeds pass_at_1={pass_at_1:.12g}, but all-of-k success implies "
+            "trial-0 success"
+        )
+    pass_at_k = row.get("pass_at_k")
+    if pass_at_k is not None and pass_at_1 > float(pass_at_k) + _RATE_COMPARE_TOLERANCE:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible: pass_at_1="
+            f"{pass_at_1:.12g} exceeds pass_at_k={float(pass_at_k):.12g}, but "
+            "trial-0 success is included in best-of-k success"
+        )
+
+    # The card prints an absent trials key as one trial, so absent metadata is
+    # held to the same single-trial coherence contract as explicit trials=1.
+    if data.get("trials", 1) != 1:
+        return
+    if abs(pass_at_1 - pass_k) > _RATE_COMPARE_TOLERANCE:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible for trials=1: "
+            f"pass_at_1={pass_at_1:.12g} differs from pass_k={pass_k:.12g}, "
+            "but both are the same single-trial quantity"
+        )
+    if pass_at_k is not None and abs(pass_at_1 - float(pass_at_k)) > _RATE_COMPARE_TOLERANCE:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible for trials=1: "
+            f"pass_at_1={pass_at_1:.12g} differs from pass_at_k="
+            f"{float(pass_at_k):.12g}, but both are the same single-trial quantity"
+        )
+    if parse_rate is not None and pass_at_1 > float(parse_rate) + _RATE_COMPARE_TOLERANCE:
+        raise ValueError(
+            f"leaderboard model row {index} is jointly impossible for trials=1: "
+            f"pass_at_1={pass_at_1:.12g} exceeds parse_rate={float(parse_rate):.12g}, "
+            "but a successful single-shot outcome must parse"
+        )
+
+
 def _validate_results_rows(data: dict) -> None:
     """Fail explicitly when a real-results table cannot be rendered exactly.
 
@@ -203,6 +272,7 @@ def _validate_results_rows(data: dict) -> None:
         _validate_rate(row, index, "error_rate")
         _validate_nonnegative(row, index, "total_cost")
         _validate_nonnegative(row, index, "mean_duration_ms")
+        _validate_joint_metric_coherence(data, row, index)
 
         flag_present = "false_success_applicable" in row
         rate_present = "false_success_rate" in row
@@ -277,7 +347,7 @@ def _publishable_real_measurement(data: dict, leaderboard: Path) -> bool:
     try:
         _validate_results_rows(data)
         _require_matching_provenance(leaderboard, data)
-    except ValueError:
+    except (ValueError, OSError):
         return False
     return True
 
@@ -286,11 +356,29 @@ def _reject_json_constant(value: str):
     raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
 
 
-def _read_json_object(path: Path) -> dict:
+def _read_regular_text(path: Path) -> str:
+    """Read a required regular file, converting filesystem failure to ValueError.
+
+    ``Path.exists()`` is true for directories and FIFOs, and readability is a
+    filesystem property rather than a JSON property. Publication and discovery
+    must see those states as malformed provenance instead of leaking
+    IsADirectoryError/PermissionError out of ranking or the operator CLI.
+    """
     try:
-        value = json.loads(
-            path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
-        )
+        if not path.is_file():
+            raise ValueError(f"{path} is missing or is not a regular readable file")
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path} is not valid UTF-8: {exc}") from exc
+    except OSError as exc:
+        detail = exc.strerror or str(exc)
+        raise ValueError(f"{path} cannot be read: {detail}") from exc
+
+
+def _read_json_object(path: Path) -> dict:
+    text = _read_regular_text(path)
+    try:
+        value = json.loads(text, parse_constant=_reject_json_constant)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{path} is not valid JSON: {exc}") from exc
     except ValueError as exc:
@@ -310,11 +398,27 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     """
     runconfig_path = leaderboard.parent / "runconfig.json"
     report_path = leaderboard.parent / "report.md"
-    missing = [str(path.name) for path in (runconfig_path, report_path) if not path.exists()]
-    if missing:
+    missing = []
+    unusable = []
+    for path in (runconfig_path, report_path):
+        try:
+            mode = path.stat().st_mode
+        except FileNotFoundError:
+            missing.append(path.name)
+        except OSError as exc:
+            unusable.append(f"{path.name} cannot be inspected ({exc.strerror or exc})")
+        else:
+            if not stat.S_ISREG(mode):
+                unusable.append(f"{path.name} is not a regular file")
+    if missing or unusable:
+        parts = []
+        if missing:
+            parts.append("missing " + ", ".join(missing))
+        if unusable:
+            parts.append("unusable " + ", ".join(unusable))
         raise ValueError(
-            "incomplete provenance for a real results table: missing "
-            + ", ".join(missing)
+            "incomplete provenance for a real results table: "
+            + "; ".join(parts)
             + "; refusing to publish the leaderboard"
         )
     runconfig = _read_json_object(runconfig_path)
@@ -346,7 +450,7 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
             )
     elif config_model_ids != board_model_ids:
         mismatches.append("model_ids do not match the leaderboard model rows")
-    report_text = report_path.read_text(encoding="utf-8")
+    report_text = _read_regular_text(report_path)
     generated = re.search(r"(?m)^- generated_at:\s*(\S+)\s*$", report_text)
     cost_model = re.search(r"(?m)^- cost_model:\s*(\S+)\s*$", report_text)
     if not generated or generated.group(1) != board["generated_at"]:
@@ -625,21 +729,54 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     candidates = []
     if not artifacts.is_dir():
         return None
-    for child in sorted(artifacts.iterdir(), reverse=True):
-        if not child.is_dir() or not (child / "leaderboard.json").exists():
+    try:
+        children = sorted(artifacts.iterdir(), reverse=True)
+    except OSError as exc:
+        detail = exc.strerror or str(exc)
+        raise ValueError(f"cannot scan artifact directory {artifacts}: {detail}") from exc
+    for child in children:
+        if not child.is_dir():
             continue
         leaderboard_path = child / "leaderboard.json"
         try:
+            os.lstat(leaderboard_path)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            # The run directory or path component is unreadable. Treat the
+            # path as malformed measurement evidence rather than silently
+            # skipping a result-like run merely because permission was denied.
+            candidates.append((2, child))
+            continue
+        try:
+            leaderboard_mode = leaderboard_path.stat().st_mode
+        except OSError:
+            # Includes a dangling symlink and permission loss in a race.
+            candidates.append((2, child))
+            continue
+        if not stat.S_ISREG(leaderboard_mode):
+            candidates.append((2, child))
+            continue
+        try:
             board = _read_json_object(leaderboard_path)
         except ValueError:
-            # Python's default JSON parser admits NaN/Infinity even though they
-            # are not JSON. If that is the only reason strict parsing failed,
-            # keep the board in the malformed-openai rank so it fails loudly
-            # when no valid board exists, while never outranking a renderable
-            # one. Ordinary syntax errors remain undiscoverable, as before.
+            # A leaderboard path that exists but is non-regular or unreadable
+            # is malformed measurement evidence even though its runner metadata
+            # cannot be read. Keep it in the malformed rank so publication fails
+            # loudly when no renderable board exists, while never letting it
+            # suppress a publishable older board. For a readable file, Python's
+            # default JSON parser admits NaN/Infinity even though they are not
+            # JSON; if that is the only reason strict parsing failed, the same
+            # malformed rank applies when the loose parse identifies a real run.
+            # Ordinary syntax errors remain undiscoverable, as before.
             try:
-                loose = json.loads(leaderboard_path.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
+                leaderboard_text = _read_regular_text(leaderboard_path)
+            except (ValueError, OSError):
+                candidates.append((2, child))
+                continue
+            try:
+                loose = json.loads(leaderboard_text)
+            except json.JSONDecodeError:
                 continue
             if isinstance(loose, dict) and loose.get("runner") == "openai_compat":
                 candidates.append((2, child))
@@ -943,11 +1080,11 @@ def main() -> None:
 
     try:
         validate_size_override(args.per_domain, args.artifacts, args.run_dir)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     try:
         certificate = build_payload(args.out, args.per_domain, args.artifacts, run_dir=args.run_dir)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
     print(f"payload built in {args.out}")
