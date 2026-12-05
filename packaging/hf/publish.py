@@ -87,10 +87,10 @@ def _require_single_shot(data: dict) -> None:
             "leaderboard.json does not record max_steps; refusing to describe it "
             "as single-shot. Regenerate it with scripts/full_run.py."
         )
-    if data["max_steps"] != 1:
+    if not _is_int(data["max_steps"], minimum=1) or data["max_steps"] != 1:
         raise ValueError(
-            f"leaderboard.json was produced with max_steps={data['max_steps']} "
-            "(retry-assisted); it has no pass@1 and is not publishable as one."
+            f"leaderboard.json has invalid max_steps={data['max_steps']!r}; only the "
+            "integer 1 is publishable as single-shot. retry-assisted runs have no pass@1."
         )
 
 
@@ -421,6 +421,8 @@ def _read_regular_text(path: Path) -> str:
     IsADirectoryError/PermissionError out of ranking or the operator CLI.
     """
     try:
+        if path.is_symlink():
+            raise ValueError(f"{path} is a symlink; publication requires a regular artifact file")
         if not path.is_file():
             raise ValueError(f"{path} is missing or is not a regular readable file")
         return path.read_text(encoding="utf-8")

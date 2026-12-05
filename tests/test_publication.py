@@ -937,7 +937,7 @@ def test_cli_dangling_leaderboard_symlink_fails_without_traceback_or_replacement
         cwd=_REPO_ROOT,
     )
     assert result.returncode == 2
-    assert "leaderboard.json is missing or is not a regular readable file" in result.stderr
+    assert "leaderboard.json is a symlink" in result.stderr
     assert "Traceback" not in result.stderr
     assert sentinel.read_text() == "keep me"
 
@@ -1108,6 +1108,28 @@ def test_joint_metric_validation_accepts_coherent_multi_trial_ordering(tmp_path)
     )
     table, _generated_at = publish._results_table(board_path)
     assert "real-model-a" in table
+
+
+def test_boolean_max_steps_is_not_type_collapsed_to_single_shot(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["max_steps"] = True
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError, match="only the integer 1"):
+        publish._results_table(board_path)
+
+
+def test_resolving_leaderboard_symlink_is_rejected_as_noncanonical_artifact(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    canonical = run / "canonical-leaderboard.json"
+    canonical.write_text((run / "leaderboard.json").read_text())
+    (run / "leaderboard.json").unlink()
+    (run / "leaderboard.json").symlink_to("canonical-leaderboard.json")
+    with pytest.raises(ValueError, match="publication requires a regular artifact file"):
+        publish._results_table(run / "leaderboard.json")
 
 
 def test_joint_metric_validation_rejects_impossible_multi_trial_parse_rate(tmp_path):

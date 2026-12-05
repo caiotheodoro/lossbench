@@ -1414,3 +1414,14 @@ Written after round-13 corrective-4 adversarial verification. This entry covers 
 4. In a board explicitly marked complete (`partial: false`), pass rates are counts over `n_tasks` tasks, while parse/error rates are counts over `n_tasks * trials` trial outcomes. Values that cannot represent such counts within floating-point tolerance are malformed. Boards marked partial are exempt because an interrupted run's completed denominator is not recoverable from the leaderboard metadata alone; that exemption is documented rather than silently overfit.
 
 **Reversal.** Any relaxation of symlink/non-regular path handling, multi-trial pass/parse inequalities, single-shot retry-metric rejection, or complete-run denominator validation after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D026 (2026-12-05): publication artifact path strictness corrective; no measurement change
+
+Written after round-13 corrective-5 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. `max_steps` must be the integer 1, not merely a Python value equal to 1. JSON boolean `true` is not a valid single-shot declaration and must not render as `True step` or collapse through provenance equality.
+2. Publication inputs are canonical regular artifact files, not symlinks. A symlink may resolve to readable bytes elsewhere, but it is not the committed artifact path's regular file object and introduces substitution/race ambiguity. Resolving, dangling and looping symlinks at required publication paths are all rejected; absence remains distinct from malformed presence.
+
+**Reversal.** A future artifact layout that intentionally uses symlinked storage must first introduce content-addressed canonical paths and a dated decision entry; it must not rely on byte-following `stat()` alone.
