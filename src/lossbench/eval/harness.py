@@ -27,6 +27,9 @@ _VERIFIER_MODULES = {
     "verifier_reconciliation": "lossbench.generate.reconciliation",
     "verifier_payment_repair": "lossbench.generate.payment_repair",
     "verifier_settlement": "lossbench.generate.settlement",
+    # vNext extensions are runnable through the same harness without joining
+    # the frozen canonical DOMAINS suite or the D005/H1 protocol.
+    "verifier_hidden_reconciliation_v0": "lossbench.vnext.hidden_state",
 }
 
 
