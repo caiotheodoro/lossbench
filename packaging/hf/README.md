@@ -70,12 +70,30 @@ evidence of a full-size publication.
    coherent: single-step parse and provider-error outcomes are disjoint,
    pass@1/pass@k and pass^k obey their subset ordering, a single-trial pass
    requires a parsed outcome, and multi-trial rows must satisfy the nested
-   counting inequality implied by trial-0, any-of-k and all-of-k success.
+   counting inequality implied by trial-0, any-of-k and all-of-k success:
+   `parse_rate >= pass_at_k / trials + ((trials - 1) * pass_k) / trials` when
+   `pass_at_k` is present, and `parse_rate >= pass_at_1 / trials +
+   ((trials - 1) * pass_k) / trials` when it is absent. Numeric
+   `retry_assisted_pass` is impossible at `max_steps=1`; `null` is the
+   explicit non-measurement. On a board marked complete (`partial: false`),
+   pass rates must be representable as counts over `n_tasks` and parse/error
+   rates as counts over `n_tasks * trials`; boards marked partial are exempt
+   because their completed denominator is ambiguous. Rate comparisons use a
+   1e-12 tolerance and scaled-count grid checks use a 1e-8 tolerance.
    Required `leaderboard.json`, `runconfig.json` and `report.md` entries must
-   be regular files, never symlinks; a symlinked parent directory used only as
-   a locator is accepted, but the three artifact file entries themselves are
-   canonical regular files. Provenance scalar comparisons are exact JSON-type
-   comparisons, so integer 1 does not match boolean true or float 1.0.
+   be regular files, never symlinks. A truly absent path is distinct from
+   malformed presence: dangling and looping symlinks are present but invalid,
+   not missing. A symlinked parent directory or explicit `--run-dir` used only
+   as a locator is accepted and canonicalized before deriving `run_id`, but
+   the three artifact file entries themselves must be canonical regular files.
+   Provenance scalar comparisons compare key presence, exact JSON type and
+   value. Integer 1 does not match boolean true or float 1.0; explicit null
+   does not match an absent key. Joint absence in both leaderboard and
+   runconfig is the only legacy-absence case; it is not evidence that either
+   file records the value. In discovery, a readable leaderboard with ordinary
+   JSON syntax errors remains undiscoverable because its runner cannot be
+   established; strict/non-standard constants or malformed real boards are
+   handled under the malformed-evidence rules above.
    The archived `report.md` is the immutable historical artifact of its run;
    where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.

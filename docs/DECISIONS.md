@@ -1437,3 +1437,15 @@ Written after round-13 corrective-6 adversarial verification. This entry covers 
 3. Required `runconfig.json` and `report.md` symlinks are malformed presence even when dangling; absence remains a distinct missing-file case. An explicit run directory whose `leaderboard.json` is a symlink is likewise malformed presence, not “no leaderboard.” Symlinked parent directories used only as locators are accepted and documented; the three exact artifact file entries must be regular files.
 
 **Reversal.** Any relaxation of nested multi-trial counting, exact-type provenance equality, symlink classification, or exact-file regularity after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D028 (2026-12-06): canonical locator and provenance-presence corrective; no measurement change
+
+Written after round-13 corrective-7 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. A symlinked explicit `--run-dir` used as a locator is canonicalized before deriving `run_id`. Acceptance therefore depends on the canonical artifact target, not the symlink alias. The three exact artifact file entries remain regular files and never symlinks.
+2. Provenance comparison includes key presence as well as exact JSON type and value. An absent key is not the same representation as explicit JSON `null`. Joint absence in both leaderboard and runconfig is the only legacy-absence case; it means neither artifact records the value and must be documented as such. Present copied runconfig scalar fields for `seed`, `n_tasks`, `trials` and `max_steps` must independently be integer scalars of the appropriate domain before comparison.
+3. The operator README must state the exact nested multi-trial formulas, retry-null rule, complete-run denominator grids, partial exemption, comparison/grid tolerances, malformed-presence versus true-absence behavior, canonical locator policy, and retained ordinary-JSON-syntax discovery behavior. Precision in internal decisions is not a substitute for the operator-facing publication contract.
+
+**Reversal.** Any relaxation of canonical locator resolution, presence-aware provenance equality, copied scalar validation, or operator-contract completeness after a real publication exists requires a new dated entry and exact weakening of the publication documentation.

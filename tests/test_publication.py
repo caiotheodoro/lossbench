@@ -1199,6 +1199,132 @@ def test_dangling_runconfig_symlink_is_malformed_presence_not_missing(tmp_path):
         publish._require_matching_provenance(run / "leaderboard.json", board)
 
 
+def test_explicit_run_dir_symlink_alias_resolves_to_canonical_run_id(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    alias = tmp_path / "run-directory-link"
+    alias.symlink_to(run, target_is_directory=True)
+    publish.validate_size_override(20, artifacts, alias)
+
+
+def test_explicit_run_dir_same_basename_symlink_also_resolves(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    external = tmp_path / "external"
+    external.mkdir()
+    alias = external / run.name
+    alias.symlink_to(run, target_is_directory=True)
+    publish.validate_size_override(20, artifacts, alias)
+
+
+def test_cli_explicit_run_dir_symlink_alias_publishes_canonical_target(tmp_path):
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    alias = tmp_path / "run-directory-link"
+    alias.symlink_to(run, target_is_directory=True)
+    out = tmp_path / "payload"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--run-dir",
+            str(alias),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (out / "results" / "leaderboard.json").is_file()
+
+
+def test_cli_absent_trials_null_provenance_fails_without_replacement(tmp_path):
+    import subprocess
+
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board.pop("trials")
+    board_path.write_text(json.dumps(board))
+    config = json.loads((run / "runconfig.json").read_text())
+    config["trials"] = None
+    (run / "runconfig.json").write_text(json.dumps(config))
+    out = tmp_path / "payload"
+    out.mkdir()
+    sentinel = out / "sentinel"
+    sentinel.write_text("keep me")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 2
+    assert "trials: runconfig has None" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert sentinel.read_text() == "keep me"
+
+
+def test_absent_leaderboard_trials_does_not_match_null_runconfig_trials(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board.pop("trials")
+    board_path.write_text(json.dumps(board))
+    config = json.loads((run / "runconfig.json").read_text())
+    config["trials"] = None
+    (run / "runconfig.json").write_text(json.dumps(config))
+    with pytest.raises(ValueError, match="trials: runconfig has None"):
+        publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
+def test_jointly_absent_legacy_trials_remain_exactly_absent(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board.pop("trials")
+    board_path.write_text(json.dumps(board))
+    config = json.loads((run / "runconfig.json").read_text())
+    config.pop("trials")
+    (run / "runconfig.json").write_text(json.dumps(config))
+    publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
+def test_absent_leaderboard_trials_does_not_match_present_integer(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board.pop("trials")
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError, match="trials: runconfig has 1, expected <absent>"):
+        publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
 def test_explicit_dangling_leaderboard_symlink_is_malformed_presence(tmp_path):
     artifacts = tmp_path / "artifacts"
     run = _publication_test_run(artifacts)

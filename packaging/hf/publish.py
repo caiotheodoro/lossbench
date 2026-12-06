@@ -485,6 +485,7 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         )
     runconfig = _read_json_object(runconfig_path)
     mismatches = []
+    missing_token = object()
     if "prompt_version" in runconfig and not _is_int(runconfig["prompt_version"], minimum=1):
         mismatches.append(
             f"prompt_version: runconfig has {runconfig['prompt_version']!r}, "
@@ -495,11 +496,26 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     ):
         mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
     for key in ("run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model"):
-        expected = leaderboard.parent.name if key == "run_id" else board.get(key)
-        actual = runconfig.get(key)
-        if type(actual) is not type(expected) or actual != expected:
+        expected = leaderboard.parent.name if key == "run_id" else board.get(key, missing_token)
+        actual = runconfig.get(key, missing_token)
+        if key in {"seed", "n_tasks", "trials", "max_steps"} and actual is not missing_token:
+            minimum = 1 if key in {"n_tasks", "trials", "max_steps"} else 0
+            if not _is_int(actual, minimum=minimum):
+                mismatches.append(
+                    f"{key}: runconfig has {actual!r}, expected an integer scalar"
+                )
+                continue
+        presence_differs = (actual is missing_token) != (expected is missing_token)
+        values_differ = (
+            actual is not missing_token
+            and expected is not missing_token
+            and (type(actual) is not type(expected) or actual != expected)
+        )
+        if presence_differs or values_differ:
+            shown_expected = "<absent>" if expected is missing_token else repr(expected)
+            shown_actual = "<absent>" if actual is missing_token else repr(actual)
             mismatches.append(
-                f"{key}: runconfig has {runconfig.get(key)!r}, expected {expected!r}"
+                f"{key}: runconfig has {shown_actual}, expected {shown_expected}"
             )
     config_model_ids = sorted(runconfig.get("model_ids", []))
     board_model_ids = sorted(row["model_id"] for row in board["models"])
@@ -871,11 +887,21 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     return candidates[0][1]
 
 
+def _canonical_run_dir(run_dir: Path | None) -> Path | None:
+    """Resolve a valid run-directory locator without changing artifact identity."""
+    if run_dir is not None and run_dir.is_dir():
+        return run_dir.resolve()
+    return run_dir
+
+
 def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | None = None) -> None:
     """Reject an incoherent or unprovenanced leaderboard pairing before output."""
     if run_dir is not None:
         if not run_dir.is_dir():
             raise ValueError(f"explicit run directory does not exist: {run_dir}")
+        # A symlinked run-directory locator is supported, but the artifact's
+        # identity must come from the canonical target rather than the alias.
+        run_dir = run_dir.resolve()
         leaderboard_path = run_dir / "leaderboard.json"
         if not leaderboard_path.exists() and not os.path.lexists(leaderboard_path):
             raise ValueError(
@@ -910,6 +936,7 @@ def _build_payload_into(
     """Materialize everything the Hub repo will contain, under `out`."""
     if per_domain < 1:
         raise ValueError("per_domain must be >= 1")
+    run_dir = _canonical_run_dir(run_dir)
 
     # Resolve and validate the scored artifact before creating the output
     # tree. In particular, a size override must never pair a leaderboard with
