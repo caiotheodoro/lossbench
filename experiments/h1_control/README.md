@@ -1,9 +1,12 @@
 # H1 positive control and null simulation
 
-**Nothing in this directory is model evidence.** H1 is `unmeasured`
-(`docs/CLAIMS.md`). These two scripts check the instrument that will measure
-it: one shows the H1 rule fires on a flip that is known to be there, the
-other shows how often it fires when there is none.
+**Nothing in this directory is model evidence.** H1 is no longer
+`unmeasured`: the pre-registered seed-7 run finished on 2026-12-05 with
+verdict `not_observed` (`docs/DECISIONS.md` D016, `docs/CLAIMS.md` row H1).
+These two scripts check the instrument that measured it: one shows the H1
+rule fires on a flip that is known to be there, the other shows how often
+it fires when there is none. (An earlier revision of this paragraph, written
+before the run, said H1 was `unmeasured`; corrected 2026-12-05.)
 
 Decisions and the frozen configuration: `docs/DECISIONS.md` D002 to D005.
 
@@ -158,7 +161,13 @@ logistic regression take about 91% (289 of 316 CPU-s). Zero model calls, zero ne
 
 ## What the real run needs
 
-Protocol: D005. Not executed; no key or GPU is available here.
+> *Corrected 2026-12-05: the run below was executed — on a local
+> OpenAI-compatible server with `--unmetered`, not a paid endpoint, and is
+> the D016 measurement. This section is kept as the pre-run planning record
+> it was; its cost rows are the estimates made before the run, not the
+> observed figures, which are in `artifacts/2026-12-05T003713-openai_compat-seed7-steps1/`.*
+
+Protocol: D005. Historical pre-run status: at the time this plan was written, it had not been executed because no key or GPU was available here. That status is retained only as part of the planning record; the correction above and the D016 measurement record the executed run.
 
 | Item | Figure | Status |
 |---|---|---|

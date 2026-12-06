@@ -5,6 +5,95 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Round 13 of the quality campaign (2026-12-05): publication-path repair
+
+- **The HF publisher now finds the real run.** `packaging/hf/publish.py`
+  discovers the most recent complete real-inference run under
+  `artifacts/<run_id>/` instead of reading a flat `artifacts/leaderboard.json`
+  that no run writes; the dry-run payload now carries the seed-7 measurement
+  (both model rows, coverage of all 3,000 shipped eval tasks) instead of
+  "no model results published". `--run-dir` overrides the choice
+  (`docs/DECISIONS.md` D021).
+- **The published split is the measured split.** Eval rows regenerate from
+  seed 7 at 1,000 tasks per domain (the D002 layout) rather than seed 777,
+  which no run was ever scored on. Train rows are seed 101 at 500 per domain.
+  `results/` ships the run's `leaderboard.json`, `runconfig.json` and
+  `report.md` byte-for-byte; the card carries a dated erratum for the
+  archived report's prompt-v1 limitation line instead of editing the
+  immutable artifact.
+- **The payload is byte-deterministic and tested.**
+  `tests/test_publication.py` proves byte-identical rebuilds, the real-artifact
+  discovery, the v2 prompt contract in shipped rows, the absence of retracted
+  divergence language, and seed-mismatch disclosure.
+- **Run-input validation.** `scripts/full_run.py` refuses non-positive or
+  non-domain-divisible `--n-tasks` and non-positive `--trials` before any
+  output exists; previously a non-divisible count silently scored fewer tasks
+  than the metadata recorded. Nearest-valid hints never suggest invalid zero.
+  `make determinism` moves from `--n-tasks 100` (not divisible by 3) to 99.
+- **Publication-size validation.** `--per-domain` must be positive and is
+  documented as a test/debug override. The publisher validates the selected
+  leaderboard before writing the payload and refuses when its `n_tasks` is
+  larger than the shipped eval row count, rather than emitting coverage
+  arithmetic such as "the first 3000 of 3". Artifact discovery ranks only an
+  explicit `partial: false` as complete, uses `leaderboard.json` rather than
+  contradictory runconfig metadata as the scored artifact of record, and all
+  three shipped result files are tested byte-for-byte against their source.
+  `make lint` now covers `scripts/` and `packaging/` as well as `src/` and
+  `tests/`.
+- **Round-13 corrective exactness.** Partial-run coverage now identifies the
+  actual stratified per-domain row ranges rather than falsely calling them a
+  contiguous first-`n` prefix, uses exact fractions rather than rounded-only
+  percentages, and marks missing/wrong-seed coverage unknown even when the
+  task count equals the shipped row count. Real-results publication now
+  requires all three provenance files, content-matches them to the
+  leaderboard, and never uses filesystem mtimes; missing or mismatched
+  provenance fails before output generation. Leaderboard shape metadata is
+  validated, an explicit missing `--run-dir` fails fast, and a malformed
+  empty newer real board cannot suppress an older publishable one. Accepted
+  residual: ordering among equally publishable runs still uses the
+  timestamp-prefixed directory name, and report matching uses its recorded
+  `generated_at`/`cost_model` because the report schema has no run-id field;
+  runconfig has no `generated_at`, so its report association is transitive
+  through leaderboard metadata rather than a direct timestamp comparison.
+- **Round-13 publication corrective-3.** Published metric values are validated
+  semantically before publication: rate-like fields must be finite and inside
+  [0, 1], expected loss and recorded nonnegative measurements must be finite
+  and nonnegative, and non-strict JSON constants (`NaN`/`Infinity`) are rejected
+  rather than printed as measurements. Payloads are built in a temporary
+  sibling and replace an existing output tree only
+  after the complete build succeeds, so malformed metadata cannot delete the
+  previous payload. Discovery's publishability test now includes the mandatory
+  provenance match, so a provenance-incomplete newer real board cannot suppress
+  an older publishable board and merely fail closed (`docs/DECISIONS.md` D023).
+- **Round-13 publication corrective-4.** Publication input handling is total
+  for non-regular and unreadable leaderboard/provenance paths: directories,
+  permission failures and other filesystem `OSError` states are malformed
+  measurement/provenance input rather than discovery tracebacks, and they rank
+  below every publishable older board while still failing closed in a controlled
+  CLI error when no valid board exists. Metric validation is now joint as well
+  as marginal: single-step disjoint parse/error outcomes cannot sum above 1, pass@1/pass^k
+  ordering follows the metric definitions, and single-trial rows cannot claim a
+  pass rate above their parse rate or unequal single-trial pass quantities
+  (`docs/DECISIONS.md` D024).
+- **Generated-report correction.** The honest-limits line "the reconciliation
+  prompt does not state every rule its verifier applies" is emitted for
+  prompt version 1 runs only; version 2 states the rules. The regenerable
+  stub artifact was regenerated under the corrected template (scores
+  unchanged; the change is prose-only).
+- **Documentation reconciled with evidence.** `experiments/h1_control/README.md`
+  no longer presents H1 as unmeasured, and its retained pre-run status line is
+  explicitly marked historical rather than current;
+  `docs/paper/lossbench-draft.md` section 5 now says which metrics the report
+  emits and which are specified-but-unemitted instead of claiming all are
+  emitted; `packaging/hf/README.md` records the corrected layout, the working
+  invocation, the exact external block on republishing (no HF write token in
+  any automation environment) and the release procedure without claiming a
+  release; the leaderboard Space README records that the data-side publish
+  gate is now satisfied and what still blocks publication. The broken
+  `python -m packaging.hf.publish` invocation is documented as broken with
+  the reason (PyPI `packaging` shadows the directory).
+
+
 ### Round 10 of the quality campaign (2026-12-05)
 
 - **The pre-registered seed-7 H1 run finished** (`docs/DECISIONS.md` D016):

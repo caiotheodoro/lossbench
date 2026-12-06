@@ -1286,3 +1286,177 @@ Written after D019 and before any model inference. The floor artifact was regene
 The artifact now records measurement revision `5e41d096e000a24723de21d91f231ffcdfca7758`, clean at measurement time. Its observed process cost for the regenerated measurement was 15.943521711 wall seconds and 15.374044877 CPU-seconds on the shared VM; the increase over D018 is the added exact secondary power enumeration. D018's control outcomes remain exact: `schema_only` 0/600, `modal_constant` 60/600, `explicit_lookup` 172/600, `naive_latest` 318/600, `evidence_oracle` 600/600, all gates passing.
 
 The secondary block is post hoc relative to the floor measurement as D019 states. Against `naive_latest` at 0.5300, the exact independent-Bernoulli McNemar planning enumeration at n=600 gives minimum model pass rates of 0.612 for power 0.80 and 0.625 for power 0.90 on the fixed 0.001 grid. This sharpens interpretation but does not alter the primary D017 endpoint or make the extension H1 evidence.
+
+## D021 (2026-12-05): publication-path repair wave; no measurement change
+
+Written after the round-12 adjudication recorded that the HF publisher read
+a flat `artifacts/leaderboard.json` that no run writes, so every built card
+reported no model results while the seed-7 artifact sat in its nested run
+directory. This entry covers a maintenance wave only. It changes no seed,
+task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text or
+measured outcome, and it is not a new measurement.
+
+**Decisions.**
+
+1. The published eval split is the suite the measurement was scored on:
+   seed 7, 1,000 tasks per domain (the D002 layout). `packaging/hf/publish.py`
+   previously shipped seed 777, which no run was ever scored on; the coverage
+   note then described a prefix of a suite the scores did not come from.
+   Train stays seed 101, 500 per domain. Because both splits are pure
+   functions of the generator at fixed seeds, this is a selection correction,
+   not new data.
+2. The publisher discovers the run to render by scanning `artifacts/<run_id>/`,
+   preferring the most recent complete real-inference run. The run's
+   `leaderboard.json`, `runconfig.json` and `report.md` ship byte-for-byte;
+   where the archived report's honest-limits text predates a correction, the
+   card carries an erratum next to the table rather than editing the
+   artifact. The committed seed-7 and hidden-state artifacts are not altered.
+3. The report template's honest limits are prompt-version-aware: the
+   "reconciliation prompt does not state every rule" line is emitted for
+   prompt version 1 runs only, because version 2 states the rules. The
+   regenerable stub artifact is regenerated under the corrected template;
+   its scores are unchanged because the stub is deterministic and the change
+   is prose-only.
+4. `scripts/full_run.py` refuses `--n-tasks` values that are non-positive or
+   not divisible by the domain count, and non-positive `--trials`, before
+   any output exists. Previously a non-divisible count was rounded down
+   silently while the metadata recorded the requested number, and a
+   non-positive count crashed after partial output.
+5. The live Hugging Face dataset is stale (pre-measurement: retracted
+   divergence language, false-success zeros, prompt-v1 seed-777 rows, an
+   eval.yaml shape the Hub rejects). Republishing requires a write token no
+   automation environment holds; `packaging/hf/README.md` records the exact
+   block. Nothing in this wave claims a live republication or a release tag.
+
+**Reversal.** Any change to the discovery ranking, the published split
+layout, or the input-validation rule after a real publication exists is a
+new dated entry. If the seed-7 artifact is ever superseded by a new
+pre-registered run, the discovery order picks the newer complete run
+automatically and the card must be re-inspected before upload.
+
+## D022 (2026-12-05): publication exactness corrective; no measurement change
+
+Written after adversarial verification of the D021 corrective. This entry
+covers publication mechanics only. It changes no seed, task, control, gate,
+endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or
+raw artifact byte.
+
+**Decisions.**
+
+1. A partial same-seed leaderboard's coverage must be described as the
+   stratified per-domain prefix actually scored: the first `n_tasks/3` rows
+   within each domain block, with exact concatenated-file row ranges and an
+   exact fraction. It must not be called a contiguous first-`n` subset. If
+   seed metadata is missing or differs from the shipped eval seed, coverage
+   of the shipped split is unknown even when the task count equals the row
+   count.
+2. Filesystem mtimes are not provenance. When a real results table is
+   rendered, `leaderboard.json`, `runconfig.json` and `report.md` are all
+   required. Publication fails closed before output generation if any is
+   missing, or if the runconfig/report content metadata does not match the
+   leaderboard. When all checks pass, all three files are copied
+   byte-for-byte.
+3. Leaderboard metadata used by publication arithmetic is validated:
+   `max_steps` must be exactly one; present `n_tasks` values must be
+   positive integers divisible by the domain count; present seeds and
+   trial counts must be integers; `partial` must be boolean when present,
+   and a partial leaderboard must carry its explanatory `partial_note`.
+   Malformed or empty real boards do not outrank publishable real boards in
+   discovery. An explicitly supplied missing run directory fails fast.
+4. Accepted residual, consciously documented rather than hidden: ordering
+   among equally publishable runs still uses the timestamp-prefixed run
+   directory name, and report matching uses the report's recorded
+   `generated_at` and `cost_model` because the report schema carries no
+   run-id field. The runconfig schema likewise carries no `generated_at`, so
+   its association with the report is transitive through leaderboard metadata
+   rather than a direct timestamp comparison. `--per-domain` remains a
+   validated test/debug override with
+   no separate semantic upper bound; the coherence check against leaderboard
+   `n_tasks` is the binding constraint.
+
+**Reversal.** A future report schema with a run-id field should match on it
+in addition to generation metadata. Any relaxation of the fail-closed
+three-file provenance rule after a real publication exists requires a new
+dated entry and exact weakening of the publication documentation.
+
+## D023 (2026-12-05): publication metric validation and output replacement; no measurement change
+
+Written after round-13 corrective-2 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. A metric's JSON type is not its semantic validity. Required and optional rate-like measurements rendered or copied (`pass_at_1`, `pass_k`, optional `pass_at_k` and `retry_assisted_pass`, `false_success_rate` when present, `parse_rate`, `error_rate` and ECE) must be finite numbers in the inclusive interval [0, 1]. `severity_weighted_loss` must be finite and nonnegative; present `total_cost` and `mean_duration_ms` values must be finite and nonnegative as well. Strict JSON parsing rejects the non-standard constants `NaN`, `Infinity` and `-Infinity`; Python's default leniency must not turn them into printed measurements. A null ECE remains full_run's explicit non-measurement and is never formatted as a number; a null parse or error rate is invalid. False-success applicability must be boolean when present, an applicable row must carry a measured rate, and a non-null rate without an applicability flag is ambiguous and rejected. A stale numeric rate beside `false_success_applicable: false` remains non-rendered historical metadata but is still range-validated.
+2. Payload construction is non-destructive. The payload is built completely in a temporary sibling directory, including validation, rendering, generation and file writes, and replaces an existing output tree only after the build succeeds. POSIX cannot atomically replace one nonempty directory with another, so replacement uses a same-directory backup during the final rename sequence; failures during construction never touch the existing output.
+3. Discovery's definition of a publishable real measurement now includes the mandatory three-file provenance match. A shape-valid but provenance-incomplete newer board is malformed for ranking purposes and cannot suppress an older publishable board merely to fail closed later. If no publishable board exists, a malformed `openai_compat` board still outranks stubs/replays so publication fails loudly rather than silently issuing a no-results card.
+
+**Reversal.** Any relaxation of metric-domain validation, strict JSON parsing, non-destructive output replacement, or provenance-aware ranking after a real publication exists requires a new dated entry and exact weakening of the publication documentation. Adding a schema-validated representation for per-row unmeasured metrics may refine rendering but must not turn null into a numeric measurement.
+
+## D024 (2026-12-05): publication coherence corrective; no measurement change
+
+Written after round-13 corrective-3 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. Required publication inputs must be regular readable files, not merely paths for which `exists()` is true. A directory, FIFO, other non-regular object, unreadable file or filesystem `OSError` at `leaderboard.json`, `runconfig.json` or `report.md` is malformed measurement/provenance input, not an unhandled discovery crash. Discovery must rank such a newer board below every publishable real board; an unreadable leaderboard remains malformed evidence when no publishable board exists, so publication fails closed with a controlled error rather than silently issuing a no-results card or leaking a traceback. A readable leaderboard with ordinary JSON syntax errors remains undiscoverable because its runner cannot be established.
+2. Metric validation is joint as well as marginal. In the publishable single-step harness configuration, a successful outcome is parsed by construction and provider-error outcomes are disjoint from parsed outcomes. `parse_rate + error_rate` must not exceed 1. By the definitions of the metrics, all-of-k success implies trial-0 success and trial-0 success is included in best-of-k success, so `pass_k <= pass_at_1` and, when present, `pass_at_1 <= pass_at_k`. When `trials=1` (including an absent trials key, which the card renders as one trial), the three pass quantities are the same single-trial quantity and a pass rate cannot exceed `parse_rate`. Small floating-point comparison tolerance does not weaken the rejection of material contradictions.
+
+**Reversal.** Any relaxation of regular-file/readability handling, controlled discovery failure, or joint metric coherence after a real publication exists requires a new dated entry and exact weakening of the publication documentation. A future harness whose metric definitions change must version those definitions rather than publishing rows under the current names.
+
+## D025 (2026-12-05): publication symlink and multi-trial coherence corrective; no measurement change
+
+Written after round-13 corrective-4 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. `Path.exists()` is not the existence test for a malformed leaderboard. It follows symlinks, so a dangling symlink or symlink loop can look absent after discovery has already selected it as malformed measurement evidence. Publication must distinguish a truly absent path from a path that exists in the directory entry sense (`os.path.lexists`) but cannot resolve to a regular readable file. The latter fails closed before output replacement; it must never become a silent no-results payload.
+2. Multi-trial metric coherence uses counting inequalities, not single-trial equalities. Because success outcomes are parsed by construction and `parse_rate` is over all `n_tasks * trials` trial outcomes, a complete board must satisfy `parse_rate >= max(pass_at_1 / trials, pass_k, pass_at_k / trials)` when `pass_at_k` is present. `pass_k` already includes the factor of `trials` because every qualifying task succeeds in all of its trials.
+3. A numeric `retry_assisted_pass` is impossible when `max_steps=1`: full_run defines that metric as absent in single-shot mode. `null` remains the explicit non-measurement.
+4. In a board explicitly marked complete (`partial: false`), pass rates are counts over `n_tasks` tasks, while parse/error rates are counts over `n_tasks * trials` trial outcomes. Values that cannot represent such counts within floating-point tolerance are malformed. Boards marked partial are exempt because an interrupted run's completed denominator is not recoverable from the leaderboard metadata alone; that exemption is documented rather than silently overfit.
+
+**Reversal.** Any relaxation of symlink/non-regular path handling, multi-trial pass/parse inequalities, single-shot retry-metric rejection, or complete-run denominator validation after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D026 (2026-12-05): publication artifact path strictness corrective; no measurement change
+
+Written after round-13 corrective-5 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. `max_steps` must be the integer 1, not merely a Python value equal to 1. JSON boolean `true` is not a valid single-shot declaration and must not render as `True step` or collapse through provenance equality.
+2. Publication inputs are canonical regular artifact files, not symlinks. A symlink may resolve to readable bytes elsewhere, but it is not the committed artifact path's regular file object and introduces substitution/race ambiguity. Resolving, dangling and looping symlinks at required publication paths are all rejected; absence remains distinct from malformed presence.
+
+**Reversal.** A future artifact layout that intentionally uses symlinked storage must first introduce content-addressed canonical paths and a dated decision entry; it must not rely on byte-following `stat()` alone.
+
+## D027 (2026-12-06): nested multi-trial counting and exact-type provenance corrective; no measurement change
+
+Written after round-13 corrective-6 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. D025's `max(pass_at_1 / trials, pass_k, pass_at_k / trials)` inequality was necessary but not sufficient. Because all-of-k successes are nested in trial-0 success and trial-0 successes are nested in any-of-k success, the minimum successful-and-therefore-parsed fraction is `pass_at_1 / trials + ((trials - 1) * pass_k) / trials` when `pass_at_k` is absent, and `pass_at_k / trials + ((trials - 1) * pass_k) / trials` when `pass_at_k` is present. The second form already accounts for every trial-0 success because any-of-k includes them. This entry supersedes D025's weaker formula, not its fail-closed purpose.
+2. Provenance equality for scalar JSON fields is exact-type equality, not Python equality. Integer `1` must not match boolean `true` or float `1.0`; this applies to run identity/configuration fields copied into the payload, including `seed`, `n_tasks`, `trials` and `max_steps`.
+3. Required `runconfig.json` and `report.md` symlinks are malformed presence even when dangling; absence remains a distinct missing-file case. An explicit run directory whose `leaderboard.json` is a symlink is likewise malformed presence, not “no leaderboard.” Symlinked parent directories used only as locators are accepted and documented; the three exact artifact file entries must be regular files.
+
+**Reversal.** Any relaxation of nested multi-trial counting, exact-type provenance equality, symlink classification, or exact-file regularity after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D028 (2026-12-06): canonical locator and provenance-presence corrective; no measurement change
+
+Written after round-13 corrective-7 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. A symlinked explicit `--run-dir` used as a locator is canonicalized before deriving `run_id`. Acceptance therefore depends on the canonical artifact target, not the symlink alias. The three exact artifact file entries remain regular files and never symlinks.
+2. Provenance comparison includes key presence as well as exact JSON type and value. An absent key is not the same representation as explicit JSON `null`. Joint absence in both leaderboard and runconfig is the only legacy-absence case; it means neither artifact records the value and must be documented as such. Present copied runconfig scalar fields for `seed`, `n_tasks`, `trials` and `max_steps` must independently be integer scalars of the appropriate domain before comparison.
+3. The operator README must state the exact nested multi-trial formulas, retry-null rule, complete-run denominator grids, partial exemption, comparison/grid tolerances, malformed-presence versus true-absence behavior, canonical locator policy, and retained ordinary-JSON-syntax discovery behavior. Precision in internal decisions is not a substitute for the operator-facing publication contract.
+
+**Reversal.** Any relaxation of canonical locator resolution, presence-aware provenance equality, copied scalar validation, or operator-contract completeness after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D029 (2026-12-06): discovered locator canonicalization and operator-contract completion; no measurement change
+
+Written after round-13 corrective-8 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. The canonical locator rule applies equally to explicit `--run-dir` symlinks and symlinked run directories discovered under the artifact root. Discovery resolves the locator before deriving provenance, so acceptance depends on the canonical target rather than the alias. The exact artifact file entries inside that target remain regular files and never symlinks.
+2. The operator README must state that absent leaderboard `trials` is rendered and analyzed as exactly one trial; that `max_steps` must be the integer 1 rather than a boolean, float, string, null or omission; and that denominator-grid checks are conditional on `n_tasks` being present, because a count denominator cannot be invented when it is absent.
+
+**Reversal.** Any relaxation of discovered-locator canonicalization or operator-contract exactness after a real publication exists requires a new dated entry and exact weakening of the publication documentation.

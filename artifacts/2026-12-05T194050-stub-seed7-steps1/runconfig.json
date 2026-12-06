@@ -1,5 +1,5 @@
 {
-  "run_id": "2026-12-02T214415-stub-seed7-steps1",
+  "run_id": "2026-12-05T194050-stub-seed7-steps1",
   "seed": 7,
   "runner": "stub",
   "model_ids": [
@@ -24,7 +24,7 @@
     "min_n_resamples": 10000,
     "seed": 20260828
   },
-  "git_revision": "c5357a8b0defd10566c81f6f1aa34c3ecc283d9f",
+  "git_revision": "227b22646a1784955b6339e184055538377fbf7a",
   "git_dirty": false,
   "uv_lock_sha256": "4ae6f788eb8fbf5c7ae5eb23d8274a5c70aafed50b0e36a3a4c4b75abf307718"
 }

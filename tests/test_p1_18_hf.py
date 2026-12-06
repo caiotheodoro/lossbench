@@ -251,6 +251,34 @@ def test_results_table_reads_false_success_applicable_flag(tmp_path):
     assert "0.250" in markdown
 
 
+def test_results_table_renders_null_ece_as_not_measured(tmp_path):
+    """Null ECE is full_run's explicit non-measurement, not a format crash."""
+    markdown, _ = publish._results_table(
+        _leaderboard(
+            tmp_path,
+            [
+                {
+                    "model_id": "measured",
+                    "severity_weighted_loss": 0.1,
+                    "pass_at_1": 0.9,
+                    "pass_k": 0.9,
+                    "ece": 0.2,
+                },
+                {
+                    "model_id": "unmeasured",
+                    "severity_weighted_loss": 0.2,
+                    "pass_at_1": 0.8,
+                    "pass_k": 0.8,
+                    "ece": None,
+                },
+            ],
+        )
+    )
+    assert "| ECE" in markdown
+    assert "not measured" in markdown
+    assert "0.200" in markdown
+
+
 def test_results_table_omits_false_success_when_not_applicable_even_if_rate_is_numeric(tmp_path):
     """A row could carry a stale numeric false_success_rate alongside
     false_success_applicable=False (e.g. a self-verifying harness row that
@@ -349,17 +377,21 @@ def test_results_table_never_emits_a_per_pair_divergence_claim(tmp_path, models)
     assert "issue #18" in markdown
 
 
-def test_coverage_note_distinguishes_missing_from_zero_n_tasks():
+def test_coverage_note_distinguishes_missing_n_tasks_and_rejects_zero():
     missing = publish._coverage_note(
         {"runner": "openai_compat", "models": [{"model_id": "m"}]}, eval_task_count=1200
     )
     assert "unknown" in missing
-    zero = publish._coverage_note(
-        {"runner": "openai_compat", "models": [{"model_id": "m"}], "n_tasks": 0},
-        eval_task_count=1200,
-    )
-    assert "unknown" not in zero
-    assert "0" in zero
+    with pytest.raises(ValueError, match="positive integer divisible by 3"):
+        publish._coverage_note(
+            {
+                "runner": "openai_compat",
+                "models": [{"model_id": "m"}],
+                "n_tasks": 0,
+                "max_steps": 1,
+            },
+            eval_task_count=1200,
+        )
 
 
 def _real_row():
