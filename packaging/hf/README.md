@@ -73,19 +73,25 @@ evidence of a full-size publication.
    counting inequality implied by trial-0, any-of-k and all-of-k success:
    `parse_rate >= pass_at_k / trials + ((trials - 1) * pass_k) / trials` when
    `pass_at_k` is present, and `parse_rate >= pass_at_1 / trials +
-   ((trials - 1) * pass_k) / trials` when it is absent. Numeric
+   ((trials - 1) * pass_k) / trials` when it is absent. An absent leaderboard
+   `trials` key is rendered and analyzed as exactly one trial; `max_steps`
+   must be the integer 1, not a boolean, float, string, null or omission. Numeric
    `retry_assisted_pass` is impossible at `max_steps=1`; `null` is the
    explicit non-measurement. On a board marked complete (`partial: false`),
    pass rates must be representable as counts over `n_tasks` and parse/error
    rates as counts over `n_tasks * trials`; boards marked partial are exempt
-   because their completed denominator is ambiguous. Rate comparisons use a
+   because their completed denominator is ambiguous. If `n_tasks` is absent,
+   those count-grid checks cannot be evaluated and are skipped rather than
+   invented. Rate comparisons use a
    1e-12 tolerance and scaled-count grid checks use a 1e-8 tolerance.
    Required `leaderboard.json`, `runconfig.json` and `report.md` entries must
    be regular files, never symlinks. A truly absent path is distinct from
    malformed presence: dangling and looping symlinks are present but invalid,
    not missing. A symlinked parent directory or explicit `--run-dir` used only
-   as a locator is accepted and canonicalized before deriving `run_id`, but
-   the three artifact file entries themselves must be canonical regular files.
+   as a locator is accepted and canonicalized before deriving `run_id`; the
+   same canonicalization applies to a symlinked run directory discovered under
+   the artifact root. The three artifact file entries themselves must be
+   canonical regular files.
    Provenance scalar comparisons compare key presence, exact JSON type and
    value. Integer 1 does not match boolean true or float 1.0; explicit null
    does not match an absent key. Joint absence in both leaderboard and

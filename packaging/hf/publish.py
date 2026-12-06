@@ -816,6 +816,9 @@ def discover_run_dir(artifacts: Path) -> Path | None:
     for child in children:
         if not child.is_dir():
             continue
+        # A symlinked run-directory locator is valid only as a locator. Canonicalize
+        # it before deriving provenance so the alias cannot change the run identity.
+        child = child.resolve()
         leaderboard_path = child / "leaderboard.json"
         try:
             os.lstat(leaderboard_path)
@@ -901,7 +904,7 @@ def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | Non
             raise ValueError(f"explicit run directory does not exist: {run_dir}")
         # A symlinked run-directory locator is supported, but the artifact's
         # identity must come from the canonical target rather than the alias.
-        run_dir = run_dir.resolve()
+        run_dir = _canonical_run_dir(run_dir)
         leaderboard_path = run_dir / "leaderboard.json"
         if not leaderboard_path.exists() and not os.path.lexists(leaderboard_path):
             raise ValueError(

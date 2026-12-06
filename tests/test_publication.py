@@ -1217,6 +1217,48 @@ def test_explicit_run_dir_same_basename_symlink_also_resolves(tmp_path):
     publish.validate_size_override(20, artifacts, alias)
 
 
+def test_discovered_run_dir_symlink_alias_resolves_to_canonical_target(tmp_path):
+    outside = tmp_path / "outside-artifacts"
+    run = _publication_test_run(outside)
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    alias = artifacts / "run-directory-link"
+    alias.symlink_to(run, target_is_directory=True)
+    assert publish.discover_run_dir(artifacts) == run.resolve()
+    publish.validate_size_override(20, artifacts)
+
+
+def test_cli_discovered_run_dir_symlink_alias_publishes_canonical_target(tmp_path):
+    import subprocess
+
+    outside = tmp_path / "outside-artifacts"
+    run = _publication_test_run(outside)
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    alias = artifacts / "run-directory-link"
+    alias.symlink_to(run, target_is_directory=True)
+    out = tmp_path / "payload"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.publish_hf",
+            "--dry-run",
+            "--per-domain",
+            "20",
+            "--artifacts",
+            str(artifacts),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (out / "results" / "leaderboard.json").is_file()
+
+
 def test_cli_explicit_run_dir_symlink_alias_publishes_canonical_target(tmp_path):
     import subprocess
 

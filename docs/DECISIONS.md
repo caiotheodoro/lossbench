@@ -1449,3 +1449,14 @@ Written after round-13 corrective-7 adversarial verification. This entry covers 
 3. The operator README must state the exact nested multi-trial formulas, retry-null rule, complete-run denominator grids, partial exemption, comparison/grid tolerances, malformed-presence versus true-absence behavior, canonical locator policy, and retained ordinary-JSON-syntax discovery behavior. Precision in internal decisions is not a substitute for the operator-facing publication contract.
 
 **Reversal.** Any relaxation of canonical locator resolution, presence-aware provenance equality, copied scalar validation, or operator-contract completeness after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
+
+## D029 (2026-12-06): discovered locator canonicalization and operator-contract completion; no measurement change
+
+Written after round-13 corrective-8 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. The canonical locator rule applies equally to explicit `--run-dir` symlinks and symlinked run directories discovered under the artifact root. Discovery resolves the locator before deriving provenance, so acceptance depends on the canonical target rather than the alias. The exact artifact file entries inside that target remain regular files and never symlinks.
+2. The operator README must state that absent leaderboard `trials` is rendered and analyzed as exactly one trial; that `max_steps` must be the integer 1 rather than a boolean, float, string, null or omission; and that denominator-grid checks are conditional on `n_tasks` being present, because a count denominator cannot be invented when it is absent.
+
+**Reversal.** Any relaxation of discovered-locator canonicalization or operator-contract exactness after a real publication exists requires a new dated entry and exact weakening of the publication documentation.
