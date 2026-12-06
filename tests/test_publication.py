@@ -1151,6 +1151,63 @@ def test_joint_metric_validation_rejects_impossible_multi_trial_parse_rate(tmp_p
         publish._results_table(board_path)
 
 
+def test_joint_metric_validation_rejects_nested_multi_trial_count_impossibility(tmp_path):
+    """pass@k outcomes and extra all-of-k outcomes cannot overlap."""
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board_path = _rewrite_single_row(
+        run,
+        {
+            "pass_at_1": 0.5,
+            "pass_at_k": 0.5,
+            "pass_k": 0.4,
+            "parse_rate": 0.4,
+            "error_rate": 0.0,
+        },
+        trials=2,
+    )
+    with pytest.raises(ValueError, match="successful trial outcomes require parse_rate"):
+        publish._results_table(board_path)
+
+
+def test_runconfig_integer_provenance_does_not_type_collapse(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board = json.loads((run / "leaderboard.json").read_text())
+    original_config = json.loads((run / "runconfig.json").read_text())
+    for key, malformed in (
+        ("max_steps", True),
+        ("max_steps", 1.0),
+        ("seed", 7.0),
+        ("trials", 1.0),
+        ("n_tasks", 60.0),
+    ):
+        config = dict(original_config)
+        config[key] = malformed
+        (run / "runconfig.json").write_text(json.dumps(config))
+        with pytest.raises(ValueError, match=f"{key}: runconfig has"):
+            publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
+def test_dangling_runconfig_symlink_is_malformed_presence_not_missing(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board = json.loads((run / "leaderboard.json").read_text())
+    (run / "runconfig.json").unlink()
+    (run / "runconfig.json").symlink_to("absent-target")
+    with pytest.raises(ValueError, match="runconfig.json is a symlink"):
+        publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
+def test_explicit_dangling_leaderboard_symlink_is_malformed_presence(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    (run / "leaderboard.json").unlink()
+    (run / "leaderboard.json").symlink_to("absent-target")
+    with pytest.raises(ValueError, match="leaderboard.json is a symlink"):
+        publish.validate_size_override(20, artifacts, run)
+
+
 def test_joint_metric_validation_rejects_numeric_retry_metric_in_single_shot(tmp_path):
     artifacts = tmp_path / "artifacts"
     run = _publication_test_run(artifacts)

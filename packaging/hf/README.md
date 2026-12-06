@@ -68,8 +68,14 @@ evidence of a full-size publication.
    finite and nonnegative, and strict JSON parsing rejects `NaN`/`Infinity`
    rather than printing them as measurements. Rates must also be jointly
    coherent: single-step parse and provider-error outcomes are disjoint,
-   pass@1/pass@k and pass^k obey their subset ordering, and a single-trial
-   pass requires a parsed outcome.
+   pass@1/pass@k and pass^k obey their subset ordering, a single-trial pass
+   requires a parsed outcome, and multi-trial rows must satisfy the nested
+   counting inequality implied by trial-0, any-of-k and all-of-k success.
+   Required `leaderboard.json`, `runconfig.json` and `report.md` entries must
+   be regular files, never symlinks; a symlinked parent directory used only as
+   a locator is accepted, but the three artifact file entries themselves are
+   canonical regular files. Provenance scalar comparisons are exact JSON-type
+   comparisons, so integer 1 does not match boolean true or float 1.0.
    The archived `report.md` is the immutable historical artifact of its run;
    where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.

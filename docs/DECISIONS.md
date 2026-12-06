@@ -1425,3 +1425,15 @@ Written after round-13 corrective-5 adversarial verification. This entry covers 
 2. Publication inputs are canonical regular artifact files, not symlinks. A symlink may resolve to readable bytes elsewhere, but it is not the committed artifact path's regular file object and introduces substitution/race ambiguity. Resolving, dangling and looping symlinks at required publication paths are all rejected; absence remains distinct from malformed presence.
 
 **Reversal.** A future artifact layout that intentionally uses symlinked storage must first introduce content-addressed canonical paths and a dated decision entry; it must not rely on byte-following `stat()` alone.
+
+## D027 (2026-12-06): nested multi-trial counting and exact-type provenance corrective; no measurement change
+
+Written after round-13 corrective-6 adversarial verification. This entry covers publication mechanics only. It changes no seed, task, control, gate, endpoint, scorer, H1 rule, cost profile, prompt text, measured outcome or raw artifact byte.
+
+**Decisions.**
+
+1. D025's `max(pass_at_1 / trials, pass_k, pass_at_k / trials)` inequality was necessary but not sufficient. Because all-of-k successes are nested in trial-0 success and trial-0 successes are nested in any-of-k success, the minimum successful-and-therefore-parsed fraction is `pass_at_1 / trials + ((trials - 1) * pass_k) / trials` when `pass_at_k` is absent, and `pass_at_k / trials + ((trials - 1) * pass_k) / trials` when `pass_at_k` is present. The second form already accounts for every trial-0 success because any-of-k includes them. This entry supersedes D025's weaker formula, not its fail-closed purpose.
+2. Provenance equality for scalar JSON fields is exact-type equality, not Python equality. Integer `1` must not match boolean `true` or float `1.0`; this applies to run identity/configuration fields copied into the payload, including `seed`, `n_tasks`, `trials` and `max_steps`.
+3. Required `runconfig.json` and `report.md` symlinks are malformed presence even when dangling; absence remains a distinct missing-file case. An explicit run directory whose `leaderboard.json` is a symlink is likewise malformed presence, not “no leaderboard.” Symlinked parent directories used only as locators are accepted and documented; the three exact artifact file entries must be regular files.
+
+**Reversal.** Any relaxation of nested multi-trial counting, exact-type provenance equality, symlink classification, or exact-file regularity after a real publication exists requires a new dated entry and exact weakening of the publication documentation.

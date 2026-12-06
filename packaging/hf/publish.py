@@ -225,10 +225,12 @@ def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
 
     # The card prints an absent trials key as one trial, so absent metadata is
     # held to the same coherence contract as explicit trials=1. In multi-trial
-    # runs there is no equality, but the subset/counting inequalities still
-    # hold: pass@1 contributes at least pass_at_1*n_tasks parsed outcomes, pass^k
-    # contributes at least trials*pass_k*n_tasks, and pass@k contributes at least
-    # pass_at_k*n_tasks. parse_rate is over all trials*n_tasks outcomes.
+    # runs there is no equality, but nested subset/counting inequalities still
+    # hold. Trial-0 successes contribute pass_at_1*n_tasks parsed outcomes;
+    # all-of-k-success tasks are already inside that set and contribute exactly
+    # trials-1 additional successful outcomes per task; tasks in pass@k but not
+    # trial-0 success contribute at least one further outcome each. parse_rate
+    # is over all trials*n_tasks outcomes.
     trials = data.get("trials", 1)
     if trials == 1:
         if abs(pass_at_1 - pass_k) > _RATE_COMPARE_TOLERANCE:
@@ -254,11 +256,8 @@ def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
             "but a successful single-shot outcome must parse"
         )
     if parse_rate is not None:
-        minimum_parsed = max(
-            pass_at_1 / trials,
-            pass_k,
-            (float(pass_at_k) / trials) if pass_at_k is not None else 0.0,
-        )
+        base_successes = float(pass_at_k) if pass_at_k is not None else pass_at_1
+        minimum_parsed = base_successes / trials + ((trials - 1) * pass_k) / trials
         if minimum_parsed > float(parse_rate) + _RATE_COMPARE_TOLERANCE:
             raise ValueError(
                 f"leaderboard model row {index} is jointly impossible: successful "
@@ -459,6 +458,11 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     missing = []
     unusable = []
     for path in (runconfig_path, report_path):
+        if path.is_symlink():
+            unusable.append(
+                f"{path.name} is a symlink; publication requires a regular artifact file"
+            )
+            continue
         try:
             mode = path.stat().st_mode
         except FileNotFoundError:
@@ -492,7 +496,8 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
     for key in ("run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model"):
         expected = leaderboard.parent.name if key == "run_id" else board.get(key)
-        if runconfig.get(key) != expected:
+        actual = runconfig.get(key)
+        if type(actual) is not type(expected) or actual != expected:
             mismatches.append(
                 f"{key}: runconfig has {runconfig.get(key)!r}, expected {expected!r}"
             )
@@ -871,7 +876,8 @@ def validate_size_override(per_domain: int, artifacts: Path, run_dir: Path | Non
     if run_dir is not None:
         if not run_dir.is_dir():
             raise ValueError(f"explicit run directory does not exist: {run_dir}")
-        if not (run_dir / "leaderboard.json").exists():
+        leaderboard_path = run_dir / "leaderboard.json"
+        if not leaderboard_path.exists() and not os.path.lexists(leaderboard_path):
             raise ValueError(
                 f"explicit run directory has no leaderboard.json: {run_dir}; "
                 "refusing to silently publish a no-results payload"
