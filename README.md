@@ -169,6 +169,22 @@ and does not change D016; it is a synthetic construct-validity floor for the
 next benchmark revision. See `experiments/vnext_hidden/README.md` and C18 in
 `docs/CLAIMS.md`.
 
+
+The first model pilot of that extension has also been run under the frozen
+D030 fixed-artifact protocol. It ended as **`INCOMPLETE_NO_MODEL_EVIDENCE`**:
+the exact CPU-generation stop fired after 402 of 600 ordered first evaluation
+completions, before any repeat generation, so no accuracy scorer ran and the
+partial completions are preserved only as raw incomplete-run evidence. The CPU
+cap was enforced after an indivisible terminal response: suite position 402
+completed in the server/cache logs and pushed observed CPU 57.7900 seconds
+over the nominal 41,400-second cap, but the frozen driver did not append it to
+`completions_eval.jsonl` and it was never scored or rescued. This is an
+operational feasibility outcome for the exact quantized CPU serving
+configuration and hard budgets. It is not evidence that Phi or language models
+cannot reconstruct hidden state, not a comparator result, not H1 evidence, and
+not external validity. See C19 in `docs/CLAIMS.md` and
+`experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.md`.
+
 ## License
 
 Apache 2.0. See `LICENSE`.

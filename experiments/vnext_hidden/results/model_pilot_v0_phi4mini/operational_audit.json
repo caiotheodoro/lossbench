@@ -1,0 +1,99 @@
+{
+  "checks": {
+    "accuracy_artifacts_absent": {
+      "detail": null,
+      "pass": true
+    },
+    "all_generations_first_cache_misses": {
+      "detail": null,
+      "pass": true
+    },
+    "cache_first_rows_exact": {
+      "detail": {
+        "cache_rows": 406
+      },
+      "pass": true
+    },
+    "cache_key_binding": {
+      "detail": null,
+      "pass": true
+    },
+    "driver_cpu_matches_server_log": {
+      "detail": {
+        "server_sum": 41457.790000000015,
+        "status": 41457.790000000015
+      },
+      "pass": true
+    },
+    "first_completion_text_matches_cache": {
+      "detail": null,
+      "pass": true
+    },
+    "health_rows_exactly_three": {
+      "detail": 3,
+      "pass": true
+    },
+    "max_tokens_never_exceeded": {
+      "detail": null,
+      "pass": true
+    },
+    "partial_eval_contiguous_order": {
+      "detail": 402,
+      "pass": true
+    },
+    "progress_output_blinded": {
+      "detail": null,
+      "pass": true
+    },
+    "protocol_hash_matches": {
+      "detail": "7a6c544fb5a2c798b53d878a13858ea230125101fcca70a839b242ba7a962f1e",
+      "pass": true
+    },
+    "registered_incomplete_summary": {
+      "detail": "INCOMPLETE_NO_MODEL_EVIDENCE",
+      "pass": true
+    },
+    "repeat_not_started": {
+      "detail": null,
+      "pass": true
+    },
+    "run_status_no_resume": {
+      "detail": {
+        "client_cpu_seconds": 1.298052546,
+        "no_resume": true,
+        "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+        "reason": "generation CPU budget exhausted",
+        "requests_completed": 406,
+        "server_cpu_seconds_observed": 41457.790000000015,
+        "wall_seconds": 11564.676924622967
+      },
+      "pass": true
+    },
+    "server_log_exact_order_and_count": {
+      "detail": {
+        "completion_rows": 405,
+        "server_rows": 406
+      },
+      "pass": false
+    },
+    "single_eval_session": {
+      "detail": [
+        "2026-12-07T110644Z-pid4098670"
+      ],
+      "pass": true
+    },
+    "suite_hash_registered": {
+      "detail": "94d2d903f91dcad2962668218efaaf5ccb56bdbe53e3156fa5ac70c30c2ed8e3",
+      "pass": true
+    }
+  },
+  "counts": {
+    "cache_rows": 406,
+    "eval_rows": 402,
+    "health_rows": 3,
+    "server_rows": 406
+  },
+  "model_calls": 0,
+  "pass": false,
+  "schema_version": "vnext-hidden-incomplete-operational-audit-v1"
+}

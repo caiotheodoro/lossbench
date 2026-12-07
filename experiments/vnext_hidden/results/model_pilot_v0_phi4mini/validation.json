@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "incomplete_label": {
+      "detail": "INCOMPLETE_NO_MODEL_EVIDENCE",
+      "pass": true
+    },
+    "incomplete_not_scored": {
+      "detail": {
+        "eval_rows": 402,
+        "repeat_rows": 0
+      },
+      "pass": true
+    },
+    "incomplete_provenance_consistent": {
+      "detail": null,
+      "pass": true
+    }
+  },
+  "cost": {
+    "model_calls": 0,
+    "validation_cpu_seconds": 0.004805790999999893,
+    "validation_wall_seconds": 0.004805025993846357
+  },
+  "pass": true,
+  "schema_version": "vnext-hidden-pilot-validation-v1"
+}

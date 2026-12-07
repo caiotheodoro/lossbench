@@ -1,0 +1,124 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "uv",
+        "run",
+        "ruff",
+        "check",
+        "src",
+        "tests",
+        "scripts",
+        "packaging",
+        "experiments/vnext_hidden"
+      ],
+      "cpu_seconds_children": 0.04,
+      "name": "ruff_strict_superset",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "All checks passed!\n",
+      "wall_seconds": 0.05298900092020631
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "pytest",
+        "-q"
+      ],
+      "cpu_seconds_children": 339.54999999999995,
+      "name": "pytest_full",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "................................ [  7%]\n........................................................................ [ 15%]\n........................................................................ [ 23%]\n........................................................................ [ 31%]\n........................................................................ [ 39%]\n........................................................................ [ 47%]\n........................................................................ [ 55%]\n........................................................................ [ 63%]\n........................................................................ [ 71%]\n........................................................................ [ 79%]\n........................................................................ [ 87%]\n........................................................................ [ 95%]\n..........................................                               [100%]\n",
+      "wall_seconds": 294.6964434250258
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cpu_seconds_children": 0.01999999999998181,
+      "name": "git_diff_check",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "",
+      "wall_seconds": 0.005380657967180014
+    },
+    {
+      "argv": [
+        "make",
+        "determinism"
+      ],
+      "cpu_seconds_children": 16.600000000000023,
+      "name": "make_determinism",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "r=0.000 loss=0.0000\n  nemotron-3.5-lightning: pass=1.000 pass^k=1.000 parse=1.000 err=0.000 loss=0.0000\n  deepseek-v4-flash: pass=1.000 pass^k=1.000 parse=1.000 err=0.000 loss=0.0000\nartifacts written to /tmp/tmp.DpCQXGuiWc/2026-12-07T144409-stub-seed7-steps1/\n  run_id                        2026-12-07T144409-stub-seed7-steps1\n  leaderboard.json              4 models, 3 floors\n  intervals.json                84 comparisons\n  report.md                     153 lines\n  contamination certificate:    valid=True\n  ledger verify:                {'valid': True, 'head': '3def8973d67e067f4b6c07b38691b128879454ab93aedecab76bc1f7b5b7b349', 'n_events': 1188, 'first_bad_seq': None}\nfile set: identical (9 files)\nmodel cards: 4 byte-identical\nrunconfig.json: identical modulo runtime keys\nreport.md: byte-identical (modulo generated_at)\ncontamination_certificate.json: byte-identical (modulo generated_at)\nintervals.json: byte-identical (modulo generated_at)\nleaderboard: identical modulo runtime metadata\n",
+      "wall_seconds": 16.647269316017628
+    },
+    {
+      "argv": [
+        "make",
+        "artifact-check"
+      ],
+      "cpu_seconds_children": 67.61000000000001,
+      "name": "make_artifact_check",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "46e1b2f253486a2538b831d8c71356cc50675a686528ab2', 'n_events': 3600, 'first_bad_seq': None}\n== 2026-12-05T003713-openai_compat-seed7-steps1\ngit_revision 2e07d855f9767e779c354ed5317f28831e71011e resolves and is an ancestor of HEAD\ncommitted artifact is a real-inference run; re-scoring its stored completions\nreplay, leaderboard rows: reproduced\nreplay, paired comparisons: reproduced\nreplay, comparison families: reproduced\nreplay, H1 arm rows: reproduced\nreplay, H1 pair rows and verdicts: reproduced\n== 2026-12-05T194050-stub-seed7-steps1\ngit_revision 227b22646a1784955b6339e184055538377fbf7a resolves and is an ancestor of HEAD\nuv.lock: sha256 matches the recorded lock hash\nfile set: identical (9 files)\nmodel cards: 4 byte-identical\nrunconfig.json: identical modulo runtime keys\nreport.md: byte-identical (modulo generated_at)\ncontamination_certificate.json: byte-identical (modulo generated_at)\nintervals.json: byte-identical (modulo generated_at)\nleaderboard: identical modulo runtime metadata\n",
+      "wall_seconds": 57.76258159801364
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "experiments/vnext_hidden/validate_pilot.py",
+        "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini",
+        "--require-zero-model-calls"
+      ],
+      "cpu_seconds_children": 2.920000000000016,
+      "name": "validate_pilot_replay",
+      "returncode": 0,
+      "stderr_tail": "",
+      "stdout_tail": "{\"pass\": true}\n",
+      "wall_seconds": 1.8027187009574845
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "experiments/vnext_hidden/operations/incomplete_audit.py"
+      ],
+      "cpu_seconds_children": 3.0600000000000023,
+      "name": "operational_incomplete_audit",
+      "returncode": 1,
+      "stderr_tail": "",
+      "stdout_tail": "{\"eval_rows\": 402, \"pass\": false}\n",
+      "wall_seconds": 1.9449062159983441
+    },
+    {
+      "cpu_seconds_children": 0.0,
+      "files_scanned": 357,
+      "hits": [],
+      "name": "privacy_secret_pattern_scan",
+      "patterns": [
+        "aws_access_key",
+        "openai_style_key",
+        "huggingface_token",
+        "github_token",
+        "slack_token",
+        "private_key_block"
+      ],
+      "returncode": 0,
+      "wall_seconds": 2.0017252180259675
+    }
+  ],
+  "pass": false,
+  "schema_version": "d030-final-checks-v1",
+  "total_cpu_seconds_children": 429.8,
+  "total_wall_seconds": 374.91401413292624
+}

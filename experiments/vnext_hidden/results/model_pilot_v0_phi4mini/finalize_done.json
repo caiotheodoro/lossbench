@@ -1,0 +1,7 @@
+{
+  "done": true,
+  "final_checks_exists": true,
+  "log_tail": "finalize-start\ncopied-pilot-tasks\n{\"eval_rows\": 402, \"pass\": false}\naudit-rc-1\n{\"artifact_bytes\": 3917089, \"eval_rows\": 402, \"written\": \"/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini/operations_effort.json\"}\neffort1-rc-0\n{\"docs_updated\": true, \"eval_rows\": 402, \"reason\": \"generation CPU budget exhausted\"}\ndocs-rc-0\n{\"cpu\": 406.87, \"pass\": false, \"wall\": 352.8826068179915}\nfinal-checks-rc-1\n{\"artifact_bytes\": 3929685, \"eval_rows\": 402, \"written\": \"/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini/operations_effort.json\"}\neffort2-rc-0\nfinalize-end\n",
+  "operations_effort_exists": true,
+  "time": 1796653594.0509248
+}

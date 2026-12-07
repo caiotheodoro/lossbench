@@ -57,6 +57,37 @@ The scientific control rates, integrity counts, hashes, gates and power
 values are pinned by tests. Wall/CPU seconds and the git revision are runtime
 provenance and are not expected to be byte-identical.
 
+## D030 Phi pilot outcome
+
+The first model pilot under `docs/VNEXT-HIDDEN-PILOT.md` is committed in
+`results/model_pilot_v0_phi4mini/`. Its registered outcome is
+`INCOMPLETE_NO_MODEL_EVIDENCE`. The exact driver reason is: `generation CPU budget exhausted`.
+
+Operational facts from the artifacts: the pinned GGUF SHA-256 matched;
+tokenizer-only preflight passed with maximum prompt plus completion budget
+1,512 tokens against `n_ctx=2048`; the three fixed health calls used
+145.9261 wall seconds and 207.0800 CPU seconds; 402 ordered first
+evaluation completions exist. Their in-call wall/CPU sums are 11385.5208 and
+41127.2600 seconds; driver elapsed generation wall was 11564.676925 seconds and
+observed server generation CPU including health was 41457.7900 seconds.
+The nominal CPU cap was 41,400 seconds. Because the frozen driver checked that
+cap only after an indivisible response returned, the terminal response for
+suite position 402 completed in the server/cache logs, adding 123.4500 CPU
+seconds and leaving the total 57.7900 seconds over the cap. The driver then
+stopped before appending that row to `completions_eval.jsonl`; it was never
+scored, rescued or used as evidence. The supplementary operational audit
+therefore fails its exact server-versus-completion row-count check
+(`server_rows=406`, health plus eval completion rows `405`), and that failure
+is preserved in `operational_audit.json`. The repeat audit never started, no
+accuracy scorer ran, and no positive or negative capability claim is made.
+
+The partial completions, first-response cache, server logs, launch manifests,
+preflight/environment fingerprint, replay validation and generated card are
+preserved in that directory. They are raw evidence of an incomplete run, not a
+measurement of hidden-state reasoning ability. D030's no-resume rule means the
+missing generations cannot be completed later as confirmatory evidence; any
+future attempt requires a new frozen protocol.
+
 ## Bound on interpretation
 
 This is a synthetic verifier-as-oracle instrument. The oracle is perfect

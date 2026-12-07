@@ -1,0 +1,6 @@
+{
+  "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "schema_version": "vnext-hidden-pilot-card-v1",
+  "source": "summary.json",
+  "validation_pass": true
+}

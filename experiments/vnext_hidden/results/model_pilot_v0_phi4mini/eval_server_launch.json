@@ -1,0 +1,52 @@
+{
+  "argv": [
+    "experiments/local_llm/serve.py",
+    "--port",
+    "18751",
+    "--threads",
+    "4",
+    "--n-ctx",
+    "2048",
+    "--log",
+    "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/server_calls.jsonl",
+    "--cache",
+    "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/phi.cache.jsonl",
+    "--require-empty-cache",
+    "--bind-cache-to-serving-config",
+    "--launch-manifest",
+    "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/eval_server_launch.json",
+    "--model",
+    "phi-4-mini-instruct-q4_k_m=experiments/vnext_hidden/weights/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf@01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+  ],
+  "cache_bound_to_serving_config": true,
+  "cache_enabled": true,
+  "cache_initially_empty": true,
+  "cache_paths": [
+    "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/phi.cache.jsonl"
+  ],
+  "model_load_cpu_seconds": 10.409999999999998,
+  "model_load_wall_seconds": 23.00892210006714,
+  "models": {
+    "phi-4-mini-instruct-q4_k_m": {
+      "path": "experiments/vnext_hidden/weights/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+      "sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+    }
+  },
+  "n_ctx": 2048,
+  "pid": 4098670,
+  "port": 18751,
+  "process_started_at": 1796641581.3220012,
+  "schema_version": "local-llm-launch-v1",
+  "serving_config": {
+    "engine": "llama-cpp-python",
+    "engine_version": "0.3.38",
+    "n_ctx": 2048,
+    "n_threads": 4,
+    "n_threads_batch": 4,
+    "seed": 0
+  },
+  "serving_fingerprint": "5f85957c24827b101506ad92d2da790e2825374add589207cefeb9e858e104cf",
+  "session": "2026-12-07T110644Z-pid4098670",
+  "started_at": 1796641604.3309221,
+  "threads": 4
+}

@@ -1,0 +1,15 @@
+{
+  "accuracy_scored": false,
+  "cost": {
+    "gpu_seconds": 0.0,
+    "human_labels": 0,
+    "model_inference_calls": null,
+    "paid_api_usd": 0.0,
+    "recording_cpu_seconds": 0.0003330429999999218,
+    "recording_wall_seconds": 0.000636586919426918
+  },
+  "failure_interpretation": "generation CPU budget exhausted",
+  "note": "Registered incomplete/infeasible outcome. Raw partial evidence may exist, but no accuracy claim positive or negative is made.",
+  "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "schema_version": "vnext-hidden-pilot-summary-v1.0"
+}

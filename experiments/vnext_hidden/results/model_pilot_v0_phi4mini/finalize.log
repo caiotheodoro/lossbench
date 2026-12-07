@@ -1,0 +1,13 @@
+finalize-start
+copied-pilot-tasks
+{"eval_rows": 402, "pass": false}
+audit-rc-1
+{"artifact_bytes": 3917089, "eval_rows": 402, "written": "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini/operations_effort.json"}
+effort1-rc-0
+{"docs_updated": true, "eval_rows": 402, "reason": "generation CPU budget exhausted"}
+docs-rc-0
+{"cpu": 406.87, "pass": false, "wall": 352.8826068179915}
+final-checks-rc-1
+{"artifact_bytes": 3929685, "eval_rows": 402, "written": "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini/operations_effort.json"}
+effort2-rc-0
+finalize-end

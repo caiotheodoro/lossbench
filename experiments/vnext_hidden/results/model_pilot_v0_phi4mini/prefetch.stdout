@@ -1,0 +1,17 @@
+{"completed_eval": 1, "requests": 4, "server_cpu_seconds": 366.24, "wall_seconds": 245.464}
+{"completed_eval": 26, "requests": 29, "server_cpu_seconds": 2977.65, "wall_seconds": 1039.667}
+{"completed_eval": 51, "requests": 54, "server_cpu_seconds": 5608.16, "wall_seconds": 1838.602}
+{"completed_eval": 76, "requests": 79, "server_cpu_seconds": 8140.18, "wall_seconds": 2555.498}
+{"completed_eval": 101, "requests": 104, "server_cpu_seconds": 10557.12, "wall_seconds": 3176.956}
+{"completed_eval": 126, "requests": 129, "server_cpu_seconds": 12967.67, "wall_seconds": 3788.837}
+{"completed_eval": 151, "requests": 154, "server_cpu_seconds": 15391.3, "wall_seconds": 4404.202}
+{"completed_eval": 176, "requests": 179, "server_cpu_seconds": 17837.16, "wall_seconds": 5023.687}
+{"completed_eval": 201, "requests": 204, "server_cpu_seconds": 20332.32, "wall_seconds": 5733.622}
+{"completed_eval": 226, "requests": 229, "server_cpu_seconds": 22914.17, "wall_seconds": 6470.217}
+{"completed_eval": 251, "requests": 254, "server_cpu_seconds": 25762.37, "wall_seconds": 7441.511}
+{"completed_eval": 276, "requests": 279, "server_cpu_seconds": 28455.78, "wall_seconds": 8228.245}
+{"completed_eval": 301, "requests": 304, "server_cpu_seconds": 31003.22, "wall_seconds": 8881.918}
+{"completed_eval": 326, "requests": 329, "server_cpu_seconds": 33408.76, "wall_seconds": 9495.13}
+{"completed_eval": 351, "requests": 354, "server_cpu_seconds": 35910.71, "wall_seconds": 10136.022}
+{"completed_eval": 376, "requests": 379, "server_cpu_seconds": 38492.09, "wall_seconds": 10797.391}
+{"completed_eval": 401, "requests": 404, "server_cpu_seconds": 41220.88, "wall_seconds": 11503.832}
