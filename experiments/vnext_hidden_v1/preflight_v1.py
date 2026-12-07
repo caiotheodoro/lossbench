@@ -1,0 +1,642 @@
+"""D034 direct pre-download/pre-inference gates. Never performs generation."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from lossbench.vnext.audit_verifier_v1 import audit_answer  # noqa: E402
+from lossbench.vnext.conformance_v1 import evaluate_conformance  # noqa: E402
+from lossbench.vnext.pilot_v1 import (  # noqa: E402
+    CONTRACT_WITNESS_TOKEN_LIMIT,
+    CONTRACT_WITNESSES,
+    CONTROL_NAMES,
+    EVAL_SUITE_SHA256,
+    EXPECTED_COMPARATOR_COUNTS,
+    MAX_TOKENS,
+    MODEL_BYTES,
+    MODEL_SHA256,
+    N_CTX,
+    SERVING_CONFIG,
+    TRAIN_SUITE_SHA256,
+    atomic_write_json,
+    comparator_correct_vectors,
+    conservative_feasibility,
+    file_manifest_entry,
+    REPEAT_POSITIONS,
+    generation_manifest_rows,
+    hidden_suites,
+    incomplete_summary,
+    sha256_file,
+    sha256_json,
+    suite_integrity,
+    utc_now,
+    write_jsonl,
+)
+
+QUARANTINED_D030_FILES = [
+    "completions_eval.jsonl",
+    "completions_health.jsonl",
+    "completions_repeat.jsonl",
+    "phi.cache.jsonl",
+    "cap_crossing_row.json",
+    "validation.json",
+    "pilot_card.md",
+    "pilot_card.json",
+]
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def command_text(command: list[str]) -> str | None:
+    try:
+        return subprocess.check_output(command, text=True, stderr=subprocess.STDOUT).splitlines()[0]
+    except (FileNotFoundError, subprocess.CalledProcessError, IndexError):
+        return None
+
+
+def environment_fingerprint() -> dict[str, Any]:
+    import llama_cpp
+
+    return {
+        "python": sys.version,
+        "python_executable": sys.executable,
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "logical_cpus": os.cpu_count(),
+        "llama_cpp_version": llama_cpp.__version__,
+        "llama_cpp_file": llama_cpp.__file__,
+        "gcc_version": command_text(["gcc", "--version"]),
+        "gxx_version": command_text(["g++", "--version"]),
+        "cmake_version": command_text(["cmake", "--version"]),
+    }
+
+
+def memory_available() -> int:
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) * 1024
+    return 0
+
+
+def tokenized_counts(
+    weights: Path, rows: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, Any], list[int]]:
+    """Tokenize exact chat input while intercepting before any forward evaluation."""
+
+    from llama_cpp import Llama
+
+    class Capture(RuntimeError):
+        def __init__(self, tokens: list[int]) -> None:
+            self.tokens = tokens
+            super().__init__("captured before model forward evaluation")
+
+    llm = Llama(
+        model_path=str(weights),
+        n_ctx=N_CTX,
+        n_threads=4,
+        n_threads_batch=4,
+        verbose=False,
+        seed=0,
+    )
+    original = llm.create_completion
+
+    def capture(prompt, **_kwargs):  # noqa: ANN001, ANN202
+        tokens = (
+            llm.tokenize(prompt.encode("utf-8"), special=True)
+            if isinstance(prompt, str)
+            else list(prompt)
+        )
+        raise Capture(tokens)
+
+    counts = []
+    llm.create_completion = capture
+    try:
+        for row in rows:
+            try:
+                llm.create_chat_completion(
+                    messages=[{"role": "user", "content": row["prompt"]}],
+                    temperature=0.0,
+                    max_tokens=1,
+                )
+            except Capture as caught:
+                tokens = caught.tokens
+            else:
+                raise RuntimeError("token interception failed; refusing to continue")
+            counts.append(
+                {
+                    "row_id": row["row_id"],
+                    "order_index": row["order_index"],
+                    "prompt_sha256": row["prompt_sha256"],
+                    "prompt_tokens": len(tokens),
+                    "total_with_completion_budget": len(tokens) + MAX_TOKENS,
+                    "fits_n_ctx": len(tokens) + MAX_TOKENS <= N_CTX,
+                }
+            )
+    finally:
+        llm.create_completion = original
+    witness_counts = [
+        len(llm.tokenize(text.encode("utf-8"), add_bos=False, special=False))
+        for text in CONTRACT_WITNESSES
+    ]
+    template = llm.metadata.get("tokenizer.chat_template", "")
+    metadata = {
+        "chat_format_selected_by_llama": llm.chat_format,
+        "template_sha256": sha256_text(template),
+        "eos_token_id": llm.token_eos(),
+        "bos_token_id": llm.token_bos(),
+        "method": "exact chat preprocessing with create_completion intercepted before any forward evaluation",
+    }
+    return counts, metadata, witness_counts
+
+
+def quarantine_manifest() -> dict[str, Any]:
+    base = ROOT / "experiments" / "vnext_hidden" / "results" / "model_pilot_v0_phi4mini"
+    files = []
+    for name in QUARANTINED_D030_FILES:
+        path = base / name
+        files.append(
+            {
+                "path": str(path.relative_to(ROOT)),
+                "exists": path.exists(),
+                "bytes": path.stat().st_size if path.exists() else None,
+                "sha256": sha256_file(path) if path.exists() and path.is_file() else None,
+            }
+        )
+    return {
+        "schema_version": "d030-quarantine-v1",
+        "binding_rule": (
+            "D030 completion text, correctness, lenient parses, finish reasons, output-content "
+            "diagnostics, and content-adjacent diagnostics may not be inspected or used for D034 "
+            "design, implementation, debugging, mock fixtures, cap selection, parser selection, "
+            "or comparator tuning. Only pre-enumerated operational counts/timings/token totals are allowed."
+        ),
+        "attestation": "D034 mock completions are synthetic and are not paraphrases of D030 outputs.",
+        "files": files,
+        "created_at": utc_now(),
+    }
+
+
+def build_manifest(evidence: Path) -> dict[str, Any]:
+    roles = {
+        "protocol_freeze.json": ("freeze-root-copy", "operational provenance"),
+        "predownload_environment.json": ("direct predownload gate", "raw operational evidence"),
+        "preuse_weights_verification.json": (
+            "direct weights verification",
+            "raw operational evidence",
+        ),
+        "preinference_harness.json": (
+            "pre-inference harness proof",
+            "derived operational evidence",
+        ),
+        "preflight_context.json": (
+            "tokenizer-only context and contract audit",
+            "derived operational evidence",
+        ),
+        "cache_prestate.json": ("cache prestate attestation", "raw operational evidence"),
+        "generation_input.jsonl": ("opaque generation input", "raw evidence"),
+        "repeat_input.jsonl": ("opaque repeat input", "raw evidence"),
+        "control_vectors.json": ("fixed comparator vectors", "derived evidence"),
+        "verifier_conformance.json": ("parser/schema conformance", "derived evidence"),
+        "d030_quarantine.json": ("binding quarantine attestation", "operational provenance"),
+        "evidence_anchors.json": ("freeze-root and chain-head anchors", "operational provenance"),
+        "run_manifest.json": ("run configuration and freeze binding", "operational provenance"),
+        "operations_effort.json": ("effort accounting", "operational provenance"),
+        "run_status.json": ("run status", "operational provenance"),
+        "summary.json": ("scientific/fallback summary", "derived evidence"),
+        "completions_health.jsonl": ("hash-chained raw health completions", "raw evidence"),
+        "completions_eval.jsonl": ("hash-chained raw eval completions", "raw evidence"),
+        "completions_repeat.jsonl": ("hash-chained raw repeat completions", "raw evidence"),
+        "server_calls.jsonl": ("hash-chained eval server call log", "raw operational evidence"),
+        "repeat_server_calls.jsonl": (
+            "hash-chained repeat server call log",
+            "raw operational evidence",
+        ),
+        "dispatch_accounting.jsonl": (
+            "pre-dispatch cap accounting snapshots",
+            "raw operational evidence",
+        ),
+        "cap_terminal_rows.jsonl": ("classified cap-terminal rows", "raw operational evidence"),
+        "phi_v1.cache.jsonl": ("first-response cache", "raw evidence"),
+        "eval_server_launch.json": ("eval server launch manifest", "operational provenance"),
+        "repeat_server_launch.json": ("repeat server launch manifest", "operational provenance"),
+        "eval_server.stdout": ("eval server stdout", "raw operational evidence"),
+        "eval_server.stderr": ("eval server stderr", "raw operational evidence"),
+        "repeat_server.stdout": ("repeat server stdout", "raw operational evidence"),
+        "repeat_server.stderr": ("repeat server stderr", "raw operational evidence"),
+        "driver.stdout": ("driver stdout", "raw operational evidence"),
+        "driver.stderr": ("driver stderr", "raw operational evidence"),
+        "task_outcomes.jsonl": ("primary scored task outcomes", "derived evidence"),
+        "repeat_audit.json": ("repeat stability audit", "derived evidence"),
+    }
+    rows = []
+    for path in sorted(evidence.iterdir()):
+        if not path.is_file() or path.name in {
+            "artifact_manifest.json",
+            "artifact_supermanifest.json",
+        }:
+            continue
+        role, cls = roles.get(path.name, ("unclassified", "unexpected"))
+        rows.append(file_manifest_entry(path, evidence, role, cls))
+    expectations = {
+        "always_required_fallback_or_complete": sorted(roles),
+        "required_only_after_generation_start": [
+            "completions_health.jsonl",
+            "completions_eval.jsonl",
+            "completions_repeat.jsonl",
+            "server_calls.jsonl",
+            "repeat_server_calls.jsonl",
+            "dispatch_accounting.jsonl",
+            "phi_v1.cache.jsonl",
+            "eval_server_launch.json",
+            "repeat_server_launch.json",
+            "eval_server.stdout",
+            "eval_server.stderr",
+            "repeat_server.stdout",
+            "repeat_server.stderr",
+            "driver.stdout",
+            "driver.stderr",
+            "task_outcomes.jsonl",
+            "repeat_audit.json",
+        ],
+        "required_only_when_terminal_cap_row_occurred": ["cap_terminal_rows.jsonl"],
+        "separate_validation_bundle_not_inside_evidence": [
+            "validation_report.json",
+            "validation_manifest.json",
+        ],
+        "absence_semantics": "fallback generation/log/dispatch files are absent because zero generation was authorized; their absence is required evidence of no model inference",
+    }
+    return {
+        "schema_version": "d034-artifact-manifest-v1",
+        "created_at": utc_now(),
+        "self_hash_excluded": True,
+        "artifact_expectations": expectations,
+        "files": rows,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--weights", type=Path, required=True)
+    parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--freeze-file", type=Path, required=True)
+    parser.add_argument("--harness-report", type=Path, required=True)
+    parser.add_argument("--mock-test-log", type=Path, required=True)
+    parser.add_argument("--no-inference", action="store_true", required=True)
+    args = parser.parse_args()
+    wall0 = time.perf_counter()
+    cpu0 = time.process_time()
+    evidence = args.evidence_dir
+    evidence.mkdir(parents=True, exist_ok=True)
+    if any(evidence.iterdir()):
+        raise SystemExit("evidence directory must start empty")
+
+    failure = None
+    label = None
+    disk = shutil.disk_usage(ROOT)
+    mem = memory_available()
+    exists = args.weights.exists()
+    download_required = not exists
+    predownload = {
+        "schema_version": "d034-predownload-environment-v1",
+        "created_at": utc_now(),
+        "weight_path": str(args.weights),
+        "weight_path_exists": exists,
+        "download_required": download_required,
+        "disk_free_bytes": disk.free,
+        "memory_available_bytes": mem,
+        "disk_gate": "7 GiB required before download and 2 GiB after; existing hash-valid file is never copied",
+        "memory_gate_bytes": 6 * 1024**3,
+        "paid_api_usd": 0.0,
+        "gpu_seconds": 0.0,
+        "gate_pass": mem >= 6 * 1024**3 and (exists or disk.free >= 7 * 1024**3),
+    }
+    atomic_write_json(evidence / "predownload_environment.json", predownload)
+    if not predownload["gate_pass"]:
+        failure, label = "predownload disk/memory gate failed", "INFEASIBLE_ENVIRONMENT"
+
+    verification = {
+        "schema_version": "d034-preuse-weights-verification-v1",
+        "created_at": utc_now(),
+        "path": str(args.weights),
+        "exists": exists,
+        "sha256": None,
+        "bytes": None,
+        "sha256_matches": False,
+        "bytes_match": False,
+        "download_performed": False,
+    }
+    if exists:
+        verification["sha256"] = sha256_file(args.weights)
+        verification["bytes"] = args.weights.stat().st_size
+        verification["sha256_matches"] = verification["sha256"] == MODEL_SHA256
+        verification["bytes_match"] = verification["bytes"] == MODEL_BYTES
+    atomic_write_json(evidence / "preuse_weights_verification.json", verification)
+    postdownload = {
+        "schema_version": "d034-download-poststate-v1",
+        "created_at": utc_now(),
+        "download_required": download_required,
+        "download_performed": False,
+        "weight_path_exists": exists,
+        "weight_sha256": verification["sha256"],
+        "weight_bytes": verification["bytes"],
+        "disk_free_bytes_after": shutil.disk_usage(ROOT).free,
+        "memory_available_bytes_after": memory_available(),
+        "post_state_gate_pass": exists
+        and verification["sha256_matches"]
+        and verification["bytes_match"],
+    }
+    atomic_write_json(evidence / "download_poststate.json", postdownload)
+    if failure is None and not (verification["sha256_matches"] and verification["bytes_match"]):
+        failure, label = "pinned weights hash/bytes verification failed", "INFEASIBLE_ENVIRONMENT"
+
+    freeze_copy = evidence / "protocol_freeze.json"
+    if not args.freeze_file.exists():
+        failure, label = "external protocol freeze file is missing", "INSTRUMENT_INVALID"
+    else:
+        freeze_copy.write_bytes(args.freeze_file.read_bytes())
+    if not args.harness_report.exists():
+        failure, label = "pre-inference harness report is missing", "INSTRUMENT_INVALID"
+    else:
+        (evidence / "preinference_harness.json").write_bytes(args.harness_report.read_bytes())
+    if not args.mock_test_log.exists():
+        failure, label = "pre-inference mock-test log is missing", "INSTRUMENT_INVALID"
+    else:
+        (evidence / "mock_tests.log").write_bytes(args.mock_test_log.read_bytes())
+
+    train, _by_seed, eval_tasks = hidden_suites()
+    integrity = suite_integrity(train, eval_tasks)
+    vectors, outputs = comparator_correct_vectors(train, eval_tasks)
+    counts = {name: sum(vector) for name, vector in vectors.items()}
+    comparator_wall_cpu = {
+        "note": "deterministic comparator cost measured inside preflight operations effort"
+    }
+    audit_gold_mismatches = [
+        index
+        for index, task in enumerate(eval_tasks)
+        if audit_answer(task.initial_state) != task.gold
+    ]
+    conformance = evaluate_conformance()
+    atomic_write_json(evidence / "verifier_conformance.json", conformance)
+    control_doc = {
+        "schema_version": "d034-control-vectors-v1",
+        "created_at": utc_now(),
+        "integrity": integrity,
+        "comparator_counts": counts,
+        "expected_comparator_counts": EXPECTED_COMPARATOR_COUNTS,
+        "comparator_outputs": outputs,
+        "comparator_correct_vectors": vectors,
+        "audit_verifier_gold_agreement": {
+            "agree": 600 - len(audit_gold_mismatches),
+            "disagree": len(audit_gold_mismatches),
+            "mismatch_positions": audit_gold_mismatches,
+        },
+        "comparator_runtime": comparator_wall_cpu,
+        "construct_limitations": [
+            "consensus_amount_only is a non-oracle partial programmatic floor, not the strongest possible program",
+            "evidence_oracle is circular as validation but dominates accuracy and marginal dollar cost",
+            "comparator implementation/runtime cost is reported descriptively and is not a positive gate",
+            "the suite is self-oracled and synthetic; exact disjointness is not semantic decontamination",
+        ],
+    }
+    atomic_write_json(evidence / "control_vectors.json", control_doc)
+    instrument_failures = []
+    if (
+        integrity["eval_suite_sha256"] != EVAL_SUITE_SHA256
+        or integrity["train_suite_sha256"] != TRAIN_SUITE_SHA256
+    ):
+        instrument_failures.append("fixed suite hash mismatch")
+    if counts != EXPECTED_COMPARATOR_COUNTS:
+        instrument_failures.append("comparator count mismatch")
+    if audit_gold_mismatches:
+        instrument_failures.append("audit verifier/reference gold disagreement")
+    if not conformance["pass"]:
+        instrument_failures.append("verifier conformance corpus failure")
+    if failure is None and instrument_failures:
+        failure, label = "; ".join(instrument_failures), "INSTRUMENT_INVALID"
+
+    rows, mapping = generation_manifest_rows(eval_tasks)
+    write_jsonl(evidence / "generation_input.jsonl", rows)
+    by_position = {row["suite_position"]: row for row in mapping}
+    generation_by_id = {row["row_id"]: row for row in rows}
+    repeat_rows = []
+    for repeat_slot, position in enumerate(REPEAT_POSITIONS):
+        row_id = by_position[position]["row_id"]
+        source = generation_by_id[row_id]
+        repeat_rows.append(
+            {
+                "repeat_slot": repeat_slot,
+                "row_id": row_id,
+                "prompt": source["prompt"],
+                "prompt_sha256": source["prompt_sha256"],
+                "input_state_sha256": source["input_state_sha256"],
+            }
+        )
+    write_jsonl(evidence / "repeat_input.jsonl", repeat_rows)
+    forbidden_keys = {
+        "suite_position",
+        "task_id",
+        "scenario",
+        "gold",
+        "severity",
+        "verifier",
+        "comparator",
+    }
+    leakage_scan = {
+        "keys_pass": not any(forbidden_keys & set(row) for row in rows),
+        "value_scan_pass": not any(
+            str(row.get("order_index")) in str(row.get("row_id")) for row in rows
+        ),
+        "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation",
+        "generation_input_sha256_rows": sha256_json(rows),
+        "position_mapping_sha256_not_shipped_to_driver": sha256_json(mapping),
+    }
+
+    cache_path = evidence / "phi_v1.cache.jsonl"
+    cache_prestate = {
+        "schema_version": "d034-cache-prestate-v1",
+        "created_at": utc_now(),
+        "cache_path": str(cache_path),
+        "exists": cache_path.exists(),
+        "bytes": cache_path.stat().st_size if cache_path.exists() else 0,
+        "directory_listing_sha256": sha256_text(
+            "\n".join(sorted(p.name for p in evidence.iterdir()))
+        ),
+        "pass": not cache_path.exists() or cache_path.stat().st_size == 0,
+        "eval_cache_enabled": True,
+        "repeat_cache_enabled": False,
+    }
+    atomic_write_json(evidence / "cache_prestate.json", cache_prestate)
+    if failure is None and not cache_prestate["pass"]:
+        failure, label = "eval cache prestate is not empty", "INSTRUMENT_INVALID"
+
+    context = {
+        "schema_version": "d034-preflight-context-v1",
+        "created_at": utc_now(),
+        "not_run_reason": None,
+        "serving_config": SERVING_CONFIG,
+        "environment_fingerprint": environment_fingerprint() if failure is None else None,
+    }
+    if failure is None:
+        try:
+            counts_rows, template, witness_counts = tokenized_counts(args.weights, rows)
+            context.update(
+                {
+                    "chat_template": template,
+                    "contract_witnesses": {
+                        "token_counts": witness_counts,
+                        "limit_each": CONTRACT_WITNESS_TOKEN_LIMIT,
+                        "pass": all(
+                            count <= CONTRACT_WITNESS_TOKEN_LIMIT for count in witness_counts
+                        ),
+                        "exact_sha256": [sha256_text(text) for text in CONTRACT_WITNESSES],
+                    },
+                    "context": {
+                        "n_ctx": N_CTX,
+                        "completion_budget_tokens": MAX_TOKENS,
+                        "tasks": len(counts_rows),
+                        "prompt_token_sum": sum(row["prompt_tokens"] for row in counts_rows),
+                        "max_prompt_tokens": max(row["prompt_tokens"] for row in counts_rows),
+                        "max_total_with_completion_budget": max(
+                            row["total_with_completion_budget"] for row in counts_rows
+                        ),
+                        "failing_tasks": sum(not row["fits_n_ctx"] for row in counts_rows),
+                        "rows": counts_rows,
+                    },
+                }
+            )
+            if not context["contract_witnesses"]["pass"]:
+                failure, label = "contract witness exceeds 56 tokens", "INSTRUMENT_INVALID"
+            elif context["context"]["failing_tasks"]:
+                failure, label = "prompt plus 64 tokens exceeds n_ctx", "INFEASIBLE_ENVIRONMENT"
+        except Exception as exc:  # fail closed; preflight is measurement evidence
+            context["environment_fingerprint"] = None
+            context["not_run_reason"] = (
+                f"tokenizer-only preflight exception: {type(exc).__name__}: {exc}"
+            )
+            failure, label = "tokenizer-only preflight failed", "INFEASIBLE_ENVIRONMENT"
+    else:
+        context["not_run_reason"] = failure
+    atomic_write_json(evidence / "preflight_context.json", context)
+
+    feasibility = conservative_feasibility()
+    feasibility["machine_at_preflight"] = {
+        "logical_cpus": os.cpu_count(),
+        "memory_available_bytes": mem,
+        "disk_free_bytes": disk.free,
+        "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
+    }
+    if failure is None and not feasibility["go"]:
+        failure = "conservative heavy-tailed CPU feasibility gate failed"
+        label = "INFEASIBLE_ENVIRONMENT"
+
+    atomic_write_json(evidence / "d030_quarantine.json", quarantine_manifest())
+    run_manifest = {
+        "schema_version": "d034-run-manifest-v1",
+        "created_at": utc_now(),
+        "protocol": {"path": "docs/VNEXT-HIDDEN-PILOT-V1.md"},
+        "freeze_file_sha256": sha256_file(args.freeze_file) if args.freeze_file.exists() else None,
+        "model": {"id": "phi-4-mini-instruct-q4_k_m", "sha256": MODEL_SHA256, "bytes": MODEL_BYTES},
+        "suite": {"eval_sha256": EVAL_SUITE_SHA256, "train_sha256": TRAIN_SUITE_SHA256},
+        "leakage_scan": leakage_scan,
+        "conservative_feasibility": feasibility,
+        "quarantine_binding": True,
+    }
+    atomic_write_json(evidence / "run_manifest.json", run_manifest)
+
+    if label is None:
+        label = "PREFLIGHT_PASS_GENERATION_AUTHORIZED"
+        reason = "all pre-inference gates pass"
+    else:
+        reason = failure or label
+    status = {
+        "schema_version": "d034-run-status-v1",
+        "outcome_label": label,
+        "reason": reason,
+        "generation_started": False,
+        "generation_authorized": label == "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+        "created_at": utc_now(),
+    }
+    atomic_write_json(evidence / "run_status.json", status)
+    summary = incomplete_summary(
+        reason,
+        label
+        if label != "PREFLIGHT_PASS_GENERATION_AUTHORIZED"
+        else "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+    )
+    summary["conservative_feasibility"] = feasibility
+    summary["construct_limitations"] = control_doc["construct_limitations"]
+    atomic_write_json(evidence / "summary.json", summary)
+    operations = {
+        "schema_version": "d034-operations-effort-v1",
+        "preflight_wall_seconds": time.perf_counter() - wall0,
+        "preflight_cpu_seconds": time.process_time() - cpu0,
+        "download": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "bytes": 0},
+        "generation": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "model_calls": 0, "tokens": 0},
+        "scoring_validation_finalization": {"wall_seconds": None, "cpu_seconds": None},
+        "paid_api_usd": 0.0,
+        "gpu_seconds": 0.0,
+        "human_labels": 0,
+        "operator_implementation_effort": "not represented by process time; reported qualitatively in implementation documentation",
+    }
+    atomic_write_json(evidence / "operations_effort.json", operations)
+    atomic_write_json(
+        evidence / "post_preflight_environment.json",
+        {
+            "schema_version": "d034-post-preflight-environment-v1",
+            "created_at": utc_now(),
+            "disk_free_bytes": shutil.disk_usage(ROOT).free,
+            "memory_available_bytes": memory_available(),
+            "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
+            "generation_started": False,
+            "cache_path_exists_at_poststate": cache_path.exists(),
+            "cache_path_bytes_at_poststate": cache_path.stat().st_size
+            if cache_path.exists()
+            else 0,
+        },
+    )
+    anchors = {
+        "schema_version": "d034-evidence-anchors-v1",
+        "created_at": utc_now(),
+        "freeze_object_sha256": sha256_file(evidence / "protocol_freeze.json")
+        if (evidence / "protocol_freeze.json").exists()
+        else None,
+        "chain_heads": {},
+        "anchor_meaning": "procedural checkpoint anchored to the external freeze object; not protection against a motivated pre-anchor operator",
+    }
+    atomic_write_json(evidence / "evidence_anchors.json", anchors)
+    manifest = build_manifest(evidence)
+    atomic_write_json(evidence / "artifact_manifest.json", manifest)
+    supermanifest = {
+        "schema_version": "d034-artifact-supermanifest-v1",
+        "artifact_manifest_sha256": sha256_file(evidence / "artifact_manifest.json"),
+        "evidence_file_count": len(manifest["files"]),
+        "created_at": utc_now(),
+    }
+    atomic_write_json(evidence / "artifact_supermanifest.json", supermanifest)
+    print(
+        json.dumps(
+            {"outcome_label": label, "reason": reason, "feasibility_go": feasibility["go"]},
+            sort_keys=True,
+        )
+    )
+    if label != "PREFLIGHT_PASS_GENERATION_AUTHORIZED":
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -89,6 +89,12 @@ def canonical_sha256_json(value: dict) -> str:
     ).hexdigest()
 
 
+def chained_log_row(sequence: int, previous: str, payload: dict) -> dict:
+    row = {"sequence": sequence, "previous_sha256": previous, "payload": payload}
+    row["row_sha256"] = canonical_sha256_json(row)
+    return row
+
+
 def cacheable(body: dict) -> bool:
     """Only temperature 0 is cached. The first response is the record (D013)."""
     return body.get("temperature") == 0
@@ -164,6 +170,11 @@ def main() -> None:
         help="refuse to start when any cache file exists and is non-empty",
     )
     parser.add_argument(
+        "--hash-chain-log",
+        action="store_true",
+        help="wrap server log rows in a sequence/previous-hash/row-hash chain",
+    )
+    parser.add_argument(
         "--bind-cache-to-serving-config",
         action="store_true",
         help="include the engine/context/thread/seed fingerprint in temperature-0 cache keys",
@@ -208,6 +219,8 @@ def main() -> None:
     cache_config_fingerprint = serving_fingerprint if args.bind_cache_to_serving_config else None
 
     log = args.log.open("a")
+    log_sequence = 0
+    log_previous = "GENESIS"
     cache: dict[str, dict] = {}
     for path in args.cache:
         cache.update(load_cache(path))
@@ -236,6 +249,7 @@ def main() -> None:
                     "serving_config": serving_config,
                     "serving_fingerprint": serving_fingerprint,
                     "cache_bound_to_serving_config": bool(cache_config_fingerprint),
+                    "hash_chain_log": bool(args.hash_chain_log),
                     "models": {
                         model_id: {"path": model_paths[model_id], "sha256": digest}
                         for model_id, digest in digests.items()
@@ -263,6 +277,7 @@ def main() -> None:
             self.wfile.write(out)
 
         def do_POST(self) -> None:  # noqa: N802 (http.server API)
+            nonlocal log_sequence, log_previous
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             model_id = body.get("model")
             llm = models.get(model_id)
@@ -303,22 +318,22 @@ def main() -> None:
                     )
                     cache_out.flush()
                     os.fsync(cache_out.fileno())
-            log.write(
-                json.dumps(
-                    call_log_row(
-                        model_id=model_id,
-                        session=session,
-                        hit=hit,
-                        key=key,
-                        wall_s=time.perf_counter() - wall,
-                        cpu_s=cpu_seconds() - cpu,
-                        usage=response["usage"],
-                        body=body,
-                        threads=args.threads,
-                    )
-                )
-                + "\n"
+            payload = call_log_row(
+                model_id=model_id,
+                session=session,
+                hit=hit,
+                key=key,
+                wall_s=time.perf_counter() - wall,
+                cpu_s=cpu_seconds() - cpu,
+                usage=response["usage"],
+                body=body,
+                threads=args.threads,
             )
+            if args.hash_chain_log:
+                payload = chained_log_row(log_sequence, log_previous, payload)
+                log_sequence += 1
+                log_previous = payload["row_sha256"]
+            log.write(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n")
             log.flush()
             self._send(200, response)
 
