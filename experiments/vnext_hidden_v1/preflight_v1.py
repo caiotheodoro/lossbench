@@ -372,18 +372,89 @@ def main() -> None:
         failure, label = "pinned weights hash/bytes verification failed", "INFEASIBLE_ENVIRONMENT"
 
     freeze_copy = evidence / "protocol_freeze.json"
+    freeze_doc: dict[str, Any] | None = None
+    harness_doc: dict[str, Any] | None = None
     if not args.freeze_file.exists():
-        failure, label = "external protocol freeze file is missing", "INSTRUMENT_INVALID"
+        if failure is None:
+            failure, label = "external protocol freeze file is missing", "INSTRUMENT_INVALID"
     else:
         freeze_copy.write_bytes(args.freeze_file.read_bytes())
+        try:
+            freeze_doc = json.loads(args.freeze_file.read_text())
+        except json.JSONDecodeError:
+            if failure is None:
+                failure, label = "external protocol freeze file is malformed", "INSTRUMENT_INVALID"
     if not args.harness_report.exists():
-        failure, label = "pre-inference harness report is missing", "INSTRUMENT_INVALID"
+        if failure is None:
+            failure, label = "pre-inference harness report is missing", "INSTRUMENT_INVALID"
     else:
         (evidence / "preinference_harness.json").write_bytes(args.harness_report.read_bytes())
+        try:
+            harness_doc = json.loads(args.harness_report.read_text())
+        except json.JSONDecodeError:
+            if failure is None:
+                failure, label = "pre-inference harness report is malformed", "INSTRUMENT_INVALID"
     if not args.mock_test_log.exists():
-        failure, label = "pre-inference mock-test log is missing", "INSTRUMENT_INVALID"
+        if failure is None:
+            failure, label = "pre-inference mock-test log is missing", "INSTRUMENT_INVALID"
     else:
         (evidence / "mock_tests.log").write_bytes(args.mock_test_log.read_bytes())
+
+    if failure is None:
+        freeze_problems = []
+        if freeze_doc is None:
+            freeze_problems.append("freeze JSON unavailable")
+        else:
+            try:
+                current_head = subprocess.check_output(
+                    ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+                ).strip()
+            except (FileNotFoundError, subprocess.CalledProcessError):
+                current_head = ""
+            if freeze_doc.get("freeze_valid") is not True:
+                freeze_problems.append("freeze_valid is not true")
+            if freeze_doc.get("freeze_commit") != current_head:
+                freeze_problems.append("freeze commit does not equal current HEAD")
+            if freeze_doc.get("clean_tree_at_freeze_write") is not True:
+                freeze_problems.append("freeze tree was not clean")
+            if freeze_doc.get("missing_harness_files"):
+                freeze_problems.append("freeze harness files are missing")
+            protocol_sha = sha256_file(ROOT / "docs" / "VNEXT-HIDDEN-PILOT-V1.md")
+            if freeze_doc.get("root_of_trust", {}).get("protocol_sha256") != protocol_sha:
+                freeze_problems.append("protocol hash mismatch")
+            for relative, expected in freeze_doc.get("harness_files", {}).items():
+                path = ROOT / relative
+                if (
+                    not path.exists()
+                    or sha256_file(path) != expected.get("sha256")
+                    or path.stat().st_size != expected.get("bytes")
+                ):
+                    freeze_problems.append(f"harness file mismatch: {relative}")
+            if freeze_doc.get("mock_test_report", {}).get("sha256") != sha256_file(
+                args.harness_report
+            ):
+                freeze_problems.append("freeze does not bind the supplied mock-test report")
+        if harness_doc is None:
+            freeze_problems.append("harness report JSON unavailable")
+        else:
+            if harness_doc.get("pass") is not True:
+                freeze_problems.append("mock-only harness report did not pass")
+            if harness_doc.get("mock_only") is not True:
+                freeze_problems.append("harness report is not marked mock-only")
+            if harness_doc.get("model_inference") != 0:
+                freeze_problems.append("harness report model inference count is nonzero")
+            if harness_doc.get("exit_code") != 0:
+                freeze_problems.append("mock test command exit code is nonzero")
+            if harness_doc.get("mutation_gates", {}).get("pass") is not True:
+                freeze_problems.append("mutation gates did not pass")
+            if args.mock_test_log.exists() and harness_doc.get("log_sha256") != sha256_file(
+                args.mock_test_log
+            ):
+                freeze_problems.append("mock-test log hash mismatch")
+        if args.mock_test_log.exists() and args.mock_test_log.stat().st_size == 0:
+            freeze_problems.append("mock-test log is empty")
+        if freeze_problems:
+            failure, label = "; ".join(freeze_problems), "INSTRUMENT_INVALID"
 
     train, _by_seed, eval_tasks = hidden_suites()
     integrity = suite_integrity(train, eval_tasks)

@@ -50,6 +50,17 @@ def main() -> None:
             files[name] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
         else:
             missing.append(name)
+    try:
+        mock_report = json.loads(args.mock_test_report.read_text())
+    except (OSError, json.JSONDecodeError):
+        mock_report = {}
+    mock_report_valid = (
+        mock_report.get("pass") is True
+        and mock_report.get("mock_only") is True
+        and mock_report.get("model_inference") == 0
+        and mock_report.get("exit_code") == 0
+        and mock_report.get("mutation_gates", {}).get("pass") is True
+    )
     freeze = {
         "schema_version": "d034-protocol-freeze-v1",
         "created_at": utc_now(),
@@ -75,10 +86,11 @@ def main() -> None:
             "path": str(args.mock_test_report),
             "sha256": sha256_file(args.mock_test_report),
             "bytes": args.mock_test_report.stat().st_size,
+            "pass_validated": mock_report_valid,
         },
         "quarantine_binding": True,
     }
-    if missing or status:
+    if missing or status or not mock_report_valid:
         freeze["freeze_valid"] = False
     else:
         freeze["freeze_valid"] = True

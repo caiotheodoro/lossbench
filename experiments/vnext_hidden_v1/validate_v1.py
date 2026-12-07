@@ -143,6 +143,23 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         None,
     )
     check("quarantine_binding", load("d030_quarantine.json").get("binding_rule") is not None, None)
+    harness = load("preinference_harness.json")
+    check(
+        "preinference_harness_proof",
+        harness.get("pass") is True
+        and harness.get("mock_only") is True
+        and harness.get("model_inference") == 0
+        and harness.get("exit_code") == 0
+        and harness.get("mutation_gates", {}).get("pass") is True
+        and harness.get("log_sha256") == sha256_file(evidence / "mock_tests.log")
+        and freeze.get("mock_test_report", {}).get("sha256") == sha256_file(evidence / "preinference_harness.json"),
+        {
+            "pass": harness.get("pass"),
+            "exit_code": harness.get("exit_code"),
+            "freeze_binds_report": freeze.get("mock_test_report", {}).get("sha256")
+            == sha256_file(evidence / "preinference_harness.json"),
+        },
+    )
 
     controls = load("control_vectors.json")
     check(

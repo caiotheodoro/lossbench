@@ -158,20 +158,31 @@ def _manifest(evidence: Path) -> None:
 def _base_files(evidence: Path) -> None:
     evidence.mkdir(parents=True)
     protocol = sha256_file(REPO / "docs" / "VNEXT-HIDDEN-PILOT-V1.md")
+    (evidence / "mock_tests.log").write_text("mock log\n")
+    _write(
+        evidence / "preinference_harness.json",
+        {
+            "pass": True,
+            "mock_only": True,
+            "model_inference": 0,
+            "exit_code": 0,
+            "mutation_gates": {"pass": True},
+            "log_sha256": sha256_file(evidence / "mock_tests.log"),
+        },
+    )
     _write(
         evidence / "protocol_freeze.json",
         {
             "freeze_valid": True,
             "freeze_commit": "mock",
             "root_of_trust": {"protocol_sha256": protocol},
+            "mock_test_report": {"sha256": sha256_file(evidence / "preinference_harness.json")},
         },
     )
     _write(evidence / "predownload_environment.json", {"gate_pass": True})
     _write(
         evidence / "preuse_weights_verification.json", {"sha256_matches": True, "bytes_match": True}
     )
-    _write(evidence / "preinference_harness.json", {"pass": True})
-    (evidence / "mock_tests.log").write_text("mock log\n")
     _write(evidence / "download_poststate.json", {"post_state_gate_pass": True})
     _write(evidence / "post_preflight_environment.json", {"generation_started": False})
     _write(
