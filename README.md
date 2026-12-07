@@ -189,6 +189,20 @@ fail closed on the disclosed CPU-cap exceedance while confirming terminal-row-aw
 artifact integrity. See C19 in `docs/CLAIMS.md` and
 `experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.md`.
 
+The amended D034 successor was then frozen with stronger non-oracle comparator,
+exact output/calibration semantics, opaque permuted generation rows, binding
+D030 quarantine, independent read-only validation, artifact mutation gates, and
+conservative heavy-tailed CPU accounting. Its first governed execution ended
+before generation as **`INFEASIBLE_ENVIRONMENT`**: the registered conservative
+screen requires 110,149.48775 generation CPU-seconds against the 100,800-second
+hard cap, so the driver never authorized health, evaluation, or repeat calls.
+Weights/hash, tokenizer context, comparator, conformance, blinding, cache, and
+validation gates all passed; the sealed independent validation bundle passes all
+checks. This is exact negative feasibility and harness evidence only. It is not
+a model capability or incapacity result, not comparator separation, and not H1
+or external-validity evidence. See C20 in `docs/CLAIMS.md` and
+`experiments/vnext_hidden_v1/README.md`.
+
 ## License
 
 Apache 2.0. See `LICENSE`.

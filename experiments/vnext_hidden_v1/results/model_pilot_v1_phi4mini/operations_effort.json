@@ -1,0 +1,24 @@
+{
+  "download": {
+    "bytes": 0,
+    "cpu_seconds": 0.0,
+    "wall_seconds": 0.0
+  },
+  "generation": {
+    "cpu_seconds": 0.0,
+    "model_calls": 0,
+    "tokens": 0,
+    "wall_seconds": 0.0
+  },
+  "gpu_seconds": 0.0,
+  "human_labels": 0,
+  "operator_implementation_effort": "not represented by process time; reported qualitatively in implementation documentation",
+  "paid_api_usd": 0.0,
+  "preflight_cpu_seconds": 15.800866875,
+  "preflight_wall_seconds": 15.88130641495809,
+  "schema_version": "d034-operations-effort-v1",
+  "scoring_validation_finalization": {
+    "cpu_seconds": null,
+    "wall_seconds": null
+  }
+}

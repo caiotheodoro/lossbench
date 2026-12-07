@@ -1,0 +1,191 @@
+{
+  "checks": {
+    "artifact_manifest_hashes": {
+      "detail": [],
+      "pass": true
+    },
+    "artifact_supermanifest": {
+      "detail": null,
+      "pass": true
+    },
+    "audit_verifier_agreement": {
+      "detail": {
+        "agree": 600,
+        "disagree": 0,
+        "mismatch_positions": []
+      },
+      "pass": true
+    },
+    "cache_prestate": {
+      "detail": {
+        "bytes": 0,
+        "cache_path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/phi_v1.cache.jsonl",
+        "created_at": "2026-12-07T18:39:50Z",
+        "directory_listing_sha256": "4920d378e9360d1eb35bd54bdb1de048ef178b4299393b93fb5fe0355646f7da",
+        "eval_cache_enabled": true,
+        "exists": false,
+        "pass": true,
+        "repeat_cache_enabled": false,
+        "schema_version": "d034-cache-prestate-v1"
+      },
+      "pass": true
+    },
+    "comparator_counts": {
+      "detail": {
+        "consensus_amount_only": 360,
+        "consensus_no_amend": 300,
+        "evidence_oracle": 600,
+        "explicit_lookup": 172,
+        "modal_constant": 60,
+        "naive_latest": 318,
+        "schema_only": 0
+      },
+      "pass": true
+    },
+    "conformance": {
+      "detail": null,
+      "pass": true
+    },
+    "context_contract": {
+      "detail": {
+        "failing_tasks": 0,
+        "witness": {
+          "exact_sha256": [
+            "a69ecfbcbfe20859b3489adde48ebacff52627cd0e793ea8fde60b2aa2ac33f6",
+            "3bdb78d445be640c70f573038015765f1d250571cb705fac0fd25262be6b9469"
+          ],
+          "limit_each": 56,
+          "pass": true,
+          "token_counts": [
+            46,
+            39
+          ]
+        }
+      },
+      "pass": true
+    },
+    "fallback_label": {
+      "detail": {
+        "created_at": "2026-12-07T18:39:55Z",
+        "generation_authorized": false,
+        "generation_started": false,
+        "outcome_label": "INFEASIBLE_ENVIRONMENT",
+        "reason": "conservative heavy-tailed CPU feasibility gate failed",
+        "schema_version": "d034-run-status-v1"
+      },
+      "pass": true
+    },
+    "feasibility_accounting": {
+      "detail": {
+        "adverse_load_uplift_fraction": 0.1,
+        "base_all_cap_stress_cpu_seconds": 99039.0225,
+        "base_margin_cpu_seconds": 1760.9774999999936,
+        "conservative_generation_cpu_seconds": 110149.48775000003,
+        "conservative_margin_cpu_seconds": -9349.48775000003,
+        "generation_cpu_cap_seconds": 100800.0,
+        "go": false,
+        "interpretation": "This is a fail-closed budgeting screen, not a statistical upper bound. Heavy-tailed shared-machine cost cannot be bounded from the D030 operational sample.",
+        "max_positive_cpu_residual_seconds": 170.879,
+        "method": "all-64-token mean-cost stress plus registered 10% sustained adverse-load uplift, seven maximum-positive-residual tail rows, and model-load accounting allowance",
+        "model_load_accounting_allowance_cpu_seconds": 10.41,
+        "tail_allowance_cpu_seconds": 1196.153,
+        "tail_rows_at_one_percent": 7
+      },
+      "pass": true
+    },
+    "freeze_file_crosslink": {
+      "detail": null,
+      "pass": true
+    },
+    "freeze_root": {
+      "detail": {
+        "freeze_commit": "eed3b89f241624923fef23c8dda05c5e62d86a70"
+      },
+      "pass": true
+    },
+    "generation_input_blinding_schema": {
+      "detail": null,
+      "pass": true
+    },
+    "generation_input_regenerates": {
+      "detail": null,
+      "pass": true
+    },
+    "generation_input_value_scan": {
+      "detail": {
+        "forbidden_value_substrings": [
+          "hidden_reconciliation_v0",
+          "clean_no_amendment",
+          "valid_amount_amendment",
+          "valid_amount_amendment_applied",
+          "valid_beneficiary_amendment",
+          "valid_date_amendment",
+          "decoy_amount_only",
+          "unsupported_conflict",
+          "duplicate_booking",
+          "noisy_amount_witness",
+          "beneficiary_hard_hold"
+        ],
+        "generation_input_sha256_rows": "87873c761bc65e2dce3de6b6b15f396e360e26af3ca539722696b55a885dd8b9",
+        "keys_pass": true,
+        "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation. Decimal substrings inside opaque hexadecimal ids are coincidence, not semantic encoding, so the value scan targets semantic task/scenario strings rather than digits.",
+        "position_mapping_sha256_not_shipped_to_driver": "3225450fd971872b4778ef8c9bf44322f3376328ec9c034a1c04f7ae85798d0c",
+        "value_scan_pass": true
+      },
+      "pass": true
+    },
+    "no_model_evidence_files": {
+      "detail": null,
+      "pass": true
+    },
+    "opaque_ids_do_not_encode_position": {
+      "detail": {
+        "note": "procedural blinding; prompts themselves remain visible evidence"
+      },
+      "pass": true
+    },
+    "preinference_harness_proof": {
+      "detail": {
+        "exit_code": 0,
+        "freeze_binds_report": true,
+        "pass": true
+      },
+      "pass": true
+    },
+    "quarantine_binding": {
+      "detail": null,
+      "pass": true
+    },
+    "required_files": {
+      "detail": {
+        "missing": []
+      },
+      "pass": true
+    },
+    "unexpected_files": {
+      "detail": {
+        "unexpected": []
+      },
+      "pass": true
+    },
+    "validator_read_only": {
+      "detail": {
+        "before_after_changed": []
+      },
+      "pass": true
+    }
+  },
+  "cost": {
+    "model_calls": 0,
+    "validation_cpu_seconds": 0.8032038639999999,
+    "validation_wall_seconds": 0.8105952640762553
+  },
+  "crosslink": {
+    "artifact_supermanifest_sha256": "be410e6061f27244475f9e1e9e85065a49bc0b710d8a77b6daf97e7339c59cf5"
+  },
+  "evidence_directory": "/home/ubuntu/repos/lossbench/experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini",
+  "evidence_supermanifest_sha256": "be410e6061f27244475f9e1e9e85065a49bc0b710d8a77b6daf97e7339c59cf5",
+  "limitations": "independent implementation audit, not independent human truth; hash chains are anchored procedural tamper evidence, not cryptographic protection against a motivated pre-anchor operator",
+  "pass": true,
+  "schema_version": "d034-validation-report-v1"
+}

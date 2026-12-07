@@ -1,0 +1,11 @@
+{
+  "bytes": 2491874688,
+  "bytes_match": true,
+  "created_at": "2026-12-07T18:39:39Z",
+  "download_performed": false,
+  "exists": true,
+  "path": "experiments/vnext_hidden/weights/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+  "schema_version": "d034-preuse-weights-verification-v1",
+  "sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+  "sha256_matches": true
+}

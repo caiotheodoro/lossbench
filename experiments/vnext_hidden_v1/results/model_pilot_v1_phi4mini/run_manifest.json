@@ -1,0 +1,59 @@
+{
+  "conservative_feasibility": {
+    "adverse_load_uplift_fraction": 0.1,
+    "base_all_cap_stress_cpu_seconds": 99039.0225,
+    "base_margin_cpu_seconds": 1760.9774999999936,
+    "conservative_generation_cpu_seconds": 110149.48775000003,
+    "conservative_margin_cpu_seconds": -9349.48775000003,
+    "generation_cpu_cap_seconds": 100800.0,
+    "go": false,
+    "interpretation": "This is a fail-closed budgeting screen, not a statistical upper bound. Heavy-tailed shared-machine cost cannot be bounded from the D030 operational sample.",
+    "machine_at_preflight": {
+      "disk_free_bytes": 10851753984,
+      "loadavg_1m": 1.09619140625,
+      "logical_cpus": 8,
+      "memory_available_bytes": 25113264128
+    },
+    "max_positive_cpu_residual_seconds": 170.879,
+    "method": "all-64-token mean-cost stress plus registered 10% sustained adverse-load uplift, seven maximum-positive-residual tail rows, and model-load accounting allowance",
+    "model_load_accounting_allowance_cpu_seconds": 10.41,
+    "tail_allowance_cpu_seconds": 1196.153,
+    "tail_rows_at_one_percent": 7
+  },
+  "created_at": "2026-12-07T18:39:55Z",
+  "freeze_file_sha256": "b84b21a5b9f1110a92777f66df6f17472ea0ce8c31b8a73b242aba0b2ddaafc3",
+  "leakage_scan": {
+    "forbidden_value_substrings": [
+      "hidden_reconciliation_v0",
+      "clean_no_amendment",
+      "valid_amount_amendment",
+      "valid_amount_amendment_applied",
+      "valid_beneficiary_amendment",
+      "valid_date_amendment",
+      "decoy_amount_only",
+      "unsupported_conflict",
+      "duplicate_booking",
+      "noisy_amount_witness",
+      "beneficiary_hard_hold"
+    ],
+    "generation_input_sha256_rows": "87873c761bc65e2dce3de6b6b15f396e360e26af3ca539722696b55a885dd8b9",
+    "keys_pass": true,
+    "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation. Decimal substrings inside opaque hexadecimal ids are coincidence, not semantic encoding, so the value scan targets semantic task/scenario strings rather than digits.",
+    "position_mapping_sha256_not_shipped_to_driver": "3225450fd971872b4778ef8c9bf44322f3376328ec9c034a1c04f7ae85798d0c",
+    "value_scan_pass": true
+  },
+  "model": {
+    "bytes": 2491874688,
+    "id": "phi-4-mini-instruct-q4_k_m",
+    "sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+  },
+  "protocol": {
+    "path": "docs/VNEXT-HIDDEN-PILOT-V1.md"
+  },
+  "quarantine_binding": true,
+  "schema_version": "d034-run-manifest-v1",
+  "suite": {
+    "eval_sha256": "94d2d903f91dcad2962668218efaaf5ccb56bdbe53e3156fa5ac70c30c2ed8e3",
+    "train_sha256": "d55199f36610a2bd741a7270e80d13e24dfec1e9e67001b650b6c4bce9c7aefc"
+  }
+}

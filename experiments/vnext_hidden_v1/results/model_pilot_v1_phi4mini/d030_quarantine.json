@@ -1,0 +1,56 @@
+{
+  "attestation": "D034 mock completions are synthetic and are not paraphrases of D030 outputs.",
+  "binding_rule": "D030 completion text, correctness, lenient parses, finish reasons, output-content diagnostics, and content-adjacent diagnostics may not be inspected or used for D034 design, implementation, debugging, mock fixtures, cap selection, parser selection, or comparator tuning. Only pre-enumerated operational counts/timings/token totals are allowed.",
+  "created_at": "2026-12-07T18:39:55Z",
+  "files": [
+    {
+      "bytes": 351351,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_eval.jsonl",
+      "sha256": "963ee060f09ab57e9641f77e4afcc4366e5e845e9c0156474660955a92594dc6"
+    },
+    {
+      "bytes": 1859,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_health.jsonl",
+      "sha256": "8413c6f760000b148a4ea7a33cd97885535f34684837f01c54ea0fae9cb9ad4d"
+    },
+    {
+      "bytes": null,
+      "exists": false,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_repeat.jsonl",
+      "sha256": null
+    },
+    {
+      "bytes": 352990,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/phi.cache.jsonl",
+      "sha256": "f930cc4da4eb030ad5f89aa16b62b898397bbaf45bc72be533f73cfbbd9822ca"
+    },
+    {
+      "bytes": 994,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/cap_crossing_row.json",
+      "sha256": "d575d11d5b23df04769381c43a9e392a8dea10f2afe935dffaad404d5fd18672"
+    },
+    {
+      "bytes": 8547,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validation.json",
+      "sha256": "f6904bda5f7a52f56d1e48b7b89f808115cf09a7eccff5e611eb38b98c8d333f"
+    },
+    {
+      "bytes": 1469,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.md",
+      "sha256": "6c198b29c2df010f85f2263fef80482c1872f9bab3d13bd8dbdb1a059e26a7e6"
+    },
+    {
+      "bytes": 346,
+      "exists": true,
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.json",
+      "sha256": "9f1ec20d65d179f7d49e207e21dd48770d3c379faaa93ff28eb3d9b68811afcf"
+    }
+  ],
+  "schema_version": "d030-quarantine-v1"
+}

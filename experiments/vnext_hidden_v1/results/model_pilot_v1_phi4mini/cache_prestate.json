@@ -1,0 +1,11 @@
+{
+  "bytes": 0,
+  "cache_path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/phi_v1.cache.jsonl",
+  "created_at": "2026-12-07T18:39:50Z",
+  "directory_listing_sha256": "4920d378e9360d1eb35bd54bdb1de048ef178b4299393b93fb5fe0355646f7da",
+  "eval_cache_enabled": true,
+  "exists": false,
+  "pass": true,
+  "repeat_cache_enabled": false,
+  "schema_version": "d034-cache-prestate-v1"
+}
