@@ -8,11 +8,23 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from experiments.vnext_hidden import render_pilot_card, score_pilot, validate_pilot  # noqa: E402
+from experiments.vnext_hidden import (  # noqa: E402
+    fetch_phi,
+    render_pilot_card,
+    score_pilot,
+    validate_pilot,
+)
+from experiments.vnext_hidden.incomplete_forensics import (  # noqa: E402
+    audit_incomplete_artifact,
+    build_incomplete_cost_block,
+)
 from lossbench.vnext.hidden_state import (  # noqa: E402
     answer_from_evidence,
     generate_hidden_suite,
@@ -66,6 +78,16 @@ def test_fixed_artifact_label_gates_are_absolute_and_repeat_sensitive():
     )
     below = dict(base, differences_count={"explicit_lookup": 228, "naive_latest": -57})
     assert outcome_label(**below, repeat_correctness_changed=0) == "BELOW_COMPARATOR_FIXED_ARTIFACT"
+    absolute_gate_failure_both_margins_pass = dict(
+        base,
+        strict_correct_count=374,
+        strict_parseable_correct=374,
+        differences_count={"explicit_lookup": 57, "naive_latest": 57},
+    )
+    assert (
+        outcome_label(**absolute_gate_failure_both_margins_pass, repeat_correctness_changed=0)
+        == "SEPARATION_NOT_OBSERVED_FIXED_ARTIFACT"
+    )
 
 
 def _mock_suites(monkeypatch):
@@ -198,6 +220,11 @@ def test_score_once_and_render_card_on_mock_positive_artifact(tmp_path, monkeypa
     assert summary["format"]["strict_correct_count"] == 400
     assert summary["repeat_audit"]["correctness_changed"] == 0
     assert summary["endpoints"]["naive_latest"]["difference_count"] == 82
+    assert summary["power_table_planning_only"]["table"]["n_tasks"] == 600
+    assert (
+        summary["format"]["lenient_outcome_label_recompute"]["label"]
+        == "FIXED_SUITE_COMPARATOR_SEPARATION_STABLE"
+    )
     card, machine = render_pilot_card.render(out)
     text = card.read_text()
     assert "FIXED_SUITE_COMPARATOR_SEPARATION_STABLE" in text
@@ -206,7 +233,144 @@ def test_score_once_and_render_card_on_mock_positive_artifact(tmp_path, monkeypa
     )
 
 
+def test_format_limited_includes_lenient_label_change_trigger(tmp_path, monkeypatch):
+    tasks, manifest_dir, out, eval_rows, _repeat_rows, _health_rows = _build_complete_mock_artifact(
+        tmp_path, monkeypatch
+    )
+    for position in range(374, 400):
+        eval_rows[position]["text"] = "{}"
+    write_jsonl(out / "completions_eval.jsonl", eval_rows)
+    answer = answer_from_evidence(tasks[0].initial_state)
+    monkeypatch.setattr(score_pilot, "parse_outcome", lambda _text: dict(answer))
+    summary = score_pilot.score(manifest_dir, out)
+    assert summary["primary_outcome_label"] == "EXPLICIT_LOOKUP_SEPARATION_ONLY"
+    recompute = summary["format"]["lenient_outcome_label_recompute"]
+    assert recompute["label"] == "FIXED_SUITE_COMPARATOR_SEPARATION_STABLE"
+    assert recompute["would_change_primary_label"] is True
+    assert summary["format_modifier"] == "FORMAT_LIMITED"
+    assert summary["outcome_label"] == "EXPLICIT_LOOKUP_SEPARATION_ONLY+FORMAT_LIMITED"
+
+
 def test_incomplete_artifact_validates_as_honest_no_evidence(tmp_path, monkeypatch):
+    out = tmp_path / "incomplete"
+    out.mkdir()
+    protocol_sha = sha256_file(REPO / "docs" / "VNEXT-HIDDEN-PILOT.md")
+    committed_manifest = json.loads(
+        (
+            REPO
+            / "experiments"
+            / "vnext_hidden"
+            / "results"
+            / "model_pilot_v0_phi4mini"
+            / "run_manifest.json"
+        ).read_text()
+    )
+    (out / "run_manifest.json").write_text(
+        json.dumps(
+            {
+                "protocol": {"sha256": protocol_sha},
+                "generator": {"eval_suite_sha256": EVAL_SUITE_SHA256},
+                "code_provenance": committed_manifest["code_provenance"],
+            }
+        )
+    )
+    cost = build_incomplete_cost_block(
+        out, recording_wall_seconds=0.001, recording_cpu_seconds=0.001
+    )
+    (out / "summary.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "vnext-hidden-pilot-summary-v1.0",
+                "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+                "accuracy_scored": False,
+                "failure_interpretation": "synthetic stop-rule test",
+                "cost": cost,
+            }
+        )
+    )
+    (out / "run_status.json").write_text(
+        json.dumps(
+            {
+                "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+                "no_resume": True,
+                "server_cpu_seconds_observed": 0.0,
+            }
+        )
+    )
+    (out / "predownload_disk_provenance.json").write_text(
+        json.dumps({"direct_measurement_available": False, "unrecoverable_post_hoc": True})
+    )
+    (out / "preinference_mock_test_provenance.json").write_text(
+        json.dumps({"direct_log_available": False, "unrecoverable_post_hoc": True})
+    )
+    monkeypatch.setattr(sys, "argv", ["validate_pilot.py", str(out), "--require-zero-model-calls"])
+    validate_pilot.main()
+    validation = json.loads((out / "validation.json").read_text())
+    assert validation["pass"] is True
+    card, _machine = render_pilot_card.render(out)
+    assert "No accuracy claim" in card.read_text()
+
+
+def test_fetch_phi_writes_direct_predownload_disk_artifact_and_stops(tmp_path, monkeypatch):
+    out = tmp_path / "weights.gguf"
+    record = tmp_path / "download_phi.json"
+    monkeypatch.setattr(
+        fetch_phi.shutil,
+        "disk_usage",
+        lambda _path: SimpleNamespace(total=100, used=99, free=1),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["fetch_phi.py", "--out", str(out), "--record", str(record)],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        fetch_phi.main()
+    assert excinfo.value.code == 1
+    predownload = json.loads((tmp_path / "download_phi_predownload_disk.json").read_text())
+    assert predownload["free_bytes"] == 1
+    assert predownload["gate_pass"] is False
+    download = json.loads(record.read_text())
+    assert download["error"] == "pre-download disk gate failed"
+    assert not out.exists()
+
+
+def test_committed_d030_audit_classifies_terminal_row_and_cpu_deviation():
+    artifact = REPO / "experiments" / "vnext_hidden" / "results" / "model_pilot_v0_phi4mini"
+    result = audit_incomplete_artifact(artifact, REPO)
+    assert result["counts"]["eval_rows"] == 402
+    assert result["counts"]["server_rows"] == 406
+    assert result["counts"]["terminal_unmirrored_rows"] == 1
+    assert result["checks"]["server_log_order_terminal_aware"]["pass"] is True
+    assert result["artifact_integrity_pass"] is True
+    assert result["protocol_exact_pass"] is False
+    assert result["pass"] is False
+    summary = json.loads((artifact / "summary.json").read_text())
+    assert summary["outcome_label"] == "INCOMPLETE_NO_MODEL_EVIDENCE"
+    assert summary["accuracy_scored"] is False
+    assert "endpoints" not in summary
+    assert "format" not in summary
+    assert not (artifact / "task_outcomes.jsonl").exists()
+    cpu = result["checks"]["generation_cpu_cap_exact"]["detail"]
+    assert cpu["observed_cpu_seconds"] == 41457.790000000015
+    assert cpu["cpu_seconds_over_cap"] == 57.790000000015425
+
+
+def test_committed_card_discloses_audit_failure_and_terminal_row_exactly():
+    artifact = REPO / "experiments" / "vnext_hidden" / "results" / "model_pilot_v0_phi4mini"
+    text = (artifact / "pilot_card.md").read_text()
+    assert "Supplementary operational audit pass: `False`" in text
+    assert "Audit artifact integrity / protocol exactness: `True` / `False`" in text
+    assert "57.790000000015425" in text
+    assert "suite position `402`" in text
+    assert "never scored" in text
+    machine = json.loads((artifact / "pilot_card.json").read_text())
+    assert machine["outcome_label"] == "INCOMPLETE_NO_MODEL_EVIDENCE"
+    assert machine["operational_audit_pass"] is False
+    assert machine["cpu_seconds_over_cap"] == 57.790000000015425
+
+
+def test_eval_complete_repeat_incomplete_is_registered_incomplete(tmp_path, monkeypatch):
     out = tmp_path / "incomplete"
     out.mkdir()
     (out / "run_manifest.json").write_text(json.dumps({"protocol": {"sha256": "x"}}))
@@ -216,20 +380,27 @@ def test_incomplete_artifact_validates_as_honest_no_evidence(tmp_path, monkeypat
                 "schema_version": "vnext-hidden-pilot-summary-v1.0",
                 "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
                 "accuracy_scored": False,
-                "failure_interpretation": "synthetic stop-rule test",
+                "failure_interpretation": "synthetic repeat interruption",
             }
         )
     )
     (out / "run_status.json").write_text(
-        json.dumps({"outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE"})
+        json.dumps({"outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE", "no_resume": True})
     )
-    write_jsonl(out / "completions_eval.jsonl", [{"suite_position": 0}])
+    write_jsonl(out / "completions_eval.jsonl", [{"suite_position": i} for i in range(600)])
+    forensic_pass = {
+        "checks": {},
+        "artifact_integrity_pass": True,
+        "protocol_exact_pass": True,
+        "protocol_deviations": [],
+        "counts": {"eval_rows": 600, "repeat_rows": 0},
+    }
+    monkeypatch.setattr(validate_pilot, "audit_incomplete_artifact", lambda *_args: forensic_pass)
     monkeypatch.setattr(sys, "argv", ["validate_pilot.py", str(out), "--require-zero-model-calls"])
     validate_pilot.main()
     validation = json.loads((out / "validation.json").read_text())
+    assert validation["checks"]["incomplete_not_scored"]["pass"] is True
     assert validation["pass"] is True
-    card, _machine = render_pilot_card.render(out)
-    assert "No accuracy claim" in card.read_text()
 
 
 def test_mock_artifact_passes_repeat_and_cache_interlock_validation(tmp_path, monkeypatch):

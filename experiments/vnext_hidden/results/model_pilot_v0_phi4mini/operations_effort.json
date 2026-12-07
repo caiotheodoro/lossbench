@@ -1,6 +1,10 @@
 {
-  "artifact_bytes_excluding_weights_and_python_environment": 3934020,
+  "artifact_bytes_excluding_weights_and_python_environment": 3961023,
   "artifact_file_bytes_excluding_weights_and_python_environment": [
+    {
+      "bytes": 994,
+      "file": "cap_crossing_row.json"
+    },
     {
       "bytes": 351351,
       "file": "completions_eval.jsonl"
@@ -8,6 +12,18 @@
     {
       "bytes": 1859,
       "file": "completions_health.jsonl"
+    },
+    {
+      "bytes": 787,
+      "file": "corrective_mock_tests.json"
+    },
+    {
+      "bytes": 80,
+      "file": "corrective_mock_tests.log"
+    },
+    {
+      "bytes": 1463,
+      "file": "corrective_provenance.json"
     },
     {
       "bytes": 588,
@@ -26,7 +42,7 @@
       "file": "eval_server_launch.json"
     },
     {
-      "bytes": 6041,
+      "bytes": 6461,
       "file": "final_checks.json"
     },
     {
@@ -38,11 +54,11 @@
       "file": "finalize_done.json"
     },
     {
-      "bytes": 2338,
+      "bytes": 8478,
       "file": "operational_audit.json"
     },
     {
-      "bytes": 7142,
+      "bytes": 10586,
       "file": "operations_effort.json"
     },
     {
@@ -54,16 +70,20 @@
       "file": "phi.cache.jsonl"
     },
     {
-      "bytes": 159,
+      "bytes": 346,
       "file": "pilot_card.json"
     },
     {
-      "bytes": 563,
+      "bytes": 1469,
       "file": "pilot_card.md"
     },
     {
       "bytes": 2849465,
       "file": "pilot_tasks.jsonl"
+    },
+    {
+      "bytes": 774,
+      "file": "predownload_disk_provenance.json"
     },
     {
       "bytes": 0,
@@ -76,6 +96,10 @@
     {
       "bytes": 187357,
       "file": "preflight.json"
+    },
+    {
+      "bytes": 848,
+      "file": "preinference_mock_test_provenance.json"
     },
     {
       "bytes": 50,
@@ -106,7 +130,7 @@
       "file": "server_calls.jsonl"
     },
     {
-      "bytes": 566,
+      "bytes": 3540,
       "file": "summary.json"
     },
     {
@@ -118,7 +142,7 @@
       "file": "validate.stdout.stderr"
     },
     {
-      "bytes": 561,
+      "bytes": 8547,
       "file": "validation.json"
     }
   ],
@@ -142,9 +166,9 @@
   },
   "final_checks": {
     "check_count": 8,
-    "cpu_seconds_children": 429.8,
+    "cpu_seconds_children": 467.26,
     "pass": false,
-    "wall_seconds": 374.91401413292624
+    "wall_seconds": 408.1287454540143
   },
   "generation": {
     "all_server_rows": {
@@ -225,8 +249,8 @@
   "method": "computed replay-only from committed raw logs/artifacts; call wall sums exclude inter-request gaps and are reported beside driver elapsed wall where present",
   "operations_effort_computation": {
     "child_cpu_seconds": 0.0,
-    "process_cpu_seconds": 0.08000000000000007,
-    "wall_seconds": 0.08396684401668608
+    "process_cpu_seconds": 0.06000000000000005,
+    "wall_seconds": 0.07109927397686988
   },
   "orchestrator": {
     "watcher_cpu_seconds": 0.129997268,
@@ -239,12 +263,101 @@
     "wall_seconds": 31.588030758081004
   },
   "recording_or_scoring": {
+    "cache_hit": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0,
+      "prompt_tokens": 0,
+      "status": "measured_from_server_rows",
+      "wall_seconds": 0
+    },
+    "cost_block_correction": {
+      "accuracy_scored": false,
+      "raw_evidence_bytes_altered": false,
+      "status": "post-outcome corrective reconstruction from raw operational artifacts",
+      "validation_cost_semantics": "validation subtotal is copied from the validation.json present when this corrective block was written; later corrective revalidation cost is separate"
+    },
+    "cost_block_schema_version": "vnext-hidden-incomplete-cost-v1.1",
+    "download": {
+      "bytes": 2491874688,
+      "bytes_status": "exact weights bytes written or read",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 10.209307036,
+      "prompt_tokens": 0,
+      "status": "downloaded",
+      "wall_seconds": 15.2074987241067
+    },
+    "eval": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 403,
+      "completion_tokens": 17606,
+      "cpu_seconds": 41250.71000000001,
+      "mirrored_completion_rows": 402,
+      "prompt_tokens": 466038,
+      "status": "measured_from_server_completion_rows",
+      "terminal_unmirrored_server_rows": 1,
+      "terminal_unmirrored_suite_positions": [
+        402
+      ],
+      "wall_seconds": 11417.206100000001
+    },
     "gpu_seconds": 0.0,
+    "health": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 3,
+      "completion_tokens": 37,
+      "cpu_seconds": 207.07999999999998,
+      "prompt_tokens": 69,
+      "status": "measured_from_completion_rows",
+      "wall_seconds": 145.9261
+    },
     "human_labels": 0,
-    "model_inference_calls": null,
+    "model_inference_calls": 406,
     "paid_api_usd": 0.0,
     "recording_cpu_seconds": 0.0003330429999999218,
-    "recording_wall_seconds": 0.000636586919426918
+    "recording_wall_seconds": 0.000636586919426918,
+    "repeat": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0,
+      "prompt_tokens": 0,
+      "status": "not_started_or_no_completion_rows",
+      "wall_seconds": 0
+    },
+    "scoring": {
+      "bytes": 0,
+      "bytes_status": "no scoring artifact bytes written",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0.0,
+      "prompt_tokens": 0,
+      "status": "not_run_incomplete_no_accuracy",
+      "wall_seconds": 0.0
+    },
+    "validation": {
+      "bytes": null,
+      "bytes_status": "validation artifact byte cost is not itemized",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0.004805790999999893,
+      "prompt_tokens": 0,
+      "status": "measured_in_validation_json",
+      "wall_seconds": 0.004805025993846357
+    }
   },
   "schema_version": "vnext-hidden-operations-effort-v1",
   "unmeasured_or_not_exactly_instrumented": [
@@ -255,7 +368,7 @@
   ],
   "validation": {
     "model_calls": 0,
-    "validation_cpu_seconds": 0.004805790999999893,
-    "validation_wall_seconds": 0.004805025993846357
+    "validation_cpu_seconds": 0.05775198899999978,
+    "validation_wall_seconds": 0.08356520102825016
   }
 }

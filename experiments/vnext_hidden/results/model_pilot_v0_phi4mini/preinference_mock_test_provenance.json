@@ -1,0 +1,12 @@
+{
+  "corrected_for_successor": "operations/run_mock_tests.py writes a timestamped log and records whether weights were present at test start",
+  "corrective_post_inference_executed_before_weights_download": false,
+  "corrective_post_inference_log_json": "corrective_mock_tests.json",
+  "corrective_post_inference_log_sha256": "f02cb2bc2998df29f08abcc0928caa416eb4e00220e36b4dbb014b150072d7e3",
+  "direct_log_available": false,
+  "executed_before_weights_download": false,
+  "harness_freeze_commit": "c4e0d9f22ac1d171fac76c803283ee282d47b682",
+  "reason": "no committed timestamped mock-test execution log exists from before the 2026-12-07T11:05:05Z weights-download artifact; a post-hoc test run cannot be relabelled as pre-inference evidence",
+  "schema_version": "vnext-hidden-preinference-test-provenance-v1",
+  "unrecoverable_post_hoc": true
+}

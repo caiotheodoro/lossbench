@@ -1,5 +1,283 @@
 {
   "checks": {
+    "forensic_accuracy_artifacts_absent": {
+      "detail": null,
+      "pass": true
+    },
+    "forensic_all_generations_first_cache_misses": {
+      "detail": null,
+      "pass": true
+    },
+    "forensic_artifact_integrity": {
+      "detail": {
+        "counts": {
+          "cache_rows": 406,
+          "eval_rows": 402,
+          "health_rows": 3,
+          "repeat_rows": 0,
+          "repeat_server_rows": 0,
+          "server_rows": 406,
+          "terminal_unmirrored_rows": 1
+        },
+        "protocol_deviations": [
+          {
+            "cap_seconds": 41400,
+            "check": "generation_cpu_cap_exact",
+            "cpu_seconds_over_cap": 57.790000000015425,
+            "observed_cpu_seconds": 41457.790000000015
+          }
+        ],
+        "protocol_exact_pass": false
+      },
+      "pass": true
+    },
+    "forensic_cache_environment_binding_exact": {
+      "detail": {
+        "cache_rows": 406,
+        "serving_fingerprint": "5f85957c24827b101506ad92d2da790e2825374add589207cefeb9e858e104cf"
+      },
+      "pass": true
+    },
+    "forensic_cache_key_binding": {
+      "detail": {
+        "eval_rows": 402,
+        "tasks": 600
+      },
+      "pass": true
+    },
+    "forensic_cache_rows_match_server_order_terminal_aware": {
+      "detail": {
+        "cache_rows": 406,
+        "server_rows": 406
+      },
+      "pass": true
+    },
+    "forensic_driver_cpu_matches_server_log": {
+      "detail": {
+        "server_sum": 41457.790000000015,
+        "status": 41457.790000000015
+      },
+      "pass": true
+    },
+    "forensic_eval_launch_manifest_exact": {
+      "detail": {
+        "cache_enabled": true,
+        "cache_initially_empty": true,
+        "n_ctx": 2048,
+        "threads": 4
+      },
+      "pass": true
+    },
+    "forensic_first_completion_text_matches_cache": {
+      "detail": {
+        "compared_rows": 405,
+        "mismatches": 0
+      },
+      "pass": true
+    },
+    "forensic_generation_cpu_cap_exact": {
+      "detail": {
+        "cap_seconds": 41400,
+        "cpu_seconds_over_cap": 57.790000000015425,
+        "observed_cpu_seconds": 41457.790000000015
+      },
+      "pass": false
+    },
+    "forensic_generation_request_cap_exact": {
+      "detail": {
+        "cap_requests": 663,
+        "observed_requests": 406
+      },
+      "pass": true
+    },
+    "forensic_generation_wall_cap_exact": {
+      "detail": {
+        "cap_seconds": 21600,
+        "observed_wall_seconds": 11563.132200000002
+      },
+      "pass": true
+    },
+    "forensic_health_early_abort_threshold_exact": {
+      "detail": {
+        "health_wall_seconds": 145.9261,
+        "threshold_seconds": 180.0
+      },
+      "pass": true
+    },
+    "forensic_incomplete_generation_counts_and_order": {
+      "detail": {
+        "eval_positions_contiguous": true,
+        "eval_rows": 402,
+        "health_rows": 3,
+        "repeat_positions_registered_prefix": true,
+        "repeat_rows": 0
+      },
+      "pass": true
+    },
+    "forensic_incomplete_raw_artifacts_present_when_generation_exists": {
+      "detail": {
+        "cache_exists": true,
+        "server_calls_exists": true
+      },
+      "pass": true
+    },
+    "forensic_max_tokens_never_exceeded": {
+      "detail": null,
+      "pass": true
+    },
+    "forensic_measurement_code_freeze_provenance_exact": {
+      "detail": {
+        "error": null,
+        "files": 13,
+        "git_revision": "c4e0d9f22ac1d171fac76c803283ee282d47b682",
+        "mismatches": []
+      },
+      "pass": true
+    },
+    "forensic_predownload_disk_provenance_disclosed": {
+      "detail": {
+        "corrective_provenance_present": true,
+        "direct_measurement_available": false
+      },
+      "pass": true
+    },
+    "forensic_preflight_context_and_resources_exact": {
+      "detail": {
+        "context_failing_tasks": 0,
+        "disk_gate_pass": true,
+        "memory_gate_pass": true
+      },
+      "pass": true
+    },
+    "forensic_preflight_environment_fingerprint_complete": {
+      "detail": {
+        "cpu": true,
+        "llama_cpp_version": true,
+        "llama_shared_libraries": true,
+        "pip_freeze": true,
+        "platform": true,
+        "python": true
+      },
+      "pass": true
+    },
+    "forensic_preflight_weights_and_no_inference_exact": {
+      "detail": {
+        "generated_tokens": 0,
+        "weights_sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+      },
+      "pass": true
+    },
+    "forensic_preinference_mock_test_provenance_disclosed": {
+      "detail": {
+        "corrective_provenance_present": true,
+        "direct_log_available": false
+      },
+      "pass": true
+    },
+    "forensic_progress_output_blinded": {
+      "detail": null,
+      "pass": true
+    },
+    "forensic_protocol_hash_matches": {
+      "detail": {
+        "current": "7a6c544fb5a2c798b53d878a13858ea230125101fcca70a839b242ba7a962f1e",
+        "manifest": "7a6c544fb5a2c798b53d878a13858ea230125101fcca70a839b242ba7a962f1e"
+      },
+      "pass": true
+    },
+    "forensic_registered_incomplete_summary": {
+      "detail": "INCOMPLETE_NO_MODEL_EVIDENCE",
+      "pass": true
+    },
+    "forensic_repeat_partial_order_and_session": {
+      "detail": {
+        "repeat_rows": 0
+      },
+      "pass": true
+    },
+    "forensic_run_status_no_resume": {
+      "detail": {
+        "client_cpu_seconds": 1.298052546,
+        "no_resume": true,
+        "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+        "reason": "generation CPU budget exhausted",
+        "requests_completed": 406,
+        "server_cpu_seconds_observed": 41457.790000000015,
+        "wall_seconds": 11564.676924622967
+      },
+      "pass": true
+    },
+    "forensic_server_generation_config_exact": {
+      "detail": {
+        "server_rows": 406
+      },
+      "pass": true
+    },
+    "forensic_server_log_order_terminal_aware": {
+      "detail": {
+        "expected_terminal_key": "5cef5d93a032586c9e24cdd94d39e3ccc7ddaa644bad4875f62d12e21a2e375d",
+        "mirrored_completion_rows": 405,
+        "server_rows": 406,
+        "terminal_keys": [
+          "5cef5d93a032586c9e24cdd94d39e3ccc7ddaa644bad4875f62d12e21a2e375d"
+        ],
+        "terminal_unmirrored_rows": 1
+      },
+      "pass": true
+    },
+    "forensic_single_eval_session": {
+      "detail": {
+        "completion": [
+          "2026-12-07T110644Z-pid4098670"
+        ],
+        "server": [
+          "2026-12-07T110644Z-pid4098670"
+        ]
+      },
+      "pass": true
+    },
+    "forensic_suite_hash_registered": {
+      "detail": "94d2d903f91dcad2962668218efaaf5ccb56bdbe53e3156fa5ac70c30c2ed8e3",
+      "pass": true
+    },
+    "forensic_summary_cost_block_categories_present": {
+      "detail": {
+        "missing": []
+      },
+      "pass": true
+    },
+    "forensic_summary_cost_block_reconciles_raw_logs": {
+      "detail": {
+        "eval_completion_rows": 402,
+        "model_inference_calls": 406,
+        "server_requests": 406,
+        "terminal_unmirrored_rows": 1
+      },
+      "pass": true
+    },
+    "forensic_terminal_unmirrored_row_exactly_classified": {
+      "detail": {
+        "cache_row_sha256": "01506a4d0e54369ac69b2cf9f01652a62f3d6ae6eb7a00438333436168fe1711",
+        "completion_tokens": 44,
+        "cpu_cap_seconds": 41400,
+        "cpu_seconds": 123.45,
+        "cpu_seconds_over_cap": 57.790000000015425,
+        "evidence_handling": "preserved in raw server/cache rows, deliberately absent from completions_eval.jsonl, never accuracy-scored",
+        "key": "5cef5d93a032586c9e24cdd94d39e3ccc7ddaa644bad4875f62d12e21a2e375d",
+        "prompt_tokens": 1328,
+        "server_cpu_after_terminal": 41457.790000000015,
+        "server_cpu_before_terminal": 41334.34000000002,
+        "server_row_sha256": "731e8b0e09a7074791f817bfff22fd3a04faeb047829c12fd7a2641e81a3cf0e",
+        "suite_position": 402,
+        "terminal_unmirrored_rows": 1,
+        "wall_seconds": 31.6853
+      },
+      "pass": true
+    },
+    "forensic_timestamps_nondecreasing": {
+      "detail": null,
+      "pass": true
+    },
     "incomplete_label": {
       "detail": "INCOMPLETE_NO_MODEL_EVIDENCE",
       "pass": true
@@ -18,9 +296,9 @@
   },
   "cost": {
     "model_calls": 0,
-    "validation_cpu_seconds": 0.004805790999999893,
-    "validation_wall_seconds": 0.004805025993846357
+    "validation_cpu_seconds": 0.05775198899999978,
+    "validation_wall_seconds": 0.08356520102825016
   },
-  "pass": true,
+  "pass": false,
   "schema_version": "vnext-hidden-pilot-validation-v1"
 }

@@ -1,6 +1,10 @@
 {
+  "cpu_seconds_over_cap": 57.790000000015425,
+  "operational_audit_artifact_integrity_pass": true,
+  "operational_audit_pass": false,
+  "operational_audit_protocol_exact_pass": false,
   "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
-  "schema_version": "vnext-hidden-pilot-card-v1",
+  "schema_version": "vnext-hidden-pilot-card-v1.1",
   "source": "summary.json",
-  "validation_pass": true
+  "validation_pass": false
 }

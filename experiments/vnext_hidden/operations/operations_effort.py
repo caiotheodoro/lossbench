@@ -3,9 +3,9 @@
 """Compute D030 operational effort from artifacts only; no scoring/model calls."""
 import json,os,subprocess,sys,time
 from pathlib import Path
-sys.path.insert(0,'/home/ubuntu/repos/lossbench/src')
+ROOT=Path(__file__).resolve().parents[3]
+sys.path.insert(0,str(ROOT/'src'))
 from lossbench.vnext.pilot import read_jsonl
-ROOT=Path('/home/ubuntu/repos/lossbench')
 OUT=ROOT/'experiments/vnext_hidden/results/model_pilot_v0_phi4mini'
 START_WALL=time.perf_counter()
 START_TIMES=os.times()
@@ -106,5 +106,17 @@ ops={
    'validation cost is absent until validation.json exists; final-check cost is absent until final_checks.json exists',
  ],
 }
-(OUT/'operations_effort.json').write_text(json.dumps(ops,indent=2,sort_keys=True)+'\n')
+# The operations file is itself part of the byte inventory.  Iterate to a
+# fixed point so the recorded self-size is exact rather than off by a digit.
+for _ in range(5):
+    artifact_files=[]
+    for p in OUT.iterdir():
+        if p.is_file(): artifact_files.append({'file':p.name,'bytes':p.stat().st_size})
+    artifact_files=sorted(artifact_files,key=lambda x:x['file'])
+    ops['artifact_file_bytes_excluding_weights_and_python_environment']=artifact_files
+    ops['artifact_bytes_excluding_weights_and_python_environment']=sum(x['bytes'] for x in artifact_files)
+    (OUT/'operations_effort.json').write_text(json.dumps(ops,indent=2,sort_keys=True)+'\n')
+    recorded=next((x['bytes'] for x in artifact_files if x['file']=='operations_effort.json'),None)
+    if recorded==(OUT/'operations_effort.json').stat().st_size:
+        break
 print(json.dumps({'written':str(OUT/'operations_effort.json'),'eval_rows':len(ev),'artifact_bytes':ops['artifact_bytes_excluding_weights_and_python_environment']},sort_keys=True))

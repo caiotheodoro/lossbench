@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 import time
 import urllib.request
@@ -30,6 +31,40 @@ def main() -> None:
     started_wall = time.perf_counter()
     started_cpu = time.process_time()
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    pre_download_usage = shutil.disk_usage(args.out.parent)
+    pre_download_record = {
+        "schema_version": "vnext-hidden-predownload-disk-v1",
+        "path": str(args.out.parent),
+        "measured_at_monotonic_offset_seconds": time.perf_counter() - started_wall,
+        "total_bytes": pre_download_usage.total,
+        "used_bytes": pre_download_usage.used,
+        "free_bytes": pre_download_usage.free,
+        "required_free_bytes": 7 * 1024**3,
+        "gate_pass": pre_download_usage.free >= 7 * 1024**3,
+    }
+    args.record.parent.mkdir(parents=True, exist_ok=True)
+    predownload_path = args.record.with_name(args.record.stem + "_predownload_disk.json")
+    predownload_path.write_text(json.dumps(pre_download_record, indent=2, sort_keys=True) + "\n")
+    if not pre_download_record["gate_pass"]:
+        record = {
+            "schema_version": "vnext-hidden-download-v1",
+            "url": URL,
+            "path": str(args.out),
+            "status": "failed",
+            "error": "pre-download disk gate failed",
+            "bytes_written_or_read": 0,
+            "pre_download_disk_free_bytes": pre_download_usage.free,
+            "pre_download_disk_gate_pass": False,
+            "pre_download_disk_artifact": str(predownload_path),
+            "sha256": None,
+            "sha256_matches": False,
+            "wall_seconds": time.perf_counter() - started_wall,
+            "cpu_seconds": time.process_time() - started_cpu,
+            "paid_api_usd": 0.0,
+        }
+        args.record.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        print(json.dumps({"status": "failed", "error": record["error"]}, sort_keys=True))
+        raise SystemExit(1)
     part = args.out.with_suffix(args.out.suffix + ".part")
     digest = hashlib.sha256()
     written = 0
@@ -75,6 +110,9 @@ def main() -> None:
         "status": status,
         "error": error,
         "bytes_written_or_read": written,
+        "pre_download_disk_free_bytes": pre_download_usage.free,
+        "pre_download_disk_gate_pass": pre_download_record["gate_pass"],
+        "pre_download_disk_artifact": str(predownload_path),
         "sha256": actual,
         "sha256_matches": hash_matches,
         "wall_seconds": time.perf_counter() - started_wall,

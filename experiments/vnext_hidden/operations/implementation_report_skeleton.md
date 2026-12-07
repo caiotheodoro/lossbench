@@ -1,9 +1,9 @@
 # Round-27 lossbench vNext pilot implementation report
 
-**Branch:** `devin/q940-r27-lossbench-vnext-pilot`  
-**Base:** `origin/main` at `6a2698258da642e58979d230f1a685f5792017c3`  
-**Protocol freeze:** `9c01f0f` / D030  
-**Harness freeze:** `c4e0d9f22ac1d171fac76c803283ee282d47b682`  
+**Branch:** `devin/q940-r27-lossbench-vnext-pilot`
+**Base:** `origin/main` at `6a2698258da642e58979d230f1a685f5792017c3`
+**Protocol freeze:** `9c01f0f` / D030
+**Harness freeze:** `c4e0d9f22ac1d171fac76c803283ee282d47b682`
 **Final commit:** `FINAL_COMMIT`
 
 ## 1. Outcome

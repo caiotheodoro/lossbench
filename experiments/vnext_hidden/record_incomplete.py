@@ -12,6 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+try:
+    from .incomplete_forensics import build_incomplete_cost_block
+except ImportError:  # direct script execution
+    from incomplete_forensics import build_incomplete_cost_block
+
 from lossbench.vnext.pilot import incomplete_summary  # noqa: E402
 
 LABELS = {"INCOMPLETE_NO_MODEL_EVIDENCE", "INFEASIBLE_CONTEXT", "INSTRUMENT_INVALID"}
@@ -30,14 +35,11 @@ def main() -> None:
     if (args.manifest / "manifest.json").exists():
         shutil.copyfile(args.manifest / "manifest.json", args.out / "run_manifest.json")
     summary = incomplete_summary(args.reason, args.label)
-    summary["cost"] = {
-        "recording_wall_seconds": time.perf_counter() - started_wall,
-        "recording_cpu_seconds": time.process_time() - started_cpu,
-        "model_inference_calls": 0 if args.label != "INCOMPLETE_NO_MODEL_EVIDENCE" else None,
-        "gpu_seconds": 0.0,
-        "paid_api_usd": 0.0,
-        "human_labels": 0,
-    }
+    summary["cost"] = build_incomplete_cost_block(
+        args.out,
+        recording_wall_seconds=time.perf_counter() - started_wall,
+        recording_cpu_seconds=time.process_time() - started_cpu,
+    )
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"outcome_label": args.label}, sort_keys=True))
 

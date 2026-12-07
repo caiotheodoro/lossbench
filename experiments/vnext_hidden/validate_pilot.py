@@ -12,6 +12,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+try:
+    from .incomplete_forensics import audit_incomplete_artifact
+except ImportError:  # direct script execution
+    from incomplete_forensics import audit_incomplete_artifact
+
 from lossbench.vnext.pilot import (  # noqa: E402
     EVAL_SUITE_SHA256,
     EVAL_TASKS,
@@ -93,8 +98,10 @@ def main() -> None:
             "incomplete_not_scored",
             not (out / "task_outcomes.jsonl").exists()
             and not (out / "control_vectors.json").exists()
-            and eval_count < 600
-            and repeat_count < 60,
+            and 0 <= eval_count <= 600
+            and 0 <= repeat_count <= 60
+            and not (eval_count == 600 and repeat_count == 60)
+            and (repeat_count == 0 or eval_count == 600),
             {"eval_rows": eval_count, "repeat_rows": repeat_count},
         )
         status_path = out / "run_status.json"
@@ -109,6 +116,17 @@ def main() -> None:
                 "outcome_label"
             ) in {incomplete_label, "PREFLIGHT_PASS"}
         check("incomplete_provenance_consistent", status_ok and preflight_ok, None)
+        forensic = audit_incomplete_artifact(out, ROOT)
+        for name, row in forensic["checks"].items():
+            checks[f"forensic_{name}"] = row
+        checks["forensic_artifact_integrity"] = {
+            "pass": forensic["artifact_integrity_pass"],
+            "detail": {
+                "protocol_exact_pass": forensic["protocol_exact_pass"],
+                "protocol_deviations": forensic["protocol_deviations"],
+                "counts": forensic["counts"],
+            },
+        }
         result = {
             "schema_version": "vnext-hidden-pilot-validation-v1",
             "pass": all(row["pass"] for row in checks.values()),

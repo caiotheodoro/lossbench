@@ -1,12 +1,101 @@
 {
   "accuracy_scored": false,
   "cost": {
+    "cache_hit": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0,
+      "prompt_tokens": 0,
+      "status": "measured_from_server_rows",
+      "wall_seconds": 0
+    },
+    "cost_block_correction": {
+      "accuracy_scored": false,
+      "raw_evidence_bytes_altered": false,
+      "status": "post-outcome corrective reconstruction from raw operational artifacts",
+      "validation_cost_semantics": "validation subtotal is copied from the validation.json present when this corrective block was written; later corrective revalidation cost is separate"
+    },
+    "cost_block_schema_version": "vnext-hidden-incomplete-cost-v1.1",
+    "download": {
+      "bytes": 2491874688,
+      "bytes_status": "exact weights bytes written or read",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 10.209307036,
+      "prompt_tokens": 0,
+      "status": "downloaded",
+      "wall_seconds": 15.2074987241067
+    },
+    "eval": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 403,
+      "completion_tokens": 17606,
+      "cpu_seconds": 41250.71000000001,
+      "mirrored_completion_rows": 402,
+      "prompt_tokens": 466038,
+      "status": "measured_from_server_completion_rows",
+      "terminal_unmirrored_server_rows": 1,
+      "terminal_unmirrored_suite_positions": [
+        402
+      ],
+      "wall_seconds": 11417.206100000001
+    },
     "gpu_seconds": 0.0,
+    "health": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 3,
+      "completion_tokens": 37,
+      "cpu_seconds": 207.07999999999998,
+      "prompt_tokens": 69,
+      "status": "measured_from_completion_rows",
+      "wall_seconds": 145.9261
+    },
     "human_labels": 0,
-    "model_inference_calls": null,
+    "model_inference_calls": 406,
     "paid_api_usd": 0.0,
     "recording_cpu_seconds": 0.0003330429999999218,
-    "recording_wall_seconds": 0.000636586919426918
+    "recording_wall_seconds": 0.000636586919426918,
+    "repeat": {
+      "bytes": null,
+      "bytes_status": "not instrumented; local loopback HTTP byte totals were not recorded",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0,
+      "prompt_tokens": 0,
+      "status": "not_started_or_no_completion_rows",
+      "wall_seconds": 0
+    },
+    "scoring": {
+      "bytes": 0,
+      "bytes_status": "no scoring artifact bytes written",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0.0,
+      "prompt_tokens": 0,
+      "status": "not_run_incomplete_no_accuracy",
+      "wall_seconds": 0.0
+    },
+    "validation": {
+      "bytes": null,
+      "bytes_status": "validation artifact byte cost is not itemized",
+      "cache_hits": 0,
+      "calls": 0,
+      "completion_tokens": 0,
+      "cpu_seconds": 0.004805790999999893,
+      "prompt_tokens": 0,
+      "status": "measured_in_validation_json",
+      "wall_seconds": 0.004805025993846357
+    }
   },
   "failure_interpretation": "generation CPU budget exhausted",
   "note": "Registered incomplete/infeasible outcome. Raw partial evidence may exist, but no accuracy claim positive or negative is made.",

@@ -32,6 +32,8 @@ from lossbench.vnext.pilot import (  # noqa: E402
     paired_comparison,
     read_jsonl,
     scenario_for_position,
+    sha256_file,
+    sha256_json,
     strict_parse_completion,
     suite_integrity,
     verifier_hidden_reconciliation_v0,
@@ -145,6 +147,7 @@ def score(manifest_dir: Path, out_dir: Path) -> dict[str, Any]:
     text_differ = 0
     answer_changed = 0
     correctness_changed = 0
+    lenient_correctness_changed = 0
     for position in REPEAT_POSITIONS:
         first = eval_rows[position]
         repeat = repeat_by_position[position]
@@ -156,13 +159,20 @@ def score(manifest_dir: Path, out_dir: Path) -> dict[str, Any]:
         repeat_correct = repeat_parsed is not None and verifier_hidden_reconciliation_v0(
             repeat_task, repeat_parsed
         )
+        repeat_lenient = parse_outcome(repeat_text) if isinstance(repeat_text, str) else None
+        repeat_lenient_correct = repeat_lenient is not None and verifier_hidden_reconciliation_v0(
+            repeat_task, repeat_lenient
+        )
         first_correct = bool(outcome_rows[position]["model_correct"])
+        first_lenient_correct = bool(outcome_rows[position]["lenient_correct"])
         text_differs = repeat.get("text") != first.get("text")
         answer_differs = answered_strict(repeat_parsed) != bool(outcome_rows[position]["answered"])
         correct_differs = repeat_correct != first_correct
+        lenient_correct_differs = repeat_lenient_correct != first_lenient_correct
         text_differ += int(text_differs)
         answer_changed += int(answer_differs)
         correctness_changed += int(correct_differs)
+        lenient_correctness_changed += int(lenient_correct_differs)
         repeat_comparisons.append(
             {
                 "suite_position": position,
@@ -188,7 +198,29 @@ def score(manifest_dir: Path, out_dir: Path) -> dict[str, Any]:
     )
     no_answer_rate = 1 - sum(answered) / EVAL_TASKS
     lenient_minus_strict = sum(lenient_correct) / EVAL_TASKS - strict_correct_count / EVAL_TASKS
-    format_limited = no_answer_rate > 0.05 or lenient_minus_strict > 0.05
+    lenient_endpoints = {
+        name: paired_comparison(lenient_correct, vectors[name]) for name in COMPARATORS
+    }
+    lenient_differences_count = {
+        name: row["difference_count"] for name, row in lenient_endpoints.items()
+    }
+    lenient_parse_count = sum(row["lenient_parse_ok"] for row in outcome_rows)
+    lenient_label = outcome_label(
+        strict_parse_count=lenient_parse_count,
+        strict_correct_count=sum(lenient_correct),
+        strict_parseable_correct=sum(lenient_correct),
+        differences_count=lenient_differences_count,
+        repeat_correctness_changed=lenient_correctness_changed,
+    )
+    lenient_label_would_change = lenient_label != label
+    format_limited = (
+        no_answer_rate > 0.05 or lenient_minus_strict > 0.05 or lenient_label_would_change
+    )
+
+    floor_power_path = (
+        ROOT / "experiments" / "vnext_hidden" / "results" / "floor_measurement_v0.json"
+    )
+    floor_power = json.loads(floor_power_path.read_text())["power"]
 
     components = {
         key: sum(row["component_correct_strict_parseable"][key] for row in outcome_rows)
@@ -256,6 +288,14 @@ def score(manifest_dir: Path, out_dir: Path) -> dict[str, Any]:
             "lenient_correct_count": sum(lenient_correct),
             "lenient_pass_rate": sum(lenient_correct) / EVAL_TASKS,
             "lenient_minus_strict_pass_rate": lenient_minus_strict,
+            "lenient_outcome_label_recompute": {
+                "label": lenient_label,
+                "would_change_primary_label": lenient_label_would_change,
+                "lenient_parse_count": lenient_parse_count,
+                "lenient_correct_count": sum(lenient_correct),
+                "difference_counts": lenient_differences_count,
+                "repeat_correctness_changed": lenient_correctness_changed,
+            },
             "component_accuracy_strict_parseable": component_accuracy,
         },
         "repeat_audit": {
@@ -299,10 +339,16 @@ def score(manifest_dir: Path, out_dir: Path) -> dict[str, Any]:
             "human_labels": 0,
             "download_bytes": MODEL_BYTES,
         },
-        "power_note": (
-            "the D017-D020 independent-Bernoulli power table is marginal planning evidence "
-            "only and plays no role in fixed-artifact labels"
-        ),
+        "power_table_planning_only": {
+            "source_artifact": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+            "source_artifact_sha256": sha256_file(floor_power_path),
+            "source_power_block_sha256": sha256_json(floor_power),
+            "label": (
+                "marginal independent-Bernoulli planning-only calculation; no role in "
+                "fixed-artifact outcome labels"
+            ),
+            "table": floor_power,
+        },
         "failure_interpretation": {
             "BELOW_COMPARATOR_FIXED_ARTIFACT": (
                 "the exact arm/configuration is at least the registered fixed margin "

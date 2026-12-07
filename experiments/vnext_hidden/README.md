@@ -67,7 +67,10 @@ Operational facts from the artifacts: the pinned GGUF SHA-256 matched;
 tokenizer-only preflight passed with maximum prompt plus completion budget
 1,512 tokens against `n_ctx=2048`; the three fixed health calls used
 145.9261 wall seconds and 207.0800 CPU seconds; 402 ordered first
-evaluation completions exist. Their in-call wall/CPU sums are 11385.5208 and
+mirrored evaluation completion rows exist. Exactly 403 raw eval responses for
+positions 0..402 exist in server/cache logs when the terminal cap-crossing row is
+counted; position 402 is deliberately not mirrored into completion evidence. The
+402 mirrored rows' in-call wall/CPU sums are 11385.5208 and
 41127.2600 seconds; driver elapsed generation wall was 11564.676925 seconds and
 observed server generation CPU including health was 41457.7900 seconds.
 The nominal CPU cap was 41,400 seconds. Because the frozen driver checked that
@@ -75,11 +78,13 @@ cap only after an indivisible response returned, the terminal response for
 suite position 402 completed in the server/cache logs, adding 123.4500 CPU
 seconds and leaving the total 57.7900 seconds over the cap. The driver then
 stopped before appending that row to `completions_eval.jsonl`; it was never
-scored, rescued or used as evidence. The supplementary operational audit
-therefore fails its exact server-versus-completion row-count check
-(`server_rows=406`, health plus eval completion rows `405`), and that failure
-is preserved in `operational_audit.json`. The repeat audit never started, no
-accuracy scorer ran, and no positive or negative capability claim is made.
+scored, rescued or used as evidence. The corrected supplementary operational audit is terminal-row aware: artifact
+integrity passes while protocol exactness fails on the CPU cap itself
+(`server_rows=406`, health plus mirrored eval completion rows `405`, plus exactly
+one classified terminal position-402 server/cache row). That failure is preserved
+in `operational_audit.json`; the registered replay validator also fails closed on
+the same CPU-cap deviation. The repeat audit never started, no accuracy scorer
+ran, and no positive or negative capability claim is made.
 
 The partial completions, first-response cache, server logs, launch manifests,
 preflight/environment fingerprint, replay validation and generated card are
@@ -87,6 +92,19 @@ preserved in that directory. They are raw evidence of an incomplete run, not a
 measurement of hidden-state reasoning ability. D030's no-resume rule means the
 missing generations cannot be completed later as confirmatory evidence; any
 future attempt requires a new frozen protocol.
+
+D033 corrective provenance is explicit about two pieces of evidence that cannot
+be recreated honestly: the original downloader did not directly measure free
+disk before download, and no timestamped pre-inference mock-test log was
+committed. `predownload_disk_provenance.json` and
+`preinference_mock_test_provenance.json` record those absences without
+fabricating historical values; the current mock-test log is labelled
+post-inference because weights already existed when it ran. Successor code now
+writes both artifacts prospectively. D033 also repairs latent scorer/validator
+defects for any successor harness (`EXPLICIT_LOOKUP_SEPARATION_ONLY`,
+eval-complete/repeat-incomplete validation, the third `FORMAT_LIMITED` trigger
+and the planning-only power table). Those repairs are post hoc for D030 and do
+not create or rescue a measurement.
 
 ## Bound on interpretation
 

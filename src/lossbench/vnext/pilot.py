@@ -340,7 +340,10 @@ def outcome_label(
         if repeat_correctness_changed == 0:
             return "FIXED_SUITE_COMPARATOR_SEPARATION_STABLE"
         return "FIXED_SUITE_COMPARATOR_SEPARATION_STABILITY_SENSITIVE"
-    if differences_count.get("explicit_lookup", 0) >= margin:
+    if (
+        differences_count.get("explicit_lookup", 0) >= margin
+        and differences_count.get("naive_latest", margin) < margin
+    ):
         return "EXPLICIT_LOOKUP_SEPARATION_ONLY"
     return "SEPARATION_NOT_OBSERVED_FIXED_ARTIFACT"
 
