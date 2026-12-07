@@ -36,6 +36,7 @@ from lossbench.vnext.pilot_v1 import (  # noqa: E402
     conservative_feasibility,
     file_manifest_entry,
     REPEAT_POSITIONS,
+    SCENARIOS,
     generation_manifest_rows,
     hidden_suites,
     incomplete_summary,
@@ -202,6 +203,12 @@ def build_manifest(evidence: Path) -> dict[str, Any]:
         "preinference_harness.json": (
             "pre-inference harness proof",
             "derived operational evidence",
+        ),
+        "mock_tests.log": ("raw mock-only test log", "raw operational evidence"),
+        "download_poststate.json": ("download/post-verification state", "raw operational evidence"),
+        "post_preflight_environment.json": (
+            "post-preflight machine/cache state",
+            "raw operational evidence",
         ),
         "preflight_context.json": (
             "tokenizer-only context and contract audit",
@@ -380,11 +387,16 @@ def main() -> None:
 
     train, _by_seed, eval_tasks = hidden_suites()
     integrity = suite_integrity(train, eval_tasks)
+    comparator_wall0 = time.perf_counter()
+    comparator_cpu0 = time.process_time()
     vectors, outputs = comparator_correct_vectors(train, eval_tasks)
-    counts = {name: sum(vector) for name, vector in vectors.items()}
     comparator_wall_cpu = {
-        "note": "deterministic comparator cost measured inside preflight operations effort"
+        "wall_seconds": time.perf_counter() - comparator_wall0,
+        "cpu_seconds": time.process_time() - comparator_cpu0,
+        "model_calls": 0,
+        "note": "deterministic comparator cost measured inside preflight before any generation",
     }
+    counts = {name: sum(vector) for name, vector in vectors.items()}
     audit_gold_mismatches = [
         index
         for index, task in enumerate(eval_tasks)
@@ -456,12 +468,21 @@ def main() -> None:
         "verifier",
         "comparator",
     }
+    forbidden_value_substrings = ["hidden_reconciliation_v0", *SCENARIOS]
+    serialized_rows = [json.dumps(row, sort_keys=True) for row in rows]
     leakage_scan = {
         "keys_pass": not any(forbidden_keys & set(row) for row in rows),
         "value_scan_pass": not any(
-            str(row.get("order_index")) in str(row.get("row_id")) for row in rows
+            forbidden in serialized
+            for serialized in serialized_rows
+            for forbidden in forbidden_value_substrings
         ),
-        "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation",
+        "forbidden_value_substrings": forbidden_value_substrings,
+        "note": (
+            "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed "
+            "keyed permutation. Decimal substrings inside opaque hexadecimal ids are coincidence, not "
+            "semantic encoding, so the value scan targets semantic task/scenario strings rather than digits."
+        ),
         "generation_input_sha256_rows": sha256_json(rows),
         "position_mapping_sha256_not_shipped_to_driver": sha256_json(mapping),
     }

@@ -220,6 +220,7 @@ def build_fallback_artifact(path: Path) -> Path:
         {
             "freeze_file_sha256": sha256_file(evidence / "protocol_freeze.json"),
             "conservative_feasibility": conservative_feasibility(),
+            "leakage_scan": {"keys_pass": True, "value_scan_pass": True},
         },
     )
     _write(evidence / "operations_effort.json", {"paid_api_usd": 0})
@@ -309,6 +310,7 @@ def build_complete_mock_artifact(path: Path) -> Path:
         {
             "freeze_file_sha256": sha256_file(evidence / "protocol_freeze.json"),
             "conservative_feasibility": conservative_feasibility(),
+            "leakage_scan": {"keys_pass": True, "value_scan_pass": True},
         },
     )
     _write(evidence / "operations_effort.json", {"paid_api_usd": 0})

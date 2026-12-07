@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import resource
 import subprocess
 import sys
 import time
@@ -23,8 +24,11 @@ def main() -> None:
     args = parser.parse_args()
     wall0 = time.perf_counter()
     cpu0 = time.process_time()
+    child0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     command = [sys.executable, "-m", "pytest", "-q", "tests/test_vnext_hidden_pilot_v1.py"]
     proc = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, check=False)
+    child1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    child_cpu = (child1.ru_utime - child0.ru_utime) + (child1.ru_stime - child0.ru_stime)
     args.log.parent.mkdir(parents=True, exist_ok=True)
     args.log.write_text(proc.stdout + "\n--- stderr ---\n" + proc.stderr)
     report = {
@@ -35,7 +39,7 @@ def main() -> None:
         "command": command,
         "exit_code": proc.returncode,
         "wall_seconds": time.perf_counter() - wall0,
-        "cpu_seconds": time.process_time() - cpu0,
+        "cpu_seconds": (time.process_time() - cpu0) + child_cpu,
         "stdout_sha256_in_log": True,
         "log_path": str(args.log),
         "conformance_pass": evaluate_conformance()["pass"],

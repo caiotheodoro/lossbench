@@ -181,6 +181,12 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
     train, _by_seed, tasks = hidden_suites()
     expected_rows, mapping = generation_manifest_rows(tasks)
     check("generation_input_regenerates", rows == expected_rows, None)
+    leakage_scan = load("run_manifest.json").get("leakage_scan", {})
+    check(
+        "generation_input_value_scan",
+        leakage_scan.get("keys_pass") is True and leakage_scan.get("value_scan_pass") is True,
+        leakage_scan,
+    )
     check(
         "opaque_ids_do_not_encode_position",
         all(row["row_id"].startswith("row-") and len(row["row_id"]) == 36 for row in rows),
