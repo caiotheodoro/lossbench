@@ -1,0 +1,35 @@
+{
+  "accuracy_scored": false,
+  "conservative_feasibility": {
+    "adverse_load_uplift_fraction": 0.1,
+    "base_all_cap_stress_cpu_seconds": 99039.0225,
+    "base_margin_cpu_seconds": 1760.9774999999936,
+    "conservative_generation_cpu_seconds": 110149.48775000003,
+    "conservative_margin_cpu_seconds": -9349.48775000003,
+    "generation_cpu_cap_seconds": 100800.0,
+    "go": false,
+    "interpretation": "This is a fail-closed budgeting screen, not a statistical upper bound. Heavy-tailed shared-machine cost cannot be bounded from the D030 operational sample.",
+    "machine_at_preflight": {
+      "disk_free_bytes": 10851753984,
+      "loadavg_1m": 1.09619140625,
+      "logical_cpus": 8,
+      "memory_available_bytes": 25113264128
+    },
+    "max_positive_cpu_residual_seconds": 170.879,
+    "method": "all-64-token mean-cost stress plus registered 10% sustained adverse-load uplift, seven maximum-positive-residual tail rows, and model-load accounting allowance",
+    "model_load_accounting_allowance_cpu_seconds": 10.41,
+    "tail_allowance_cpu_seconds": 1196.153,
+    "tail_rows_at_one_percent": 7
+  },
+  "construct_limitations": [
+    "consensus_amount_only is a non-oracle partial programmatic floor, not the strongest possible program",
+    "evidence_oracle is circular as validation but dominates accuracy and marginal dollar cost",
+    "comparator implementation/runtime cost is reported descriptively and is not a positive gate",
+    "the suite is self-oracled and synthetic; exact disjointness is not semantic decontamination"
+  ],
+  "failure_interpretation": "conservative heavy-tailed CPU feasibility gate failed",
+  "model_capability_claim": "none",
+  "note": "Pre-inference fallback or post-start incomplete evidence; no positive or negative capability claim.",
+  "outcome_label": "INFEASIBLE_ENVIRONMENT",
+  "schema_version": "vnext-hidden-pilot-v1-summary-1.0"
+}

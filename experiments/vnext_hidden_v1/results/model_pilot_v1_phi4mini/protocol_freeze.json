@@ -1,0 +1,80 @@
+{
+  "clean_tree_at_freeze_write": true,
+  "created_at": "2026-12-07T18:39:30Z",
+  "freeze_commit": "eed3b89f241624923fef23c8dda05c5e62d86a70",
+  "freeze_valid": true,
+  "git_status_short": "",
+  "harness_files": {
+    "docs/VNEXT-HIDDEN-PILOT-V1.md": {
+      "bytes": 31310,
+      "sha256": "4f0520bc4393f650e9a4cfe360f0c79204c60a4600db7a69aa0e6b6c25059db2"
+    },
+    "experiments/local_llm/serve.py": {
+      "bytes": 13306,
+      "sha256": "dc1ed96c5b76c2755d6bcbd0b2c8e2514bce72e0535e7f5193134347c74f13b4"
+    },
+    "experiments/vnext_hidden_v1/generate_v1.py": {
+      "bytes": 13625,
+      "sha256": "6c55e02b1e164f6ef4b7ff013cffb7ed03d82d5db46632c584c59f1f6c42b817"
+    },
+    "experiments/vnext_hidden_v1/preflight_v1.py": {
+      "bytes": 32002,
+      "sha256": "532916b9b70314a4abb8ecfb86a230fc3c04fc3e306a1a6a97d521b333b98978"
+    },
+    "experiments/vnext_hidden_v1/run_mock_tests.py": {
+      "bytes": 3312,
+      "sha256": "255f42fc1ca21fee340488e4eb4f5c8224f589df50951b4824a11e0ba3ce421c"
+    },
+    "experiments/vnext_hidden_v1/score_v1.py": {
+      "bytes": 12783,
+      "sha256": "f63dd4a2860a40685dafefa90f6e0a70255f277e0640e7b3cb4e48480f1b6cc4"
+    },
+    "experiments/vnext_hidden_v1/seal_v1.py": {
+      "bytes": 2336,
+      "sha256": "4141af659aeabc553648f6862841e209a83ef378238763a81732ed5cf8ffce8c"
+    },
+    "experiments/vnext_hidden_v1/seal_validation.py": {
+      "bytes": 2139,
+      "sha256": "e5522817d1f414685ff8320c7d9941713c8fe8a24d94b3098bb76fb6a0360d15"
+    },
+    "experiments/vnext_hidden_v1/validate_v1.py": {
+      "bytes": 14903,
+      "sha256": "f7d6fae604f6027ff85414e31089b8326e62569190598952017b38df94f44bb0"
+    },
+    "experiments/vnext_hidden_v1/write_freeze.py": {
+      "bytes": 4176,
+      "sha256": "03bbd6c4eebc2aa34ea62d06cb5e55430c31a73e9bb9329741f84425ed28616a"
+    },
+    "src/lossbench/vnext/audit_verifier_v1.py": {
+      "bytes": 4567,
+      "sha256": "9f3e9cac96853dd52b802deee9304acda135543784b1f87d9d9f45ba02441dfb"
+    },
+    "src/lossbench/vnext/conformance_v1.py": {
+      "bytes": 3780,
+      "sha256": "b2c883fabda4c65532ac8cb4dbc9ebe8106c554acc3ab8b2d8fd6b3ba903c1fb"
+    },
+    "src/lossbench/vnext/pilot_v1.py": {
+      "bytes": 27735,
+      "sha256": "8d772191eefc5fd39b23f9436db90d223f05529aaada8f2916d8edcb37ff320f"
+    },
+    "tests/test_vnext_hidden_pilot_v1.py": {
+      "bytes": 18510,
+      "sha256": "d830c7bdb52df8246dac55d6d681a5f7a2ad7861f0b15be98349d18235974ddf"
+    }
+  },
+  "missing_harness_files": [],
+  "mock_test_report": {
+    "bytes": 1439,
+    "pass_validated": true,
+    "path": "/tmp/d034_r33/preinference_harness.json",
+    "sha256": "2ffa2a26d5f14823baa44ce4e9a9652af496ec8db2a5cbf7e875c1f1d4b19810"
+  },
+  "quarantine_binding": true,
+  "root_of_trust": {
+    "freeze_commit": "eed3b89f241624923fef23c8dda05c5e62d86a70",
+    "kind": "content-addressed git commit plus this external freeze object",
+    "protocol_sha256": "4f0520bc4393f650e9a4cfe360f0c79204c60a4600db7a69aa0e6b6c25059db2",
+    "topology": "protocol+harness are frozen in freeze_commit; this file is written outside the repository after that commit and binds the commit, file hashes, clean-tree state, and pre-inference mock-test output. It is copied byte-for-byte into evidence. The copy is evidentiary only if its hash equals the value recorded before generation. Hash chains are anchored to this root but remain procedural tamper evidence, not protection against a motivated operator who controls the machine before anchoring."
+  },
+  "schema_version": "d034-protocol-freeze-v1"
+}

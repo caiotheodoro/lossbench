@@ -1,0 +1,12 @@
+{
+  "created_at": "2026-12-07T18:39:48Z",
+  "disk_free_bytes_after": 10757353472,
+  "download_performed": false,
+  "download_required": false,
+  "memory_available_bytes_after": 25041879040,
+  "post_state_gate_pass": true,
+  "schema_version": "d034-download-poststate-v1",
+  "weight_bytes": 2491874688,
+  "weight_path_exists": true,
+  "weight_sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+}

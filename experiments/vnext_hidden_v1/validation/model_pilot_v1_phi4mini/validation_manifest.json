@@ -1,0 +1,15 @@
+{
+  "bidirectional_crosslink_pass": true,
+  "created_at": "2026-12-07T18:40:23Z",
+  "evidence_supermanifest": {
+    "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/artifact_supermanifest.json",
+    "sha256": "be410e6061f27244475f9e1e9e85065a49bc0b710d8a77b6daf97e7339c59cf5"
+  },
+  "evidentiary_status": "first-class validation evidence in a separately sealed bundle",
+  "schema_version": "d034-validation-manifest-v1",
+  "validation_report": {
+    "bytes": 6174,
+    "path": "validation_report.json",
+    "sha256": "c9469330c049e20ae45c3fa9316a1ef9d9ace6bd5fda9ec4b958c556b0d1954f"
+  }
+}

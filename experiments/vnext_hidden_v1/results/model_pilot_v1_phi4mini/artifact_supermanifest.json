@@ -1,0 +1,7 @@
+{
+  "artifact_manifest_sha256": "6c4514fd764ffda0c3d671595415a7665226dd6b6b71d18b4212ef90364c67f7",
+  "created_at": "2026-12-07T18:40:14Z",
+  "evidence_anchors_sha256": "f19e85f1862042e4c9f7512102fb8b43e6449774261db3b91ebb77c25e087b9d",
+  "evidence_file_count": 19,
+  "schema_version": "d034-artifact-supermanifest-v1"
+}

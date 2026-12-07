@@ -1,0 +1,43 @@
+{
+  "command": [
+    "/home/ubuntu/repos/lossbench/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/test_vnext_hidden_pilot_v1.py"
+  ],
+  "conformance_pass": true,
+  "cpu_seconds": 17.576478336999998,
+  "created_at": "2026-12-07T18:39:28Z",
+  "exit_code": 0,
+  "log_path": "/tmp/d034_r33/mock_tests.log",
+  "log_sha256": "c5eca18cad4ffe072c5f3565c50b171a6b6a042421146f4d7ec770b7bf433e75",
+  "mock_only": true,
+  "model_inference": 0,
+  "mutation_gates": {
+    "cases": [
+      "flipped eval completion byte",
+      "flipped server-call row",
+      "broken hash chain",
+      "duplicated cache/completion key",
+      "missing eval row",
+      "missing repeat row",
+      "unexpected extra file",
+      "altered summary count",
+      "altered comparator count",
+      "repeat row in eval session",
+      "stale serving fingerprint",
+      "malformed strict JSON incorrectly scored correct",
+      "completion missing confidence incorrectly schema-validated",
+      "altered artifact manifest hash",
+      "wholesale valid replacement chain with stale anchor"
+    ],
+    "limitation": "replacement of both artifact and all anchors is explicitly outside detection claims",
+    "pass": true,
+    "test": "tests/test_vnext_hidden_pilot_v1.py::test_validator_mutation_gates_fail_closed"
+  },
+  "pass": true,
+  "schema_version": "d034-preinference-harness-v1",
+  "stdout_sha256_in_log": true,
+  "wall_seconds": 16.286371505004354
+}

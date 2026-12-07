@@ -1,0 +1,10 @@
+{
+  "cache_path_bytes_at_poststate": 0,
+  "cache_path_exists_at_poststate": false,
+  "created_at": "2026-12-07T18:39:55Z",
+  "disk_free_bytes": 10753261568,
+  "generation_started": false,
+  "loadavg_1m": 1.09619140625,
+  "memory_available_bytes": 23428337664,
+  "schema_version": "d034-post-preflight-environment-v1"
+}

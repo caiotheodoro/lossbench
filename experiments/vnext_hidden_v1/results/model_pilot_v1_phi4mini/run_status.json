@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-07T18:39:55Z",
+  "generation_authorized": false,
+  "generation_started": false,
+  "outcome_label": "INFEASIBLE_ENVIRONMENT",
+  "reason": "conservative heavy-tailed CPU feasibility gate failed",
+  "schema_version": "d034-run-status-v1"
+}
