@@ -41,6 +41,9 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+PROCESS_STARTED_AT = time.time()
+PROCESS_CPU_STARTED = sum(os.times()[:2])
+
 
 def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
@@ -59,8 +62,13 @@ def parse_model_spec(spec: str) -> tuple[str, Path, str]:
     return model_id, Path(path), digest.lower()
 
 
-def cache_key(weights_sha256: str, body: dict) -> str:
-    """Key of a request in the response cache: the weights and what was asked."""
+def cache_key(weights_sha256: str, body: dict, serving_fingerprint: str | None = None) -> str:
+    """Key of a request in the response cache: the weights and what was asked.
+
+    New measurements can bind the cache to the serving configuration by passing
+    ``serving_fingerprint``. The default remains the historical D011 key so old
+    evidence keeps its meaning.
+    """
     asked = {
         "weights_sha256": weights_sha256,
         "messages": body["messages"],
@@ -68,7 +76,17 @@ def cache_key(weights_sha256: str, body: dict) -> str:
         # 0 and 0.0 are one request: clients differ in how they write it.
         "temperature": float(body["temperature"]),
     }
+    if serving_fingerprint is not None:
+        asked["serving_fingerprint"] = serving_fingerprint
     return hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
+
+
+def canonical_sha256_json(value: dict) -> str:
+    """Stable SHA-256 of a JSON object with no incidental whitespace."""
+
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def cacheable(body: dict) -> bool:
@@ -135,18 +153,36 @@ def main() -> None:
         default=[],
         help="response cache (JSONL); repeatable. All are read, the first is appended to",
     )
+    parser.add_argument(
+        "--launch-manifest",
+        type=Path,
+        help="write exact server launch/configuration provenance to this JSON file",
+    )
+    parser.add_argument(
+        "--require-empty-cache",
+        action="store_true",
+        help="refuse to start when any cache file exists and is non-empty",
+    )
+    parser.add_argument(
+        "--bind-cache-to-serving-config",
+        action="store_true",
+        help="include the engine/context/thread/seed fingerprint in temperature-0 cache keys",
+    )
     args = parser.parse_args()
 
-    from llama_cpp import Llama  # imported late: optional dependency
+    import llama_cpp  # imported late: optional dependency
+    from llama_cpp import Llama
 
     models = {}
     digests = {}
+    model_paths = {}
     for spec in args.model:
         model_id, path, digest = parse_model_spec(spec)
         actual = sha256_of(path)
         if actual != digest:
             raise SystemExit(f"{model_id}: sha256 {actual} is not the declared {digest}")
         digests[model_id] = digest
+        model_paths[model_id] = str(path)
         models[model_id] = Llama(
             model_path=str(path),
             n_ctx=args.n_ctx,
@@ -155,12 +191,61 @@ def main() -> None:
             verbose=False,
             seed=0,
         )
+    if args.require_empty_cache:
+        nonempty = [str(path) for path in args.cache if path.exists() and path.stat().st_size]
+        if nonempty:
+            raise SystemExit(f"cache files are not empty: {nonempty}")
+
+    serving_config = {
+        "engine": "llama-cpp-python",
+        "engine_version": llama_cpp.__version__,
+        "n_ctx": args.n_ctx,
+        "n_threads": args.threads,
+        "n_threads_batch": args.threads,
+        "seed": 0,
+    }
+    serving_fingerprint = canonical_sha256_json(serving_config)
+    cache_config_fingerprint = serving_fingerprint if args.bind_cache_to_serving_config else None
+
     log = args.log.open("a")
     cache: dict[str, dict] = {}
     for path in args.cache:
         cache.update(load_cache(path))
     cache_out = args.cache[0].open("a") if args.cache else None
     session = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime())}-pid{os.getpid()}"
+    if args.launch_manifest:
+        args.launch_manifest.write_text(
+            json.dumps(
+                {
+                    "schema_version": "local-llm-launch-v1",
+                    "session": session,
+                    "pid": os.getpid(),
+                    "argv": [str(part) for part in os.sys.argv],
+                    "started_at": time.time(),
+                    "process_started_at": PROCESS_STARTED_AT,
+                    "model_load_wall_seconds": time.time() - PROCESS_STARTED_AT,
+                    "model_load_cpu_seconds": sum(os.times()[:2]) - PROCESS_CPU_STARTED,
+                    "port": args.port,
+                    "threads": args.threads,
+                    "n_ctx": args.n_ctx,
+                    "cache_paths": [str(path) for path in args.cache],
+                    "cache_enabled": bool(args.cache),
+                    "cache_initially_empty": not any(
+                        path.exists() and path.stat().st_size for path in args.cache
+                    ),
+                    "serving_config": serving_config,
+                    "serving_fingerprint": serving_fingerprint,
+                    "cache_bound_to_serving_config": bool(cache_config_fingerprint),
+                    "models": {
+                        model_id: {"path": model_paths[model_id], "sha256": digest}
+                        for model_id, digest in digests.items()
+                    },
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
 
     def cpu_seconds() -> float:
         return sum(os.times()[:2])
@@ -188,7 +273,11 @@ def main() -> None:
             for key in ("max_tokens", "temperature"):
                 if key in body:
                     kwargs[key] = body[key]
-            key = cache_key(digests[model_id], body) if cacheable(body) else None
+            key = (
+                cache_key(digests[model_id], body, cache_config_fingerprint)
+                if cacheable(body)
+                else None
+            )
             wall, cpu = time.perf_counter(), cpu_seconds()
             hit = key is not None and key in cache
             if hit:
@@ -204,6 +293,7 @@ def main() -> None:
                                 "key": key,
                                 "model": model_id,
                                 "weights_sha256": digests[model_id],
+                                "serving_fingerprint": cache_config_fingerprint,
                                 "session": session,
                                 "generated_at": time.time(),
                                 "response": response,

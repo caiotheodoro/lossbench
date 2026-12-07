@@ -14,3 +14,6 @@ data/raw/
 # the bulky binary ledger files.
 *.duckdb
 *.duckdb.wal
+
+# pinned local measurement weights are hash-verified artifacts, not git objects
+experiments/vnext_hidden/weights/*.gguf

@@ -18,6 +18,9 @@ dependencies = [
     "scipy>=1.17.1",
 ]
 
+[project.optional-dependencies]
+local-llm = ["llama-cpp-python==0.3.38"]
+
 [dependency-groups]
 dev = [
     "gradio>=6.24.0",
