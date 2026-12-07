@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/home/ubuntu/repos/lossbench/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/test_vnext_hidden_pilot.py",
+    "tests/test_vnext_hidden_state.py",
+    "tests/test_local_llm_cache.py"
+  ],
+  "child_cpu_seconds": 6.34,
+  "cwd": "/home/ubuntu/repos/lossbench",
+  "executed_before_weights_download": false,
+  "finished_at_utc": "2026-12-07T15:38:52.462024+00:00",
+  "model_inference_calls": 0,
+  "process_cpu_seconds": 0.0026676760000000008,
+  "returncode": 0,
+  "schema_version": "vnext-hidden-mock-test-log-v1",
+  "started_at_utc": "2026-12-07T15:38:47.404775+00:00",
+  "stderr": "",
+  "stdout": "...............................                                          [100%]\n",
+  "wall_seconds": 5.057286165072583,
+  "weights_present_at_start": true
+}

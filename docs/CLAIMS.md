@@ -42,6 +42,7 @@ that. The trained-local control under `experiments/h1_control` can only back
 | C16 | On the smoke under prompt version 2 (D011; same 120 tasks) the 1.5B local arm parses 1.000 and passes 0.158, below the modal floor of 0.208; the replacement 3B arm (Llama 3.2) parses 0.908 and passes 0.317; both fail the smoke gate. The lookup table passes 0.625 on the same tasks. Neither arm wrote a bare enum, and strict and lenient readings agree. The H1 attempt ended here; no seed-7 call was made. Every figure is a single draw: temperature-0 output is not repeatable from the weights on this machine. Regenerating 30 of the 120 tasks per arm changed 5 of 60 texts and no pass or no-answer; whether the 3B arm's parse rate would stay below 0.95 on a full regeneration is not established (D013, post hoc). This is not H1 evidence (D012). | measured | `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-v2-2026-12-02/h1_validity.json`, `experiments/local_llm/results/repeat-check-smoke-v2-2026-12-03/summary.json`, `tests/test_local_smoke_evidence.py` |
 | C17 | On the second attempt's smoke (D014 arms, prompt version 2, train seed 101, the same 120 tasks, temperature 0) the 7B Qwen arm parses 1.000 and passes 0.617 (74/120) and the 3.8B Phi arm parses 1.000 and passes 0.683 (82/120), against a modal floor of 0.208; both pass the smoke gate. The lookup table passes 0.625 on the same tasks, one task more than the 7B arm. Neither arm errs on a CRITICAL task or gives a no-answer, and strict and lenient readings agree. Every figure is a single draw: temperature-0 output is not repeatable from the weights on this machine (D013), and this smoke was not regenerated. This is not H1 evidence (D015): it is the train seed. No seed-7 result existed when D015 was written; the finished seed-7 measurement is H1/D016, not this smoke. | measured | `experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/leaderboard.json`, `experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/h1_validity.json`, `experiments/local_llm/results/smoke-seed101-attempt2-2026-12-03/completions.jsonl`, `tests/test_local_smoke_evidence.py` |
 | C18 | The D017 hidden-state v0 extension has low trivial floors on its fixed 600-task evaluation set: schema-only 0.0000, train-fitted modal constant 0.1000, explicit lookup/shallow surface copy 0.2867 with exact upper 95% bound 0.3186, while noise-blind latest-write control passes 0.5300 and the evidence oracle passes 1.0000. All four registered gates pass; no model inference was run. This is synthetic control evidence about lookup resistance, not H1 evidence, not external validity, and not independent label validation. | measured | `experiments/vnext_hidden/results/floor_measurement_v0.json`, `experiments/vnext_hidden/README.md`, `tests/test_vnext_hidden_state.py` |
+| C19 | The first D030 fixed-artifact Phi pilot is an incomplete no-model-evidence operational result: weights and context preflight were hash/token validated, the three fixed health calls completed in 145.9261 wall seconds, 402 of 600 ordered first evaluation completion rows were mirrored (with one additional terminal cap-crossing position-402 response preserved only in server/cache logs), cumulative generation CPU reached 41457.7900 seconds (57.7900 over the nominal cap because the terminal indivisible response completed before the post-response stop check), and the frozen hard stop fired before all 660 required generations. That cap-crossing position-402 response remains only in server/cache logs and was not appended to the completion evidence or scored. No repeat audit or accuracy scoring ran. This is not capability, comparator, H1 or external-validity evidence. | measured | `experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json`, `experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validation.json`, `experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.md` |
 
 ## Known gaps that bound these claims
 
@@ -66,6 +67,18 @@ that. The trained-local control under `experiments/h1_control` can only back
   domain), which the intervals do not include.
 - C1 and C4 use constructed error patterns. They say nothing about how often
   real models err on high-severity tasks.
+- C19's pilot artifact is an incomplete operational measurement only. Its
+  partial first completions are preserved, but no strict-parse, correctness,
+  comparator, repeat-stability or capability claim is made from them. The CPU
+  hard-stop result does not generalize to GPU-hosted, unquantized,
+  multi-turn, larger-context or otherwise configured models. Its post-response
+  CPU stop also allowed one terminal indivisible generation to finish after
+  the nominal cap; that row is accounted for in server/cache logs but excluded
+  from completion evidence. The corrected audit is terminal-row aware: artifact
+  integrity passes, while protocol exactness and registered replay validation
+  fail closed on the 57.790000000015425 CPU-second cap exceedance rather than
+  hiding it.
+
 - C18's hidden-state extension is still synthetic and self-oracled: the
   evidence oracle is the published rule implementation, not an independent
   label source. Its richer output contract also means its pass rates are not

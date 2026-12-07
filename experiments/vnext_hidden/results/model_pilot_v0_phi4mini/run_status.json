@@ -1,0 +1,9 @@
+{
+  "client_cpu_seconds": 1.298052546,
+  "no_resume": true,
+  "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "reason": "generation CPU budget exhausted",
+  "requests_completed": 406,
+  "server_cpu_seconds_observed": 41457.790000000015,
+  "wall_seconds": 11564.676924622967
+}

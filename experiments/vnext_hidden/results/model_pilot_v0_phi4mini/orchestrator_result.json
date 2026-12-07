@@ -1,0 +1,82 @@
+{
+  "card_exists": true,
+  "events": [
+    {
+      "event": "prefetch_process_exited",
+      "time": 1796653187.297212
+    },
+    {
+      "event": "eval_server_sigterm",
+      "time": 1796653187.2972884
+    },
+    {
+      "alive": false,
+      "event": "eval_server_stopped",
+      "time": 1796653187.5976892
+    },
+    {
+      "event": "status_after_eval",
+      "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+      "time": 1796653187.597979
+    },
+    {
+      "argv": [
+        "/home/ubuntu/repos/lossbench/.venv/bin/python",
+        "experiments/vnext_hidden/record_incomplete.py",
+        "--manifest",
+        "/tmp/vnext-pilot-manifest-d030",
+        "--out",
+        "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini",
+        "--label",
+        "INCOMPLETE_NO_MODEL_EVIDENCE",
+        "--reason",
+        "generation CPU budget exhausted"
+      ],
+      "event": "record_incomplete_start",
+      "time": 1796653187.59803
+    },
+    {
+      "event": "record_incomplete_exit",
+      "returncode": 0,
+      "time": 1796653189.5053449
+    },
+    {
+      "argv": [
+        "/home/ubuntu/repos/lossbench/.venv/bin/python",
+        "experiments/vnext_hidden/validate_pilot.py",
+        "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini",
+        "--require-zero-model-calls"
+      ],
+      "event": "validate_start",
+      "time": 1796653189.5054793
+    },
+    {
+      "event": "validate_exit",
+      "returncode": 0,
+      "time": 1796653191.6815672
+    },
+    {
+      "argv": [
+        "/home/ubuntu/repos/lossbench/.venv/bin/python",
+        "experiments/vnext_hidden/render_pilot_card.py",
+        "/home/ubuntu/repos/lossbench/experiments/vnext_hidden/results/model_pilot_v0_phi4mini"
+      ],
+      "event": "render_card_start",
+      "time": 1796653191.6817393
+    },
+    {
+      "event": "render_card_exit",
+      "returncode": 0,
+      "time": 1796653191.7713954
+    }
+  ],
+  "final_status": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "record_returncode": 0,
+  "render_returncode": 0,
+  "status_after_eval": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "summary_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "validate_returncode": 0,
+  "validation_exists": true,
+  "watcher_cpu_seconds": 0.129997268,
+  "watcher_wall_seconds": 11151.829309195047
+}

@@ -25,6 +25,13 @@ def test_key_depends_on_weights_and_request_and_not_on_number_spelling():
     assert key != serve.cache_key("a" * 64, changed)
 
 
+def test_optional_serving_fingerprint_changes_cache_identity():
+    body = {**BODY, "temperature": 0}
+    legacy = serve.cache_key("a" * 64, body)
+    assert legacy == serve.cache_key("a" * 64, body, None)
+    assert legacy != serve.cache_key("a" * 64, body, "fingerprint")
+
+
 def test_only_greedy_requests_are_cached():
     assert serve.cacheable({**BODY, "temperature": 0.0})
     assert not serve.cacheable({**BODY, "temperature": 0.7})

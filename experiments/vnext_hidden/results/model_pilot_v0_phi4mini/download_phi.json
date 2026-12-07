@@ -1,0 +1,13 @@
+{
+  "bytes_written_or_read": 2491874688,
+  "cpu_seconds": 10.209307036,
+  "error": null,
+  "paid_api_usd": 0.0,
+  "path": "experiments/vnext_hidden/weights/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+  "schema_version": "vnext-hidden-download-v1",
+  "sha256": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+  "sha256_matches": true,
+  "status": "downloaded",
+  "url": "https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF/resolve/7ff82c2aaa4dde30121698a973765f39be5288c0/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+  "wall_seconds": 15.2074987241067
+}

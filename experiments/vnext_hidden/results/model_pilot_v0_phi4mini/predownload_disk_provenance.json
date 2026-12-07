@@ -1,0 +1,11 @@
+{
+  "corrected_for_successor": "fetch_phi.py now writes a direct pre-download disk artifact",
+  "direct_measurement_available": false,
+  "inference_limitation": "the sum above is contextual post-download evidence only, not a direct pre-download measurement, because other shared-VM filesystem changes cannot be excluded",
+  "postdownload_preflight_free_bytes": 8011608064,
+  "reason": "the D030 download implementation did not measure free disk before download; a post-hoc correction cannot recreate the past shared-VM filesystem state and no numeric pre-download value is fabricated",
+  "schema_version": "vnext-hidden-predownload-disk-provenance-v1",
+  "unrecoverable_post_hoc": true,
+  "weights_bytes": 2491874688,
+  "weights_plus_postdownload_free_bytes": 10503482752
+}

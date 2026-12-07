@@ -1,0 +1,36 @@
+{
+  "accuracy_scored": false,
+  "cap_crossing_row": {
+    "accuracy_scored": false,
+    "cache_row_sha256": "01506a4d0e54369ac69b2cf9f01652a62f3d6ae6eb7a00438333436168fe1711",
+    "completion_text_included": false,
+    "completion_tokens": 44,
+    "cpu_cap_seconds": 41400,
+    "cpu_seconds": 123.45,
+    "cpu_seconds_over_cap": 57.790000000015425,
+    "evidence_handling": "preserved in raw server/cache rows, deliberately absent from completions_eval.jsonl because the post-response CPU-cap check fired before append, and never accuracy-scored",
+    "key": "5cef5d93a032586c9e24cdd94d39e3ccc7ddaa644bad4875f62d12e21a2e375d",
+    "prompt_tokens": 1328,
+    "raw_evidence_bytes_altered": false,
+    "schema_version": "vnext-hidden-cap-crossing-row-v1",
+    "server_cpu_after_terminal": 41457.790000000015,
+    "server_cpu_before_terminal": 41334.34000000002,
+    "server_row_index_zero_based": 405,
+    "server_row_sha256": "731e8b0e09a7074791f817bfff22fd3a04faeb047829c12fd7a2641e81a3cf0e",
+    "suite_position": 402,
+    "terminal_unmirrored_rows": 1,
+    "wall_seconds": 31.6853
+  },
+  "outcome_label": "INCOMPLETE_NO_MODEL_EVIDENCE",
+  "raw_evidence_names_preserved": [
+    "completions_eval.jsonl",
+    "completions_health.jsonl",
+    "completions_repeat.jsonl",
+    "eval_server.stderr",
+    "eval_server.stdout",
+    "phi.cache.jsonl",
+    "repeat_server_calls.jsonl",
+    "server_calls.jsonl"
+  ],
+  "written_at_utc": "2026-12-07T15:24:25.256844+00:00"
+}

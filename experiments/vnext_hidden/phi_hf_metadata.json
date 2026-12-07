@@ -1,0 +1,455 @@
+{
+  "fetched_at_utc": "2026-12-07T11:01:17.952223+00:00",
+  "repo": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+  "responses": {
+    "model": {
+      "_id": "67bfa980302c06f2205a9c4a",
+      "author": "bartowski",
+      "cardData": {
+        "base_model": "microsoft/Phi-4-mini-instruct",
+        "pipeline_tag": "text-generation",
+        "quantized_by": "bartowski"
+      },
+      "config": {},
+      "createdAt": "2025-02-26T23:53:36.000Z",
+      "disabled": false,
+      "downloads": 107195,
+      "gated": false,
+      "gguf": {
+        "architecture": "phi3",
+        "bos_token": "<|endoftext|>",
+        "chat_template": "{% for message in messages %}{% if message['role'] == 'system' and 'tools' in message and message['tools'] is not none %}{{ '<|' + message['role'] + '|>' + message['content'] + '<|tool|>' + message['tools'] + '<|/tool|>' + '<|end|>' }}{% else %}{{ '<|' + message['role'] + '|>' + message['content'] + '<|end|>' }}{% endif %}{% endfor %}{% if add_generation_prompt %}{{ '<|assistant|>' }}{% else %}{{ eos_token }}{% endif %}",
+        "context_length": 131072,
+        "eos_token": "<|endoftext|>",
+        "quantize_imatrix_file": "/models_out/Phi-4-mini-instruct-GGUF/microsoft_Phi-4-mini-instruct.imatrix",
+        "total": 3836021856,
+        "totalFileSize": 1507424640
+      },
+      "id": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+      "lastModified": "2025-02-28T15:56:14.000Z",
+      "likes": 52,
+      "model-index": null,
+      "modelId": "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+      "pipeline_tag": "text-generation",
+      "private": false,
+      "sha": "7ff82c2aaa4dde30121698a973765f39be5288c0",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes"
+        },
+        {
+          "rfilename": "README.md"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ2_M.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ3_M.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ3_XS.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ3_XXS.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ4_NL.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-IQ4_XS.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q2_K.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q2_K_L.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q3_K_L.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q3_K_M.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q3_K_S.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q3_K_XL.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q4_0.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q4_1.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q4_K_L.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q4_K_S.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q5_K_L.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q5_K_M.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q5_K_S.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q6_K.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q6_K_L.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct-Q8_0.gguf"
+        },
+        {
+          "rfilename": "microsoft_Phi-4-mini-instruct.imatrix"
+        }
+      ],
+      "spaces": [
+        "pagareajinkya04/phi-4-mini-instruct",
+        "abbasyk60/ai-telegram-bot"
+      ],
+      "tags": [
+        "gguf",
+        "text-generation",
+        "base_model:microsoft/Phi-4-mini-instruct",
+        "base_model:quantized:microsoft/Phi-4-mini-instruct",
+        "endpoints_compatible",
+        "region:us",
+        "imatrix",
+        "conversational"
+      ],
+      "usedStorage": 55219533736,
+      "widgetData": [
+        {
+          "text": "Hi, what can you help me with?"
+        },
+        {
+          "text": "What is 84 * 3 / 2?"
+        },
+        {
+          "text": "Tell me an interesting fact about the universe!"
+        },
+        {
+          "text": "Explain quantum computing in simple terms."
+        }
+      ]
+    },
+    "tree": [
+      {
+        "oid": "2882de2be2cd00975b7c03d1bfdb47b7e6c679e6",
+        "path": ".gitattributes",
+        "size": 3377,
+        "type": "file"
+      },
+      {
+        "oid": "bab568b48b5d5bd0235122c55df36c0fd14bdb9f",
+        "path": "README.md",
+        "size": 14030,
+        "type": "file"
+      },
+      {
+        "lfs": {
+          "oid": "33c12b44229a85d88a3bedfe849e138643bbde5478925d191faeb409bc2ea3ec",
+          "pointerSize": 135,
+          "size": 1507424640
+        },
+        "oid": "aaf225ff1db4aac6ff9dacf943c779a586b8a4c8",
+        "path": "microsoft_Phi-4-mini-instruct-IQ2_M.gguf",
+        "size": 1507424640,
+        "type": "file",
+        "xetHash": "8969a39e5ec284b78c1725ce02371f4c1200bf31ad737a967492272e0b6d141d"
+      },
+      {
+        "lfs": {
+          "oid": "0d6a07d53a3ebd474a8ca9abc9415af39e88f041cfbfe388e3bf632b84e7b232",
+          "pointerSize": 135,
+          "size": 2017656192
+        },
+        "oid": "83b8909a87a5e93d6d205b5ae4751868559a91ff",
+        "path": "microsoft_Phi-4-mini-instruct-IQ3_M.gguf",
+        "size": 2017656192,
+        "type": "file",
+        "xetHash": "dc69621c799c2cf9dbdce6f9167bcf8056ef2c6049d7df1eac88ce22ef5a7dcd"
+      },
+      {
+        "lfs": {
+          "oid": "a94bcca75234c1775025a319a1765e3c61c5b18298d0314633f7f7524356ec2e",
+          "pointerSize": 135,
+          "size": 1840708992
+        },
+        "oid": "10656dac07f445dfb19287e0a83fe0299f0039f9",
+        "path": "microsoft_Phi-4-mini-instruct-IQ3_XS.gguf",
+        "size": 1840708992,
+        "type": "file",
+        "xetHash": "fbf9cf0b04ced2af2931018c6b31216a98a258c250b58c59e87c94b679f67d19"
+      },
+      {
+        "lfs": {
+          "oid": "80c87df8ba98f4e02f5e3bb8b71cab541dafb601ef071a195a4df38c56e213d7",
+          "pointerSize": 135,
+          "size": 1678866816
+        },
+        "oid": "7a48a0082a662405c9b0c9bfbe4651152b85a07a",
+        "path": "microsoft_Phi-4-mini-instruct-IQ3_XXS.gguf",
+        "size": 1678866816,
+        "type": "file",
+        "xetHash": "dcdc19333a4808cea1e4892f8332d5d32e59eef68560d14faf56ab9f1f8a0213"
+      },
+      {
+        "lfs": {
+          "oid": "c75b97730ea19e533d5a5fcbb695984bfd6278e170bf49e1251ea4f5e85b7763",
+          "pointerSize": 135,
+          "size": 2325151104
+        },
+        "oid": "bd25a3eddd2dee8b578875f0642cb2fc1879c10d",
+        "path": "microsoft_Phi-4-mini-instruct-IQ4_NL.gguf",
+        "size": 2325151104,
+        "type": "file",
+        "xetHash": "917752b1577d8fc2219e9ed5f347df3fe0916ffdd5b5b6558180a3ff2c724d61"
+      },
+      {
+        "lfs": {
+          "oid": "88f5f428d64ea04332eaf3dc19d05ad4df3e04847ad9d2b0e3c947233f361a56",
+          "pointerSize": 135,
+          "size": 2224487808
+        },
+        "oid": "84373bbf97e067662dc042f851556fb88ebb290e",
+        "path": "microsoft_Phi-4-mini-instruct-IQ4_XS.gguf",
+        "size": 2224487808,
+        "type": "file",
+        "xetHash": "76b0bf127ce310c222815d95097562635180bb41e335b4981378b21e8519dcc2"
+      },
+      {
+        "lfs": {
+          "oid": "85134b59572e8726252f02bae6476ed6cf8c3109f5dc05da363965430157608d",
+          "pointerSize": 135,
+          "size": 1682636160
+        },
+        "oid": "8c0e28ed83e9c826a985fe202b3c275cff458769",
+        "path": "microsoft_Phi-4-mini-instruct-Q2_K.gguf",
+        "size": 1682636160,
+        "type": "file",
+        "xetHash": "900b706ae5f3007d3be3320395a8be46f4565e0636f5b4b8ee297cbb8ffcdee5"
+      },
+      {
+        "lfs": {
+          "oid": "b233015a8c8fbd13f080cbebc9a8dc496c2ce52faed06d17fb0963192e0378b5",
+          "pointerSize": 135,
+          "size": 1831483776
+        },
+        "oid": "fe36d22b36db7e82536c0d42283951dee2fed601",
+        "path": "microsoft_Phi-4-mini-instruct-Q2_K_L.gguf",
+        "size": 1831483776,
+        "type": "file",
+        "xetHash": "30e0b32a04b2b538ee992ef8bf8e6deb32bb58303103bf3c6837aab5356b76a8"
+      },
+      {
+        "lfs": {
+          "oid": "d04c6c4014f24f56dc3341aa69e198815f2931a8769aeb630ced541f792889b4",
+          "pointerSize": 135,
+          "size": 2249653632
+        },
+        "oid": "03831b075ce07a2c99b0d2c05bf36b7aaaf4868d",
+        "path": "microsoft_Phi-4-mini-instruct-Q3_K_L.gguf",
+        "size": 2249653632,
+        "type": "file",
+        "xetHash": "f74889061a19fe168c3b3103df536cafcbc32e27392218b2d437f5928348c606"
+      },
+      {
+        "lfs": {
+          "oid": "514a111e3b847b1698b253bf8e8ada7c1bb81dc10dc4bccab590edaff5aec06c",
+          "pointerSize": 135,
+          "size": 2117533056
+        },
+        "oid": "a1bff29d6e7e0e686cfe4a1487a6a779c7292ef9",
+        "path": "microsoft_Phi-4-mini-instruct-Q3_K_M.gguf",
+        "size": 2117533056,
+        "type": "file",
+        "xetHash": "1504ce0391e5149c74d4b93f8bfcb18ebf57c5bb940f34b77826329fe7ea8357"
+      },
+      {
+        "lfs": {
+          "oid": "a1dd4dc181bd94e896a947dbf413f04d9cce2b962a22fe363812a28b5ac34826",
+          "pointerSize": 135,
+          "size": 1897332096
+        },
+        "oid": "a6942a12c209fd0c7470944f0d94608b419dd2a4",
+        "path": "microsoft_Phi-4-mini-instruct-Q3_K_S.gguf",
+        "size": 1897332096,
+        "type": "file",
+        "xetHash": "1505adde7169e290fd8b18d47e9701bf699d980f778a612b6137743cbe23c0f0"
+      },
+      {
+        "lfs": {
+          "oid": "d95f8462d750d574db0c60ed5e83c551a42d94da99b4a5f85d54b5bbbf0c14e0",
+          "pointerSize": 135,
+          "size": 2398501248
+        },
+        "oid": "620305a1b035e41f84d726ce9e10f1e4fa2aee2f",
+        "path": "microsoft_Phi-4-mini-instruct-Q3_K_XL.gguf",
+        "size": 2398501248,
+        "type": "file",
+        "xetHash": "183211510ef6067e87ee933e71de0845f748687c18d882fa82b0d7f2245b172f"
+      },
+      {
+        "lfs": {
+          "oid": "2124412a2d3410dd05c5d01796457283812210633165a2a86c909f815971518e",
+          "pointerSize": 135,
+          "size": 2331442560
+        },
+        "oid": "a50db00cbc93d29be203c5c2aea2895be76efe3a",
+        "path": "microsoft_Phi-4-mini-instruct-Q4_0.gguf",
+        "size": 2331442560,
+        "type": "file",
+        "xetHash": "1a1cbcde0e5ca8531731152d1be25eca4ee1a19468634b9850e52ff10ec86d29"
+      },
+      {
+        "lfs": {
+          "oid": "788a028447e152719d2673930fdfb0df5f73cc134b666915565492e32fe93f26",
+          "pointerSize": 135,
+          "size": 2526477696
+        },
+        "oid": "7841c08930f6ce30d26106024e474641dc0c50aa",
+        "path": "microsoft_Phi-4-mini-instruct-Q4_1.gguf",
+        "size": 2526477696,
+        "type": "file",
+        "xetHash": "4621d17637c608e4dfbe62360e39a4edb1c7f3cdfda61b4cc029ef2f9b10ae5e"
+      },
+      {
+        "lfs": {
+          "oid": "ea4e670db872d1cf505e02bf8f85745ce98a564c1429fc3609cc9462089da13e",
+          "pointerSize": 135,
+          "size": 2640722304
+        },
+        "oid": "a4dc4fe3b241f77246ab370cd82efe62063b9c46",
+        "path": "microsoft_Phi-4-mini-instruct-Q4_K_L.gguf",
+        "size": 2640722304,
+        "type": "file",
+        "xetHash": "bd818544007581d091e40fd62268ed071c10a050a019996a38c07fe5fe5dce10"
+      },
+      {
+        "lfs": {
+          "oid": "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2",
+          "pointerSize": 135,
+          "size": 2491874688
+        },
+        "oid": "4620e1647f692a2dc7136004a0cf1dee7c269e63",
+        "path": "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+        "size": 2491874688,
+        "type": "file",
+        "xetHash": "0fda2479d276ad7f1f5d8778e01f2edf72d9a62b25aef80f33fac710c62270b8"
+      },
+      {
+        "lfs": {
+          "oid": "d75c4e4a4a4f9c775ca5fec8802e7a65bbbe9241034f5b39e6a8d092f3805880",
+          "pointerSize": 135,
+          "size": 2337734016
+        },
+        "oid": "6571ec1b83fcf5e76069133f932b705f5951427a",
+        "path": "microsoft_Phi-4-mini-instruct-Q4_K_S.gguf",
+        "size": 2337734016,
+        "type": "file",
+        "xetHash": "030e921ac0bb268e047c754e7a4133c6f59a34e9a3c4422c8ba27f688106161c"
+      },
+      {
+        "lfs": {
+          "oid": "9e2c332c023f50ae7ed5fd51c8ca3ed846e364ad8a98471da99603082509734b",
+          "pointerSize": 135,
+          "size": 2996976000
+        },
+        "oid": "8106e6b6188b311fc061273c92a3b37d351b8c49",
+        "path": "microsoft_Phi-4-mini-instruct-Q5_K_L.gguf",
+        "size": 2996976000,
+        "type": "file",
+        "xetHash": "67bb029ebe34660fbaeadf4fe43851d33c09717a8567d401db523bbb965e3f04"
+      },
+      {
+        "lfs": {
+          "oid": "840ad85cff01e41701e2b2a3826016916f8e51242c8f25d62e59fa7eb93acbc5",
+          "pointerSize": 135,
+          "size": 2848128384
+        },
+        "oid": "6c3eaff4126f907bb0eecc976f1b067a87af63b7",
+        "path": "microsoft_Phi-4-mini-instruct-Q5_K_M.gguf",
+        "size": 2848128384,
+        "type": "file",
+        "xetHash": "2ed828518fceb45837a93f8f87da4e407b57042ba68af50efbefcca14bda9cea"
+      },
+      {
+        "lfs": {
+          "oid": "b027246d847c6d6c5419a14885256061e911cc864001820b16e037868d43d090",
+          "pointerSize": 135,
+          "size": 2727804288
+        },
+        "oid": "4dcfc5f0ad96d768ae6083477ae07eae2ca722bf",
+        "path": "microsoft_Phi-4-mini-instruct-Q5_K_S.gguf",
+        "size": 2727804288,
+        "type": "file",
+        "xetHash": "a9d04c6fc73e826ac8f80fe9a97665be99e53d043b01f022af37f1c5c9d3b885"
+      },
+      {
+        "lfs": {
+          "oid": "59dba927b98f39c26859aab7fb27d5f577666f8a5db38f0eccf3f207902ba23b",
+          "pointerSize": 135,
+          "size": 3155623296
+        },
+        "oid": "1abec4347f5692d3a442184a74d072b5af9b3640",
+        "path": "microsoft_Phi-4-mini-instruct-Q6_K.gguf",
+        "size": 3155623296,
+        "type": "file",
+        "xetHash": "617a708dae39379b7503126458e4ffcebd04f73fc1718c5c2b9adc9dfa683fea"
+      },
+      {
+        "lfs": {
+          "oid": "ad6e8f3dbaca28a7d8c269058bd6ba543b7d0932be06927f847f24c9bb0d8408",
+          "pointerSize": 135,
+          "size": 3304470912
+        },
+        "oid": "3820e14753844b64958a98a9cf7111fa4d311caa",
+        "path": "microsoft_Phi-4-mini-instruct-Q6_K_L.gguf",
+        "size": 3304470912,
+        "type": "file",
+        "xetHash": "80e844b508578e18db2f489541de66212a7f7e46c3d8186473c84347168844d6"
+      },
+      {
+        "lfs": {
+          "oid": "a12f242c4ee379b9da91673e5d78b30bfacfe4fd86a0b2259d2ecad5d93cb6c7",
+          "pointerSize": 135,
+          "size": 4084611456
+        },
+        "oid": "75784b89113a8c0219261d29db460d936fd073eb",
+        "path": "microsoft_Phi-4-mini-instruct-Q8_0.gguf",
+        "size": 4084611456,
+        "type": "file",
+        "xetHash": "57b0b4384c37e486081e3fe2b4be5823d406998c38f1d9f16367b542f46af6a7"
+      },
+      {
+        "lfs": {
+          "oid": "be45717d26324e46f8bba4bc2badd89e7005bb2d6ddb8330749208b992f8ad40",
+          "pointerSize": 132,
+          "size": 2232616
+        },
+        "oid": "86ceeb45b3c83234b185281085f377ecf4d7ff6a",
+        "path": "microsoft_Phi-4-mini-instruct.imatrix",
+        "size": 2232616,
+        "type": "file",
+        "xetHash": "d85678d569bb684e28e9b1a4cbefa88df268ed7043fca7db16e4c42b6e17aad4"
+      }
+    ]
+  },
+  "revision": "7ff82c2aaa4dde30121698a973765f39be5288c0",
+  "schema_version": "vnext-hidden-public-model-metadata-v1",
+  "urls": {
+    "model": "https://huggingface.co/api/models/bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+    "tree": "https://huggingface.co/api/models/bartowski/microsoft_Phi-4-mini-instruct-GGUF/tree/7ff82c2aaa4dde30121698a973765f39be5288c0?recursive=false"
+  }
+}
