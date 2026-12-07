@@ -1,5 +1,5 @@
 {
-  "artifact_bytes_excluding_weights_and_python_environment": 3933862,
+  "artifact_bytes_excluding_weights_and_python_environment": 3934020,
   "artifact_file_bytes_excluding_weights_and_python_environment": [
     {
       "bytes": 351351,
@@ -42,7 +42,7 @@
       "file": "operational_audit.json"
     },
     {
-      "bytes": 6984,
+      "bytes": 7142,
       "file": "operations_effort.json"
     },
     {
@@ -225,8 +225,8 @@
   "method": "computed replay-only from committed raw logs/artifacts; call wall sums exclude inter-request gaps and are reported beside driver elapsed wall where present",
   "operations_effort_computation": {
     "child_cpu_seconds": 0.0,
-    "process_cpu_seconds": 0.06999999999999984,
-    "wall_seconds": 0.06845618004444987
+    "process_cpu_seconds": 0.08000000000000007,
+    "wall_seconds": 0.08396684401668608
   },
   "orchestrator": {
     "watcher_cpu_seconds": 0.129997268,
