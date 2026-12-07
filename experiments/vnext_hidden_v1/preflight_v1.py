@@ -17,7 +17,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from lossbench.vnext.audit_verifier_v1 import audit_answer  # noqa: E402
+from lossbench.vnext.audit_verifier_v1 import (  # noqa: E402
+    audit_answer,
+    audit_correct,
+    audit_strict_parse_completion,
+    audit_strict_schema_valid,
+)
 from lossbench.vnext.conformance_v1 import evaluate_conformance  # noqa: E402
 from lossbench.vnext.pilot_v1 import (  # noqa: E402
     CONTRACT_WITNESS_TOKEN_LIMIT,
@@ -29,14 +34,14 @@ from lossbench.vnext.pilot_v1 import (  # noqa: E402
     MODEL_BYTES,
     MODEL_SHA256,
     N_CTX,
+    REPEAT_POSITIONS,
+    SCENARIOS,
     SERVING_CONFIG,
     TRAIN_SUITE_SHA256,
     atomic_write_json,
     comparator_correct_vectors,
     conservative_feasibility,
     file_manifest_entry,
-    REPEAT_POSITIONS,
-    SCENARIOS,
     generation_manifest_rows,
     hidden_suites,
     incomplete_summary,
@@ -192,29 +197,83 @@ def quarantine_manifest() -> dict[str, Any]:
     }
 
 
+FALLBACK_ALWAYS_REQUIRED = [
+    "protocol_freeze.json",
+    "predownload_environment.json",
+    "preuse_weights_verification.json",
+    "preinference_harness.json",
+    "mock_tests.log",
+    "download_poststate.json",
+    "post_preflight_environment.json",
+    "preflight_context.json",
+    "cache_prestate.json",
+    "generation_input.jsonl",
+    "repeat_input.jsonl",
+    "control_vectors.json",
+    "verifier_conformance.json",
+    "d030_quarantine.json",
+    "run_manifest.json",
+    "operations_effort.json",
+    "run_status.json",
+    "summary.json",
+    "evidence_anchors.json",
+    "artifact_manifest.json",
+    "artifact_supermanifest.json",
+]
+GENERATION_START_REQUIRED = [
+    "completions_health.jsonl",
+    "completions_eval.jsonl",
+    "completions_repeat.jsonl",
+    "server_calls.jsonl",
+    "repeat_server_calls.jsonl",
+    "dispatch_accounting.jsonl",
+    "phi_v1.cache.jsonl",
+    "eval_server_launch.json",
+    "repeat_server_launch.json",
+    "eval_server.stdout",
+    "eval_server.stderr",
+    "repeat_server.stdout",
+    "repeat_server.stderr",
+    "driver.stdout",
+    "driver.stderr",
+    "task_outcomes.jsonl",
+    "repeat_audit.json",
+]
+TERMINAL_ROW_CONDITIONAL = ["cap_terminal_rows.jsonl"]
+VALIDATION_BUNDLE_FILES = ["validation_report.json", "validation_manifest.json"]
+EXPECTED_ARTIFACT_MATRIX = {
+    "always_required_fallback_or_complete": FALLBACK_ALWAYS_REQUIRED,
+    "required_only_after_generation_start": GENERATION_START_REQUIRED,
+    "required_only_when_terminal_cap_row_occurred": TERMINAL_ROW_CONDITIONAL,
+    "separate_validation_bundle_not_inside_evidence": VALIDATION_BUNDLE_FILES,
+    "absence_semantics": "fallback generation/log/dispatch files are absent because zero generation was authorized; their absence is required evidence of no model inference",
+}
+ALLOWED_EVIDENCE_CLASSES = {"raw evidence", "derived evidence", "operational provenance"}
+
+
 def build_manifest(evidence: Path) -> dict[str, Any]:
     roles = {
         "protocol_freeze.json": ("freeze-root-copy", "operational provenance"),
-        "predownload_environment.json": ("direct predownload gate", "raw operational evidence"),
+        "predownload_environment.json": ("direct predownload gate", "raw evidence"),
         "preuse_weights_verification.json": (
             "direct weights verification",
-            "raw operational evidence",
+            "raw evidence",
         ),
         "preinference_harness.json": (
             "pre-inference harness proof",
-            "derived operational evidence",
+            "operational provenance",
         ),
-        "mock_tests.log": ("raw mock-only test log", "raw operational evidence"),
-        "download_poststate.json": ("download/post-verification state", "raw operational evidence"),
+        "mock_tests.log": ("raw mock-only test log", "raw evidence"),
+        "download_poststate.json": ("download/post-verification state", "raw evidence"),
         "post_preflight_environment.json": (
             "post-preflight machine/cache state",
-            "raw operational evidence",
+            "raw evidence",
         ),
         "preflight_context.json": (
             "tokenizer-only context and contract audit",
-            "derived operational evidence",
+            "operational provenance",
         ),
-        "cache_prestate.json": ("cache prestate attestation", "raw operational evidence"),
+        "cache_prestate.json": ("cache prestate attestation", "raw evidence"),
         "generation_input.jsonl": ("opaque generation input", "raw evidence"),
         "repeat_input.jsonl": ("opaque repeat input", "raw evidence"),
         "control_vectors.json": ("fixed comparator vectors", "derived evidence"),
@@ -228,25 +287,25 @@ def build_manifest(evidence: Path) -> dict[str, Any]:
         "completions_health.jsonl": ("hash-chained raw health completions", "raw evidence"),
         "completions_eval.jsonl": ("hash-chained raw eval completions", "raw evidence"),
         "completions_repeat.jsonl": ("hash-chained raw repeat completions", "raw evidence"),
-        "server_calls.jsonl": ("hash-chained eval server call log", "raw operational evidence"),
+        "server_calls.jsonl": ("hash-chained eval server call log", "raw evidence"),
         "repeat_server_calls.jsonl": (
             "hash-chained repeat server call log",
-            "raw operational evidence",
+            "raw evidence",
         ),
         "dispatch_accounting.jsonl": (
             "pre-dispatch cap accounting snapshots",
-            "raw operational evidence",
+            "raw evidence",
         ),
-        "cap_terminal_rows.jsonl": ("classified cap-terminal rows", "raw operational evidence"),
+        "cap_terminal_rows.jsonl": ("classified cap-terminal rows", "raw evidence"),
         "phi_v1.cache.jsonl": ("first-response cache", "raw evidence"),
         "eval_server_launch.json": ("eval server launch manifest", "operational provenance"),
         "repeat_server_launch.json": ("repeat server launch manifest", "operational provenance"),
-        "eval_server.stdout": ("eval server stdout", "raw operational evidence"),
-        "eval_server.stderr": ("eval server stderr", "raw operational evidence"),
-        "repeat_server.stdout": ("repeat server stdout", "raw operational evidence"),
-        "repeat_server.stderr": ("repeat server stderr", "raw operational evidence"),
-        "driver.stdout": ("driver stdout", "raw operational evidence"),
-        "driver.stderr": ("driver stderr", "raw operational evidence"),
+        "eval_server.stdout": ("eval server stdout", "raw evidence"),
+        "eval_server.stderr": ("eval server stderr", "raw evidence"),
+        "repeat_server.stdout": ("repeat server stdout", "raw evidence"),
+        "repeat_server.stderr": ("repeat server stderr", "raw evidence"),
+        "driver.stdout": ("driver stdout", "raw evidence"),
+        "driver.stderr": ("driver stderr", "raw evidence"),
         "task_outcomes.jsonl": ("primary scored task outcomes", "derived evidence"),
         "repeat_audit.json": ("repeat stability audit", "derived evidence"),
     }
@@ -259,34 +318,7 @@ def build_manifest(evidence: Path) -> dict[str, Any]:
             continue
         role, cls = roles.get(path.name, ("unclassified", "unexpected"))
         rows.append(file_manifest_entry(path, evidence, role, cls))
-    expectations = {
-        "always_required_fallback_or_complete": sorted(roles),
-        "required_only_after_generation_start": [
-            "completions_health.jsonl",
-            "completions_eval.jsonl",
-            "completions_repeat.jsonl",
-            "server_calls.jsonl",
-            "repeat_server_calls.jsonl",
-            "dispatch_accounting.jsonl",
-            "phi_v1.cache.jsonl",
-            "eval_server_launch.json",
-            "repeat_server_launch.json",
-            "eval_server.stdout",
-            "eval_server.stderr",
-            "repeat_server.stdout",
-            "repeat_server.stderr",
-            "driver.stdout",
-            "driver.stderr",
-            "task_outcomes.jsonl",
-            "repeat_audit.json",
-        ],
-        "required_only_when_terminal_cap_row_occurred": ["cap_terminal_rows.jsonl"],
-        "separate_validation_bundle_not_inside_evidence": [
-            "validation_report.json",
-            "validation_manifest.json",
-        ],
-        "absence_semantics": "fallback generation/log/dispatch files are absent because zero generation was authorized; their absence is required evidence of no model inference",
-    }
+    expectations = json.loads(json.dumps(EXPECTED_ARTIFACT_MATRIX))
     return {
         "schema_version": "d034-artifact-manifest-v1",
         "created_at": utc_now(),
@@ -305,6 +337,7 @@ def main() -> None:
     parser.add_argument("--mock-test-log", type=Path, required=True)
     parser.add_argument("--no-inference", action="store_true", required=True)
     args = parser.parse_args()
+    measurement_t0_unix = time.time()
     wall0 = time.perf_counter()
     cpu0 = time.process_time()
     evidence = args.evidence_dir
@@ -473,7 +506,51 @@ def main() -> None:
         for index, task in enumerate(eval_tasks)
         if audit_answer(task.initial_state) != task.gold
     ]
+    audit_comparator_agreement = {}
+    for name in CONTROL_NAMES:
+        output_rows = outputs.get(name, [])
+        audit_vector = [
+            bool(
+                index < len(output_rows)
+                and audit_strict_schema_valid(output_rows[index])
+                and audit_correct(task.initial_state, output_rows[index])
+            )
+            for index, task in enumerate(eval_tasks)
+        ]
+        audit_comparator_agreement[name] = {
+            "positions": len(audit_vector),
+            "agree": sum(
+                audit_vector[index] == bool(vectors[name][index])
+                for index in range(len(eval_tasks))
+            ),
+            "disagree": sum(
+                audit_vector[index] != bool(vectors[name][index])
+                for index in range(len(eval_tasks))
+            ),
+            "mismatch_positions": [
+                index
+                for index in range(len(eval_tasks))
+                if audit_vector[index] != bool(vectors[name][index])
+            ],
+        }
     conformance = evaluate_conformance()
+    conformance_mismatches = []
+    for row in conformance["cases"]:
+        audit_parsed = audit_strict_parse_completion(row["text"])
+        row["audit_observed_parse"] = audit_parsed is not None
+        row["audit_observed_schema"] = audit_strict_schema_valid(audit_parsed)
+        row["audit_reference_agrees"] = (
+            row["audit_observed_parse"] == row["observed_parse"]
+            and row["audit_observed_schema"] == row["observed_schema"]
+        )
+        if not row["audit_reference_agrees"]:
+            conformance_mismatches.append(row["id"])
+    conformance["audit_reference_agreement"] = {
+        "agree": len(conformance["cases"]) - len(conformance_mismatches),
+        "disagree": len(conformance_mismatches),
+        "mismatch_ids": conformance_mismatches,
+    }
+    conformance["pass"] = conformance["pass"] and not conformance_mismatches
     atomic_write_json(evidence / "verifier_conformance.json", conformance)
     control_doc = {
         "schema_version": "d034-control-vectors-v1",
@@ -488,6 +565,7 @@ def main() -> None:
             "disagree": len(audit_gold_mismatches),
             "mismatch_positions": audit_gold_mismatches,
         },
+        "audit_comparator_outcome_agreement": audit_comparator_agreement,
         "comparator_runtime": comparator_wall_cpu,
         "construct_limitations": [
             "consensus_amount_only is a non-oracle partial programmatic floor, not the strongest possible program",
@@ -507,6 +585,8 @@ def main() -> None:
         instrument_failures.append("comparator count mismatch")
     if audit_gold_mismatches:
         instrument_failures.append("audit verifier/reference gold disagreement")
+    if any(row["disagree"] for row in audit_comparator_agreement.values()):
+        instrument_failures.append("audit verifier/reference comparator disagreement")
     if not conformance["pass"]:
         instrument_failures.append("verifier conformance corpus failure")
     if failure is None and instrument_failures:
@@ -632,6 +712,9 @@ def main() -> None:
         "disk_free_bytes": disk.free,
         "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
     }
+    if time.perf_counter() - wall0 > 7200.0:
+        failure = "preflight wall cap exceeded"
+        label = "INFEASIBLE_ENVIRONMENT"
     if failure is None and not feasibility["go"]:
         failure = "conservative heavy-tailed CPU feasibility gate failed"
         label = "INFEASIBLE_ENVIRONMENT"
@@ -672,14 +755,47 @@ def main() -> None:
     )
     summary["conservative_feasibility"] = feasibility
     summary["construct_limitations"] = control_doc["construct_limitations"]
+    summary["cost"] = {
+        "schema_version": "d034-summary-cost-v1",
+        "download": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "preflight": {
+            "wall_seconds": time.perf_counter() - wall0,
+            "cpu_seconds": time.process_time() - cpu0,
+            "tokens": 0,
+            "bytes": 0,
+        },
+        "health": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "eval": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "repeat": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "cache_hit": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "scoring": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "validation": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+        "finalization": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+        "paid_api_usd": 0.0,
+        "gpu_seconds": 0.0,
+        "human_labels": 0,
+        "closure_semantics": (
+            "validation/finalization are completed in the external post-seal cost closure; "
+            "this sealed summary is not mutated after sealing"
+        ),
+    }
     atomic_write_json(evidence / "summary.json", summary)
     operations = {
-        "schema_version": "d034-operations-effort-v1",
+        "schema_version": "d034-operations-effort-v2",
+        "measurement_t0_unix": measurement_t0_unix,
+        "measurement_t0_note": "absolute measurement wall clock starts at the first preflight execution after freeze",
         "preflight_wall_seconds": time.perf_counter() - wall0,
         "preflight_cpu_seconds": time.process_time() - cpu0,
-        "download": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "bytes": 0},
+        "download": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "health": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "eval": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "repeat": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
+        "cache_hit": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "tokens": 0, "bytes": 0},
         "generation": {"wall_seconds": 0.0, "cpu_seconds": 0.0, "model_calls": 0, "tokens": 0},
-        "scoring_validation_finalization": {"wall_seconds": None, "cpu_seconds": None},
+        "scoring": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+        "validation": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+        "finalization": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+        "cost_closure": "measured externally after final validation-bundle sealing; see close_costs.py",
         "paid_api_usd": 0.0,
         "gpu_seconds": 0.0,
         "human_labels": 0,

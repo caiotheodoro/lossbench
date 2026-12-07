@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from experiments.vnext_hidden_v1.preflight_v1 import build_manifest  # noqa: E402
 from lossbench.vnext.pilot_v1 import (
+    ABSOLUTE_WALL_CAP_SECONDS,
+    AGGREGATE_CPU_CAP_SECONDS,
     atomic_write_json,
     read_jsonl,
     sha256_file,
     utc_now,
     verify_chain,
 )  # noqa: E402
-from experiments.vnext_hidden_v1.preflight_v1 import build_manifest  # noqa: E402
 
 CHAIN_FILES = (
     "server_calls.jsonl",
@@ -30,6 +34,22 @@ CHAIN_FILES = (
 
 
 def seal(evidence: Path) -> dict:
+    wall0 = time.perf_counter()
+    cpu0 = time.process_time()
+    try:
+        operations = json.loads((evidence / "operations_effort.json").read_text())
+        measurement_t0 = float(operations["measurement_t0_unix"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError, FileNotFoundError) as exc:
+        raise SystemExit(f"sealing refuses missing measurement accounting: {exc}") from exc
+    if time.time() - measurement_t0 >= ABSOLUTE_WALL_CAP_SECONDS:
+        raise SystemExit("absolute measurement wall hard stop reached before evidence sealing")
+    prior_cpu = float(operations.get("download", {}).get("cpu_seconds") or 0.0) + float(
+        operations.get("preflight_cpu_seconds") or 0.0
+    )
+    prior_cpu += float(operations.get("generation", {}).get("cpu_seconds") or 0.0)
+    prior_cpu += float(operations.get("scoring", {}).get("cpu_seconds") or 0.0)
+    if prior_cpu >= AGGREGATE_CPU_CAP_SECONDS:
+        raise SystemExit("aggregate measurement CPU cap reached before evidence sealing")
     heads = {}
     for name in CHAIN_FILES:
         path = evidence / name
@@ -56,14 +76,40 @@ def seal(evidence: Path) -> dict:
         "created_at": utc_now(),
     }
     atomic_write_json(evidence / "artifact_supermanifest.json", supermanifest)
+    seal_wall = time.perf_counter() - wall0
+    seal_cpu = time.process_time() - cpu0
+    supermanifest["sealing_cost"] = {
+        "wall_seconds": seal_wall,
+        "cpu_seconds": seal_cpu,
+        "ended_at_unix": time.time(),
+        "wall_cpu_cap_pass": seal_wall <= 1800.0 and seal_cpu <= 1800.0,
+    }
     return supermanifest
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument(
+        "--cost-out",
+        type=Path,
+        help="write finalization cost outside the sealed evidence directory",
+    )
     args = parser.parse_args()
     result = seal(args.evidence)
+    cost = result.pop("sealing_cost")
+    if args.cost_out is not None:
+        cost_path = args.cost_out.resolve()
+        if str(cost_path).startswith(str(args.evidence.resolve()) + "/"):
+            raise SystemExit("sealing cost output must be outside the evidence directory")
+        atomic_write_json(
+            cost_path,
+            {
+                "schema_version": "d034-evidence-seal-cost-v1",
+                **cost,
+                "note": "written after evidence sealing; the sealed evidence is never mutated to include it",
+            },
+        )
     print({"artifact_manifest_sha256": result["artifact_manifest_sha256"]})
 
 

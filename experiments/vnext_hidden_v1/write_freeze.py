@@ -25,6 +25,7 @@ HARNESS_FILES = [
     "experiments/vnext_hidden_v1/validate_v1.py",
     "experiments/vnext_hidden_v1/seal_v1.py",
     "experiments/vnext_hidden_v1/seal_validation.py",
+    "experiments/vnext_hidden_v1/close_costs.py",
     "experiments/vnext_hidden_v1/run_mock_tests.py",
     "experiments/vnext_hidden_v1/write_freeze.py",
     "tests/test_vnext_hidden_pilot_v1.py",

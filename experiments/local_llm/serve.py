@@ -264,12 +264,17 @@ def main() -> None:
     def cpu_seconds() -> float:
         return sum(os.times()[:2])
 
+    def wire_response_bytes(payload: dict) -> bytes:
+        """The exact serialized response body written to the socket."""
+
+        return json.dumps(payload).encode()
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_: object) -> None:
             pass
 
         def _send(self, status: int, payload: dict) -> None:
-            out = json.dumps(payload).encode()
+            out = wire_response_bytes(payload)
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(out)))
@@ -312,12 +317,19 @@ def main() -> None:
                                 "session": session,
                                 "generated_at": time.time(),
                                 "response": response,
+                                "wire_response_sha256": hashlib.sha256(
+                                    wire_response_bytes(response)
+                                ).hexdigest(),
+                                "wire_response_bytes": len(wire_response_bytes(response)),
                             }
                         )
                         + "\n"
                     )
                     cache_out.flush()
                     os.fsync(cache_out.fileno())
+            raw_response = wire_response_bytes(response)
+            response_wire_sha256 = hashlib.sha256(raw_response).hexdigest()
+            response_wire_bytes_len = len(raw_response)
             payload = call_log_row(
                 model_id=model_id,
                 session=session,
@@ -329,6 +341,8 @@ def main() -> None:
                 body=body,
                 threads=args.threads,
             )
+            payload["wire_response_sha256"] = response_wire_sha256
+            payload["wire_response_bytes"] = response_wire_bytes_len
             if args.hash_chain_log:
                 payload = chained_log_row(log_sequence, log_previous, payload)
                 log_sequence += 1

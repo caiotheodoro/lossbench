@@ -4,7 +4,8 @@ This directory contains the amended D034 fixed-artifact successor harness and it
 first governed execution artifact. The outcome is **`INFEASIBLE_ENVIRONMENT`**.
 Zero evaluation, repeat, or health generation requests were dispatched, and zero
 model completions exist in this artifact. This is exact negative feasibility and
-harness evidence, not a capability or incapacity claim.
+limited pre-inference harness evidence, not a capability or incapacity claim and
+not proof of a validated successor-ready measurement harness.
 
 ## Binding boundary
 
@@ -67,12 +68,26 @@ arithmetic.
 
 The sealed evidence supermanifest is
 `be410e6061f27244475f9e1e9e85065a49bc0b710d8a77b6daf97e7339c59cf5`.
-The independent read-only validator passed all 21 checks, including freeze-root
-binding, harness proof, comparator counts, conformance, blinding/value scans,
-fallback label, manifest hashes, read-only validation, and absence of model
-evidence files. The separately sealed validation bundle is under
-`validation/model_pilot_v1_phi4mini/`; its report SHA-256 is
+The independent read-only validator passed all 21 checks then implemented,
+including freeze-root binding, harness proof, comparator counts, conformance,
+blinding/value scans, fallback label, manifest hashes, read-only validation,
+and absence of model evidence files. The separately sealed validation bundle is
+under `validation/model_pilot_v1_phi4mini/`; its report SHA-256 is
 `c9469330c049e20ae45c3fa9316a1ef9d9ace6bd5fda9ec4b958c556b0d1954f`.
+
+That historical pass is narrower than the frozen protocol's complete-harness
+requirements. Later adversarial verification found that the validator did not
+perform complete independent rescoring, did not prove repeat/session/cache
+ordering, did not enforce the artifact expectation matrix or exact cost closure,
+and did not record audit agreement over every comparator outcome/conformance
+case. It also found a generation-driver CPU defect: eval-server CPU was read
+after `wait()` reaped the process, so eval CPU could be omitted during repeat;
+aggregate and absolute measurement caps were not enforced across stages. These
+defects did not fabricate the fallback because zero generation ran, but they
+prevent calling the harness validated or successor-ready. The post hoc repaired
+validator in this branch intentionally fails this legacy artifact on the missing
+matrix/cost/audit-proof/accounting fields; that negative validation is a
+structural review result, not a change to the preserved feasibility outcome.
 
 Measured process cost in the artifacts:
 
@@ -86,15 +101,23 @@ Measured process cost in the artifacts:
 
 Final seal invocation cost is not separately represented inside the sealed
 evidence because updating that file after sealing would invalidate the seal; it
-is therefore not fabricated. Implementation/operator effort is qualitative and
-is reported in the campaign implementation report, not as elapsed model cost.
+is therefore not fabricated. This is now treated as a frozen cost-closure defect,
+not as exact compliance. The successor prototype adds external post-seal cost
+sidecars and a closure artifact whose accounting endpoint is final validation
+bundle sealing, so sealed bytes are never mutated. Implementation/operator effort
+is qualitative and is reported in the campaign implementation report, not as
+elapsed model cost.
 
 ## Interpretation
 
 This artifact does not measure Phi, hidden-state reasoning, comparator
 separation, calibration, severity-weighted loss, or repeat stability. It does
-show that the amended harness reached a validated pre-inference fallback without
-relaxing hard caps. The three suite seeds remain strata rather than replication;
+show that the frozen conservative budgeting screen failed before generation and
+that several pre-inference instrument checks were executable without relaxing
+that gate. It does not show that the complete generation/scoring/validation
+machinery was valid. Post hoc structural repairs in this branch are prototype
+successor-harness evidence only and require a new freeze before any measurement.
+The three suite seeds remain strata rather than replication;
 comparator labels are explicitly non-oracle; the perfect oracle is circular as
 validation and dominates accuracy/marginal dollar cost by construction; the
 suite remains synthetic, self-oracled, and not externally valid.
@@ -108,4 +131,9 @@ PYTHONPATH=. .venv/bin/python experiments/vnext_hidden_v1/validate_v1.py \
 ```
 
 The validator writes only to the external `--out` path. Do not copy its report
-back into the sealed evidence directory.
+back into the sealed evidence directory. With the corrected post hoc validator,
+the command is expected to exit nonzero for this legacy artifact because the
+artifact lacks the now-required expectation-matrix/evidence-class vocabulary,
+recorded comparator/conformance audit proof, summary cost block, and measurement
+`t0` accounting. That failure is deliberate fail-closed evidence of the verifier
+blockers; it does not alter the original zero-generation feasibility facts.

@@ -196,11 +196,17 @@ conservative heavy-tailed CPU accounting. Its first governed execution ended
 before generation as **`INFEASIBLE_ENVIRONMENT`**: the registered conservative
 screen requires 110,149.48775 generation CPU-seconds against the 100,800-second
 hard cap, so the driver never authorized health, evaluation, or repeat calls.
-Weights/hash, tokenizer context, comparator, conformance, blinding, cache, and
-validation gates all passed; the sealed independent validation bundle passes all
-checks. This is exact negative feasibility and harness evidence only. It is not
-a model capability or incapacity result, not comparator separation, and not H1
-or external-validity evidence. See C20 in `docs/CLAIMS.md` and
+Weights/hash, tokenizer context, comparator, conformance, blinding, and cache
+pre-inference gates passed, and the original sealed validation bundle passed the
+21 consistency checks then implemented. Later adversarial verification showed
+that those checks did not prove generation-cap accounting, repeat/session/cache
+ordering, or complete independent rescoring. The preserved artifact therefore
+supports exact negative feasibility and limited pre-inference harness evidence
+only; it is not a validated successor-ready measurement harness. Post hoc
+structural repairs in this branch are prototype successor-harness evidence
+pending a future freeze, not a D034 amendment or measurement. No model capability
+or incapacity result, comparator separation, H1 evidence, or external-validity
+evidence exists. See C20 in `docs/CLAIMS.md` and
 `experiments/vnext_hidden_v1/README.md`.
 
 ## License

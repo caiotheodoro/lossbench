@@ -15,12 +15,15 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from lossbench.eval.harness import parse_outcome  # noqa: E402
 from lossbench.vnext.pilot_v1 import (  # noqa: E402
+    ABSOLUTE_WALL_CAP_SECONDS,
+    AGGREGATE_CPU_CAP_SECONDS,
     CONTROL_NAMES,
     EVAL_TASKS,
     POSITIVE_COUNT,
     REPEAT_POSITIONS,
     atomic_write_json,
     calibration_statistics,
+    clopper_pearson_upper,
     comparator_correct_vectors,
     correctness_components,
     eval_seed_for_position,
@@ -35,7 +38,6 @@ from lossbench.vnext.pilot_v1 import (  # noqa: E402
     strict_schema_valid,
     verifier_hidden_reconciliation_v0,
     write_jsonl,
-    clopper_pearson_upper,
 )
 
 
@@ -56,6 +58,22 @@ def score(evidence: Path) -> dict[str, Any]:
     status = json.loads((evidence / "run_status.json").read_text())
     if status.get("outcome_label") != "ALL_GENERATIONS_COMPLETE_BLINDED":
         raise SystemExit("D034 scorer refuses incomplete or unblinded generation evidence")
+    try:
+        operations = json.loads((evidence / "operations_effort.json").read_text())
+        measurement_t0 = float(operations["measurement_t0_unix"])
+        prior_cpu = (
+            float(operations.get("download", {}).get("cpu_seconds", 0.0))
+            + float(operations.get("preflight_cpu_seconds"))
+            + float(operations.get("generation", {}).get("cpu_seconds"))
+        )
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(
+            f"scoring refuses missing or malformed measurement accounting: {exc}"
+        ) from exc
+    if time.time() - measurement_t0 >= ABSOLUTE_WALL_CAP_SECONDS:
+        raise SystemExit("absolute measurement wall hard stop reached before scoring")
+    if prior_cpu >= AGGREGATE_CPU_CAP_SECONDS:
+        raise SystemExit("aggregate measurement CPU cap reached before scoring")
     generation_rows = read_jsonl(evidence / "generation_input.jsonl")
     eval_rows = unchain(evidence / "completions_eval.jsonl")
     repeat_rows = unchain(evidence / "completions_repeat.jsonl")
@@ -257,13 +275,116 @@ def score(evidence: Path) -> dict[str, Any]:
             "severity-cost mass is descriptive unitless analyst-review weighting, not calibrated financial loss",
         ],
         "cost": {
-            "scoring_wall_seconds": time.perf_counter() - wall0,
-            "scoring_cpu_seconds": time.process_time() - cpu0,
+            "schema_version": "d034-summary-cost-v1",
+            "download": dict(
+                operations.get("download", {}),
+                tokens=operations.get("download", {}).get("tokens", 0),
+            ),
+            "preflight": {
+                "wall_seconds": operations.get("preflight_wall_seconds"),
+                "cpu_seconds": operations.get("preflight_cpu_seconds"),
+                "tokens": 0,
+                "bytes": 0,
+            },
+            "health": {
+                "wall_seconds": sum(
+                    float(row.get("request_wall_seconds") or 0.0) for row in health_rows
+                ),
+                "cpu_seconds": sum(
+                    float(row.get("request_cpu_seconds") or 0.0) for row in health_rows
+                ),
+                "tokens": sum(
+                    int(row.get("token_usage", {}).get("completion_tokens", 0))
+                    for row in health_rows
+                ),
+                "bytes": sum(int(row.get("wire_response_bytes") or 0) for row in health_rows),
+            },
+            "eval": {
+                "wall_seconds": sum(
+                    float(row.get("request_wall_seconds") or 0.0) for row in eval_rows
+                ),
+                "cpu_seconds": sum(
+                    float(row.get("request_cpu_seconds") or 0.0) for row in eval_rows
+                ),
+                "tokens": sum(
+                    int(row.get("token_usage", {}).get("completion_tokens", 0)) for row in eval_rows
+                ),
+                "bytes": sum(int(row.get("wire_response_bytes") or 0) for row in eval_rows),
+            },
+            "repeat": {
+                "wall_seconds": sum(
+                    float(row.get("request_wall_seconds") or 0.0) for row in repeat_rows
+                ),
+                "cpu_seconds": sum(
+                    float(row.get("request_cpu_seconds") or 0.0) for row in repeat_rows
+                ),
+                "tokens": sum(
+                    int(row.get("token_usage", {}).get("completion_tokens", 0))
+                    for row in repeat_rows
+                ),
+                "bytes": sum(int(row.get("wire_response_bytes") or 0) for row in repeat_rows),
+            },
+            "cache_hit": {
+                "wall_seconds": sum(
+                    float(row.get("request_wall_seconds") or 0.0)
+                    for row in health_rows + eval_rows
+                    if row.get("cache") == "hit"
+                ),
+                "cpu_seconds": sum(
+                    float(row.get("request_cpu_seconds") or 0.0)
+                    for row in health_rows + eval_rows
+                    if row.get("cache") == "hit"
+                ),
+                "tokens": 0,
+                "bytes": sum(
+                    int(row.get("wire_response_bytes") or 0)
+                    for row in health_rows + eval_rows
+                    if row.get("cache") == "hit"
+                ),
+            },
+            "scoring": {
+                "wall_seconds": time.perf_counter() - wall0,
+                "cpu_seconds": time.process_time() - cpu0,
+                "tokens": 0,
+                "bytes": 0,
+            },
+            "validation": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+            "finalization": {"wall_seconds": None, "cpu_seconds": None, "tokens": 0, "bytes": 0},
+            "generation_total_including_model_load_idle_and_client": {
+                "wall_seconds": status.get("generation_wall_seconds"),
+                "cpu_seconds": status.get(
+                    "generation_cpu_seconds_including_model_load_idle_and_client"
+                ),
+                "tokens": sum(
+                    int(row.get("token_usage", {}).get("completion_tokens", 0))
+                    for row in health_rows + eval_rows + repeat_rows
+                ),
+                "bytes": sum(
+                    int(row.get("wire_response_bytes") or 0)
+                    for row in health_rows + eval_rows + repeat_rows
+                ),
+            },
             "paid_api_usd": 0.0,
             "gpu_seconds": 0.0,
             "human_labels": 0,
+            "closure_semantics": "validation/finalization are completed in the external post-seal cost closure; this sealed summary is not mutated after sealing",
         },
     }
+    scoring_wall = time.perf_counter() - wall0
+    scoring_cpu = time.process_time() - cpu0
+    if scoring_wall > 3600.0 or scoring_cpu > 3600.0:
+        raise SystemExit("scoring wall/CPU hard cap exceeded; artifact fails closed")
+    if prior_cpu + scoring_cpu > AGGREGATE_CPU_CAP_SECONDS:
+        raise SystemExit("aggregate measurement CPU cap would be exceeded by scoring")
+    if time.time() - measurement_t0 > ABSOLUTE_WALL_CAP_SECONDS:
+        raise SystemExit("absolute measurement wall hard stop reached during scoring")
+    operations["scoring"] = {
+        "wall_seconds": scoring_wall,
+        "cpu_seconds": scoring_cpu,
+        "tokens": 0,
+        "bytes": 0,
+    }
+    atomic_write_json(evidence / "operations_effort.json", operations)
     atomic_write_json(evidence / "summary.json", summary)
     return summary
 
