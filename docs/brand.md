@@ -6,11 +6,13 @@ Expected loss is probability times severity, so it is an area. The art is rectan
 
 | Role | On light `#ffffff` | On dark `#0d1117` |
 |---|---|---|
-| Ink | `#111111` | `#fffff5` |
-| Muted: hero labels, model-free bars | `#666660` | `#9a9a90` |
-| Green: the rare, severe rectangle | `#12903f` (4.13:1) | `#2eb85c` (7.32:1) |
+| Loud: labels, equals signs, model bars | `#111111` | `#fffff5` |
+| Muted: secondary labels, figure note | `#666660` | `#9a9a90` |
+| Mid: hero squares, model-free bars | `#b9b8ab` | `#4d5662` |
+| Mass: figure tracks | `#ecebe0` | `#212830` |
+| Green: the rare, severe one | `#12903f` (4.13:1) | `#2eb85c` (7.32:1) |
 
-Flat fills only. Green appears on the mark and the hero and nowhere else. The figure is ink and muted.
+Flat fills only, no background. Green appears on the mark and the hero and nowhere else. A large area is never loud: the dark files are tuned for the dark page and are not the light files inverted.
 
 ## Mark
 
@@ -23,9 +25,9 @@ The wide one lies in front and shares the left edge, so the tall one shows above
 
 ## Hero
 
-`docs/assets/hero-light.svg`, `hero-dark.svg`. A 1200 by 400 box with six rectangles on one baseline at y 356, 40 apart. Each is 12 units of 26: 1 by 12, 2 by 6, 3 by 4, 4 by 3, 6 by 2 and 12 by 1. The first is green, the rest are ink.
+`docs/assets/hero-light.svg`, `hero-dark.svg`. An 880 by 320 box. Four blocks of 27-unit squares on a 30-unit grid share one baseline at y 259: a column of eight, two by four, four by two and a row of eight. The column is green, the rest are mid. An equals sign sits between each pair, level with the bottom row, in the loud tone: 6 units thick on light, 5.5 on dark.
 
-It is an illustration of the definition, not a plot of a result. The three labels are lowercase Satoshi Medium outlined to paths; the font file is not in this repository. Mark and hero have no build step. They are static files; edit the paths to change them.
+Each block is eight squares, so the area that stands for expected loss can be counted. Two labels share a baseline under the row: "rare, severe" in loud under the column, "frequent, mild" in muted under the flat row. They are lowercase Satoshi Medium outlined to paths; the font file is not in this repository. It illustrates the definition and plots no result. Mark and hero have no build step. They are static files; edit the paths to change them.
 
 ## Figure
 
@@ -35,4 +37,4 @@ It is an illustration of the definition, not a plot of a result. The three label
     python3 scripts/make_readme_figure.py --check    # fail if they are stale
     python3 scripts/make_readme_figure.py --table    # print the README table
 
-The script types no number. Pass rates are printed to four decimals and losses to one, as `docs/DECISIONS.md` D016 prints them. Ink bars are the two measured models; muted bars call no model.
+The script types no number. Pass rates are printed to four decimals and losses to one, as `docs/DECISIONS.md` D016 prints them. Each row is a bar on a mass track from 0 to 1. Loud rows are the two measured models; grey rows call no model. Numbers sit right-aligned in one column.

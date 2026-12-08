@@ -19,7 +19,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img src="docs/assets/hero-light.svg" alt="Six rectangles of equal area on one baseline, from tall and narrow (rare, severe) to short and wide (frequent, mild). The same expected loss in six shapes." width="880">
+    <img src="docs/assets/hero-light.svg" alt="Four blocks of eight squares joined by equals signs: a tall green column labelled rare, severe, then two by four, four by two, and a flat row labelled frequent, mild. The same expected loss in four shapes." width="880">
   </picture>
 </p>
 

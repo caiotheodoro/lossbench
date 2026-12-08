@@ -7,9 +7,10 @@
 
 The figure is the pass rate of the two measured models beside three arms that
 call no model: the rule oracle, the modal constant and the annex's lookup
-table. Every number is read from h1_validity.json in the committed
-real-inference run and printed to four decimals, the way docs/DECISIONS.md
-D016 prints it. Nothing is typed by hand.
+table. Each row is a bar on a track that runs from 0 to 1. Every number is
+read from h1_validity.json in the committed real-inference run and printed to
+four decimals, the way docs/DECISIONS.md D016 prints it. Nothing is typed by
+hand.
 """
 
 from __future__ import annotations
@@ -26,14 +27,15 @@ OUT = ROOT / "docs" / "assets"
 REFERENCES = ("rule_oracle", "cheap_lookup", "modal_constant")
 PROFILES = ("reconciliation", "principal_risk")
 THEMES = {
-    "light": {"ink": "#111111", "muted": "#666660"},
-    "dark": {"ink": "#fffff5", "muted": "#9a9a90"},
+    "light": {"ink": "#111111", "muted": "#666660", "mid": "#b9b8ab", "track": "#ecebe0"},
+    "dark": {"ink": "#fffff5", "muted": "#9a9a90", "mid": "#4d5662", "track": "#212830"},
 }
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 W = 880
 SIZE = 23  # 10 px when the README shows the figure 390 px wide
-BAR_L, BAR_R = 196, 766  # pass rate 0 to 1
-ROW_TOP, ROW_STEP, BAR_H = 96, 46, 22
+PAD = 8
+BAR_L, BAR_R = 196, 776  # pass rate 0 to 1
+ROW_TOP, ROW_STEP, BAR_H = 6, 44, 12
 
 
 def load() -> tuple[dict, list[dict]]:
@@ -50,30 +52,38 @@ def load() -> tuple[dict, list[dict]]:
 
 def render(doc: dict, rows: list[dict], theme: str) -> str:
     c = THEMES[theme]
-    height = ROW_TOP + ROW_STEP * len(rows) + 6
+    note_y = ROW_TOP + ROW_STEP * len(rows) + 30
+    height = note_y + 12
 
-    def text(px: float, py: float, s: str, fill: str) -> str:
-        return f'<text x="{px:.0f}" y="{py:.0f}" fill="{fill}" font-size="{SIZE}">{s}</text>'
+    def text(px: float, py: float, s: str, fill: str, end: bool = False) -> str:
+        at = f'x="{px:.0f}" y="{py:.0f}" fill="{fill}" font-size="{SIZE}"'
+        if end:
+            at += ' text-anchor="end" style="font-variant-numeric:tabular-nums"'
+        return f"<text {at}>{s}</text>"
 
     title = f"Pass rate on the seed-{doc['seed']} suite, {doc['n_tasks']:,} tasks"
-    sub = "Muted bars call no model."
+    note = f"Pass rate, seed-{doc['seed']} suite, {doc['n_tasks']:,} tasks."
+    note += " Grey rows call no model."
     summary = "; ".join(f"{r['label']} {r['pass_rate']:.4f}" for r in rows)
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" role="img" '
         f'font-family="{FONT}">',
         f"<title>{title}: {summary}</title>",
-        text(8, 32, title, c["ink"]),
-        text(8, 64, sub, c["muted"]),
     ]
     for i, r in enumerate(rows):
-        y = ROW_TOP + ROW_STEP * i
-        fill = c["ink"] if r["model"] else c["muted"]
-        width = r["pass_rate"] * (BAR_R - BAR_L)
+        mid = ROW_TOP + ROW_STEP * i + ROW_STEP // 2
+        y = mid - BAR_H // 2
+        loud = c["ink"] if r["model"] else c["muted"]
+        fill = c["ink"] if r["model"] else c["mid"]
+        full = BAR_R - BAR_L
+        width = r["pass_rate"] * full
         out += [
-            text(8, y + BAR_H - 4, r["label"], c["ink"]),
+            text(PAD, mid + 8, r["label"], loud),
+            f'<path fill="{c["track"]}" d="M{BAR_L} {y}h{full}v{BAR_H}h-{full}z"/>',
             f'<path fill="{fill}" d="M{BAR_L} {y}h{width:.0f}v{BAR_H}h-{width:.0f}z"/>',
-            text(BAR_L + width + 10, y + BAR_H - 4, f"{r['pass_rate']:.4f}", fill),
+            text(W - PAD, mid + 8, f"{r['pass_rate']:.4f}", loud, end=True),
         ]
+    out.append(text(PAD, note_y, note, c["muted"]))
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
