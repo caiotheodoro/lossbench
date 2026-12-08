@@ -1,0 +1,127 @@
+{
+  "accuracy_scored": false,
+  "conservative_feasibility": {
+    "adverse_load_uplift_fraction": 0.25,
+    "completion_tokens_per_request": 64,
+    "conservative_generation_cpu_seconds": 14300.826656377647,
+    "conservative_generation_wall_seconds": 15008.504661659432,
+    "cpu_margin_seconds": 7299.173343622353,
+    "generation_cpu_cap_seconds": 21600.0,
+    "generation_wall_cap_seconds": 18000.0,
+    "go": true,
+    "machine_at_preflight": {
+      "disk_free_bytes": 18487574528,
+      "loadavg_1m": 0.35986328125,
+      "logical_cpus": 8,
+      "memory_available_bytes": 24960847872
+    },
+    "max_prompt_tokens": 873,
+    "one_consistent_cost_basis": {
+      "calls": 114,
+      "completion_tokens": 4478,
+      "cpu_max_positive_residual_seconds": 13.745043249927566,
+      "cpu_p95_positive_residual_seconds": 9.265152718048613,
+      "cpu_per_completion_token": 0.34620971,
+      "cpu_per_prompt_token": 0.02592542,
+      "cpu_seconds": 3470.53,
+      "filter": "cache=miss, exact model, exact low-thread session only",
+      "mean_loadavg_1m": 15.429717482182017,
+      "model": "qwen2.5-1.5b-instruct-q4_k_m",
+      "prompt_tokens": 73527,
+      "session": "2026-12-02T215602Z-pid2584657",
+      "threads_key_present_in_rows": false,
+      "wall_max_positive_residual_seconds": 31.02878214999569,
+      "wall_p95_positive_residual_seconds": 12.496704960202871,
+      "wall_per_completion_token": 0.60564659,
+      "wall_per_prompt_token": 0.00685314,
+      "wall_seconds": 3238.4582
+    },
+    "point_estimate_cpu_seconds": 9809.0785689,
+    "point_estimate_wall_seconds": 9798.973882620001,
+    "positive_feasibility_wording": "feasibility uncertain; pass means only that this transparent stress screen fits the caps, not that completion is likely or guaranteed",
+    "requests": 219,
+    "schema_version": "hsr-micro-cost-v1",
+    "stress_cpu_seconds": 14300.826656377647,
+    "stress_wall_seconds": 15008.504661659432,
+    "uncertainty": {
+      "load": "mean 1-minute load was about 15.43 on an 8-core shared VM",
+      "low_thread_inference": "session rows do not carry a threads key; two-thread shape is inferred from launch chronology/prose",
+      "not_an_upper_bound": "heavy-tailed shared-machine cost cannot be bounded by this sample",
+      "regression": "crude no-intercept least-squares split; unstable and load-confounded"
+    },
+    "wall_margin_seconds": 2991.495338340568
+  },
+  "construct_limitations": [
+    "consensus_amount_only is a non-oracle partial programmatic floor, not the strongest possible program",
+    "evidence_oracle is circular as validation but dominates accuracy and marginal dollar cost",
+    "comparator implementation/runtime cost is reported descriptively and is not a positive gate",
+    "the suite is self-oracled and synthetic; exact disjointness is not semantic decontamination"
+  ],
+  "cost": {
+    "cache_hit": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "closure_semantics": "validation/finalization are completed in the external post-seal cost closure; this sealed summary is not mutated after sealing",
+    "download": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "eval": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "finalization": {
+      "bytes": 0,
+      "cpu_seconds": null,
+      "tokens": 0,
+      "wall_seconds": null
+    },
+    "gpu_seconds": 0.0,
+    "health": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "human_labels": 0,
+    "paid_api_usd": 0.0,
+    "preflight": {
+      "bytes": 0,
+      "cpu_seconds": 5.204239370000001,
+      "tokens": 0,
+      "wall_seconds": 5.318523120018654
+    },
+    "repeat": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "schema_version": "hsr-micro-summary-cost-v1",
+    "scoring": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "validation": {
+      "bytes": 0,
+      "cpu_seconds": null,
+      "tokens": 0,
+      "wall_seconds": null
+    }
+  },
+  "estimand_wording": "strict printed-rule machine-contract execution on one fixed synthetic artifact",
+  "failure_interpretation": "all pre-inference gates pass",
+  "model_capability_claim": "none",
+  "note": "Pre-inference fallback or post-start incomplete evidence; no positive or negative capability claim.",
+  "outcome_label": "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+  "schema_version": "hsr-micro-summary-v1.0"
+}

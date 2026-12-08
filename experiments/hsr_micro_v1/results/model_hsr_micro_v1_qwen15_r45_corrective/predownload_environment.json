@@ -1,0 +1,14 @@
+{
+  "created_at": "2026-12-08T02:34:03Z",
+  "disk_free_bytes": 18487574528,
+  "disk_gate": "6 GiB required before download and 2 GiB after; existing hash-valid file is never copied",
+  "download_required": false,
+  "gate_pass": true,
+  "gpu_seconds": 0.0,
+  "memory_available_bytes": 24960847872,
+  "memory_gate_bytes": 6442450944,
+  "paid_api_usd": 0.0,
+  "schema_version": "hsr-micro-predownload-environment-v1",
+  "weight_path": "/home/ubuntu/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "weight_path_exists": true
+}

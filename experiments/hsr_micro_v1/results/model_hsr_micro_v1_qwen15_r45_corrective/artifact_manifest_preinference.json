@@ -1,0 +1,307 @@
+{
+  "artifact_expectations": {
+    "absence_semantics": "a terminal pre-inference fallback contains exactly the immutable pre-inference files; postrun/final names are absent rather than duplicated or mutated. Generation-start files are absent because zero generation was authorized. In a complete sealed artifact, immutable pre-inference files coexist with postrun files and final sealed manifests; preinference files are never rewritten.",
+    "complete_terminal_after_sealing": {
+      "conditional": [
+        "cap_terminal_rows.jsonl"
+      ],
+      "required": [
+        "protocol_freeze.json",
+        "predownload_environment.json",
+        "preuse_weights_verification.json",
+        "preinference_harness.json",
+        "mock_tests.log",
+        "download_poststate.json",
+        "post_preflight_environment.json",
+        "preflight_context.json",
+        "cache_prestate.json",
+        "generation_input.jsonl",
+        "repeat_input.jsonl",
+        "control_vectors.json",
+        "verifier_conformance.json",
+        "d030_d034_quarantine.json",
+        "run_manifest.json",
+        "run_status_preinference.json",
+        "summary_preinference.json",
+        "operations_effort_preinference.json",
+        "evidence_anchors_preinference.json",
+        "artifact_manifest_preinference.json",
+        "artifact_supermanifest_preinference.json",
+        "completions_health.jsonl",
+        "completions_eval.jsonl",
+        "completions_repeat.jsonl",
+        "server_calls.jsonl",
+        "repeat_server_calls.jsonl",
+        "dispatch_accounting.jsonl",
+        "qwen15_hsr_micro.cache.jsonl",
+        "operations_effort_working.json",
+        "eval_server_launch.json",
+        "repeat_server_launch.json",
+        "eval_server.stdout",
+        "eval_server.stderr",
+        "repeat_server.stdout",
+        "repeat_server.stderr",
+        "driver.stdout",
+        "driver.stderr",
+        "run_status.json",
+        "operations_effort.json",
+        "summary.json",
+        "task_outcomes.jsonl",
+        "repeat_audit.json",
+        "evidence_anchors.json",
+        "artifact_manifest.json",
+        "artifact_supermanifest.json"
+      ]
+    },
+    "fallback_terminal_no_generation": {
+      "forbidden": [
+        "completions_health.jsonl",
+        "completions_eval.jsonl",
+        "completions_repeat.jsonl",
+        "server_calls.jsonl",
+        "repeat_server_calls.jsonl",
+        "dispatch_accounting.jsonl",
+        "qwen15_hsr_micro.cache.jsonl",
+        "operations_effort_working.json",
+        "eval_server_launch.json",
+        "repeat_server_launch.json",
+        "eval_server.stdout",
+        "eval_server.stderr",
+        "repeat_server.stdout",
+        "repeat_server.stderr",
+        "driver.stdout",
+        "driver.stderr",
+        "cap_terminal_rows.jsonl",
+        "run_status.json",
+        "operations_effort.json",
+        "summary.json",
+        "task_outcomes.jsonl",
+        "repeat_audit.json",
+        "evidence_anchors.json",
+        "artifact_manifest.json",
+        "artifact_supermanifest.json"
+      ],
+      "required_exactly": [
+        "protocol_freeze.json",
+        "predownload_environment.json",
+        "preuse_weights_verification.json",
+        "preinference_harness.json",
+        "mock_tests.log",
+        "download_poststate.json",
+        "post_preflight_environment.json",
+        "preflight_context.json",
+        "cache_prestate.json",
+        "generation_input.jsonl",
+        "repeat_input.jsonl",
+        "control_vectors.json",
+        "verifier_conformance.json",
+        "d030_d034_quarantine.json",
+        "run_manifest.json",
+        "run_status_preinference.json",
+        "summary_preinference.json",
+        "operations_effort_preinference.json",
+        "evidence_anchors_preinference.json",
+        "artifact_manifest_preinference.json",
+        "artifact_supermanifest_preinference.json"
+      ]
+    },
+    "final_sealed_once_after_scoring_before_validation": [
+      "evidence_anchors.json",
+      "artifact_manifest.json",
+      "artifact_supermanifest.json"
+    ],
+    "immutable_preinference_required_always": [
+      "protocol_freeze.json",
+      "predownload_environment.json",
+      "preuse_weights_verification.json",
+      "preinference_harness.json",
+      "mock_tests.log",
+      "download_poststate.json",
+      "post_preflight_environment.json",
+      "preflight_context.json",
+      "cache_prestate.json",
+      "generation_input.jsonl",
+      "repeat_input.jsonl",
+      "control_vectors.json",
+      "verifier_conformance.json",
+      "d030_d034_quarantine.json",
+      "run_manifest.json",
+      "run_status_preinference.json",
+      "summary_preinference.json",
+      "operations_effort_preinference.json",
+      "evidence_anchors_preinference.json",
+      "artifact_manifest_preinference.json",
+      "artifact_supermanifest_preinference.json"
+    ],
+    "postrun_completion_files": [
+      "run_status.json",
+      "operations_effort.json",
+      "summary.json",
+      "task_outcomes.jsonl",
+      "repeat_audit.json"
+    ],
+    "raw_mutable_only_after_generation_start": [
+      "completions_health.jsonl",
+      "completions_eval.jsonl",
+      "completions_repeat.jsonl",
+      "server_calls.jsonl",
+      "repeat_server_calls.jsonl",
+      "dispatch_accounting.jsonl",
+      "qwen15_hsr_micro.cache.jsonl",
+      "operations_effort_working.json",
+      "eval_server_launch.json",
+      "repeat_server_launch.json",
+      "eval_server.stdout",
+      "eval_server.stderr",
+      "repeat_server.stdout",
+      "repeat_server.stderr",
+      "driver.stdout",
+      "driver.stderr"
+    ],
+    "required_only_when_terminal_cap_row_occurred": [
+      "cap_terminal_rows.jsonl"
+    ],
+    "separate_validation_bundle_not_inside_evidence": [
+      "validation_report.json",
+      "validation_manifest.json"
+    ]
+  },
+  "created_at": "2026-12-08T02:34:08Z",
+  "files": [
+    {
+      "bytes": 448,
+      "evidence_class": "raw evidence",
+      "path": "cache_prestate.json",
+      "schema_role": "cache prestate attestation",
+      "sha256": "c5dde11df0ad36184ea5692009ced8f0ced3d9ab68990aa07499c509972a7a24"
+    },
+    {
+      "bytes": 204749,
+      "evidence_class": "derived evidence",
+      "path": "control_vectors.json",
+      "schema_role": "fixed comparator vectors",
+      "sha256": "2856899c59e0e7e749e0794b794ecf7c25240ee4e95f75c75e82d21138109856"
+    },
+    {
+      "bytes": 24081,
+      "evidence_class": "operational provenance",
+      "path": "d030_d034_quarantine.json",
+      "schema_role": "binding quarantine attestation",
+      "sha256": "7e5438e850fc8d7dda45a0aee30b23ba388b473c7bcecd2ce0244c2aee469205"
+    },
+    {
+      "bytes": 425,
+      "evidence_class": "raw evidence",
+      "path": "download_poststate.json",
+      "schema_role": "download/post-verification state",
+      "sha256": "c29269d0cf761898d4264cfc73912e5a87d221325c404f8038ee6131d4134e94"
+    },
+    {
+      "bytes": 351,
+      "evidence_class": "operational provenance",
+      "path": "evidence_anchors_preinference.json",
+      "schema_role": "immutable pre-inference freeze anchor",
+      "sha256": "6533e994be3960bfd62f5eeec92fbe70265a67668335e21c415f440d2716f980"
+    },
+    {
+      "bytes": 441627,
+      "evidence_class": "raw evidence",
+      "path": "generation_input.jsonl",
+      "schema_role": "opaque generation input",
+      "sha256": "74e5a64741a53b208e77917e066aa18a0abd1b4a18203abc9656e02079600815"
+    },
+    {
+      "bytes": 96,
+      "evidence_class": "raw evidence",
+      "path": "mock_tests.log",
+      "schema_role": "raw mock-only test log",
+      "sha256": "58efc86314e56ac7848b861d18f4449227e1dc52bbda6361f697cc4efa8ffe86"
+    },
+    {
+      "bytes": 1524,
+      "evidence_class": "operational provenance",
+      "path": "operations_effort_preinference.json",
+      "schema_role": "immutable pre-inference effort accounting",
+      "sha256": "4a2a666b5cf43649d3ef988464ab2b74a32a982ffb4a790885319b212a5460b0"
+    },
+    {
+      "bytes": 441,
+      "evidence_class": "raw evidence",
+      "path": "post_preflight_environment.json",
+      "schema_role": "post-preflight machine/cache state",
+      "sha256": "f4b32b80bd4215f3a81654317ee56123a6824e1486345b771ba9bd4862c01eef"
+    },
+    {
+      "bytes": 520,
+      "evidence_class": "raw evidence",
+      "path": "predownload_environment.json",
+      "schema_role": "direct predownload gate",
+      "sha256": "831baed35b4477cad5caa6a646c29945255e431a94a499f248f8721140bdcef1"
+    },
+    {
+      "bytes": 55635,
+      "evidence_class": "operational provenance",
+      "path": "preflight_context.json",
+      "schema_role": "tokenizer-only context and contract audit",
+      "sha256": "eeed0900922d009a6f50e26e8b8d32ef4f17611727e27906fc6aa7245e3150a3"
+    },
+    {
+      "bytes": 2891,
+      "evidence_class": "operational provenance",
+      "path": "preinference_harness.json",
+      "schema_role": "pre-inference harness proof",
+      "sha256": "876d15409cc8969510b2da0947f6911bafcb1f24c14156494d7c352c2860d456"
+    },
+    {
+      "bytes": 1189,
+      "evidence_class": "raw evidence",
+      "path": "preuse_weights_verification.json",
+      "schema_role": "direct weights verification",
+      "sha256": "c277bfad5bda28dd06f4fd17206ce3de969e1a663c6d215a1bac60bde4125abf"
+    },
+    {
+      "bytes": 4507,
+      "evidence_class": "operational provenance",
+      "path": "protocol_freeze.json",
+      "schema_role": "freeze-root-copy",
+      "sha256": "91d4bbfc27792176304334666ccf4c7d733d7f585f47bf367587acb9de6a40f3"
+    },
+    {
+      "bytes": 87643,
+      "evidence_class": "raw evidence",
+      "path": "repeat_input.jsonl",
+      "schema_role": "opaque repeat input",
+      "sha256": "17dd9def504d3924e8d92f8075b98053ba80813b549cd1eeeb716edf1f0e6a61"
+    },
+    {
+      "bytes": 3989,
+      "evidence_class": "operational provenance",
+      "path": "run_manifest.json",
+      "schema_role": "run configuration and freeze binding",
+      "sha256": "a9cdacb64c0d6d4036dff678e2667e168d89d7307f0d1bedff1596c3f05b2443"
+    },
+    {
+      "bytes": 257,
+      "evidence_class": "operational provenance",
+      "path": "run_status_preinference.json",
+      "schema_role": "immutable pre-inference authorization/failure status",
+      "sha256": "269cc853d06df0c0432609d702c673d1a0b469feaa1adf1433335bcfe1e33280"
+    },
+    {
+      "bytes": 4617,
+      "evidence_class": "derived evidence",
+      "path": "summary_preinference.json",
+      "schema_role": "immutable provisional pre-inference summary",
+      "sha256": "decd519b9d98c9d2616bae026d5340ced11b4a46ca984961b040dd477664fff3"
+    },
+    {
+      "bytes": 11344,
+      "evidence_class": "derived evidence",
+      "path": "verifier_conformance.json",
+      "schema_role": "parser/schema conformance",
+      "sha256": "ee67c90d7532e52bc6e1200fdea5b8d3f3bd156e0dfe72df8d3f6fb80b312b8b"
+    }
+  ],
+  "schema_version": "hsr-micro-artifact-manifest-v1",
+  "self_hash_excluded": true
+}

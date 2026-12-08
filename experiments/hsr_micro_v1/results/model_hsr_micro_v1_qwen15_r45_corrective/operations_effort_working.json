@@ -1,0 +1,66 @@
+{
+  "cache_hit": {
+    "bytes": 0,
+    "cpu_seconds": 0,
+    "tokens": 0,
+    "wall_seconds": 0
+  },
+  "cost_closure": "measured externally after final validation-bundle sealing; see close_costs.py",
+  "download": {
+    "bytes": 0,
+    "cpu_seconds": 0.0,
+    "tokens": 0,
+    "wall_seconds": 0.0
+  },
+  "eval": {
+    "bytes": 90562,
+    "cpu_seconds": 4108.459999999998,
+    "tokens": 10181,
+    "wall_seconds": 2073.3661
+  },
+  "finalization": {
+    "bytes": 0,
+    "cpu_seconds": null,
+    "tokens": 0,
+    "wall_seconds": null
+  },
+  "generation": {
+    "cpu_seconds": 5182.096626965,
+    "model_calls": 219,
+    "tokens": 12276,
+    "wall_seconds": 2536.8740331470035
+  },
+  "gpu_seconds": 0.0,
+  "health": {
+    "bytes": 1364,
+    "cpu_seconds": 15.44,
+    "tokens": 82,
+    "wall_seconds": 7.8778
+  },
+  "human_labels": 0,
+  "measurement_t0_note": "absolute measurement wall clock starts at the first preflight execution after freeze",
+  "measurement_t0_unix": 1796697243.1121447,
+  "operator_implementation_effort": "not represented by process time; reported qualitatively in implementation documentation",
+  "paid_api_usd": 0.0,
+  "preflight_cpu_seconds": 5.204467898,
+  "preflight_wall_seconds": 5.318753730040044,
+  "repeat": {
+    "bytes": 18041,
+    "cpu_seconds": 809.5999999999998,
+    "tokens": 2013,
+    "wall_seconds": 409.52239999999995
+  },
+  "schema_version": "hsr-micro-operations-effort-v2",
+  "scoring": {
+    "bytes": 0,
+    "cpu_seconds": null,
+    "tokens": 0,
+    "wall_seconds": null
+  },
+  "validation": {
+    "bytes": 0,
+    "cpu_seconds": null,
+    "tokens": 0,
+    "wall_seconds": null
+  }
+}

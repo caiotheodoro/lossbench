@@ -1,0 +1,12 @@
+{
+  "cache_path_bytes_at_poststate": 0,
+  "cache_path_exists_at_poststate": false,
+  "created_at": "2026-12-08T02:34:08Z",
+  "disk_free_after_weights_preflight_gate_bytes": 2147483648,
+  "disk_free_after_weights_preflight_gate_pass": true,
+  "disk_free_bytes": 18486697984,
+  "generation_started": false,
+  "loadavg_1m": 0.35986328125,
+  "memory_available_bytes": 24239607808,
+  "schema_version": "hsr-micro-post-preflight-environment-v1"
+}

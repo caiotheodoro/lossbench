@@ -1,0 +1,639 @@
+{
+  "attestation": "HSR-micro mock completions are synthetic and are not paraphrases of D030/D034 outputs.",
+  "binding_rule": "D030/D034 completion text, correctness outcomes, lenient parses, finish reasons, output-content diagnostics, and content-adjacent diagnostics may not be inspected or used for HSR-micro design, implementation, debugging, mock fixtures, prompt/parser/comparator/cap selection, or outcome-dependent tuning. Only pre-enumerated operational facts are allowed.",
+  "created_at": "2026-12-08T02:34:08Z",
+  "files": [
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": 994,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/cap_crossing_row.json",
+      "sha256": "d575d11d5b23df04769381c43a9e392a8dea10f2afe935dffaad404d5fd18672"
+    },
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/cap_terminal_rows.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": 351351,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_eval.jsonl",
+      "sha256": "963ee060f09ab57e9641f77e4afcc4366e5e845e9c0156474660955a92594dc6"
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": 1859,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_health.jsonl",
+      "sha256": "8413c6f760000b148a4ea7a33cd97885535f34684837f01c54ea0fae9cb9ad4d"
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_repeat.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 80,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/corrective_mock_tests.log",
+      "sha256": "1b8f208de3636df279448e40805982570c4351601ce5723301928feea7d343cf"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 0,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/eval_server.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 84,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/eval_server.stdout",
+      "sha256": "6f2c121a73bfddcb551629146655f1653dd37bd0a86731484ac69d4e2cd33fa2"
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": 6461,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/final_checks.json",
+      "sha256": "d49570c36f1a431d6abf21770ceb5e26b67d8e4eccdb42a18da0ff64419f817c"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 628,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/finalize.log",
+      "sha256": "bcfffb58eac00a3e7a6ca7ed0425d331abed9b791714873c32b4191a333fcadc"
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": 8478,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/operational_audit.json",
+      "sha256": "594db5320e42e822ab1a46a2f9e0496a5e13aea89050a24f9255484c2523556c"
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": 2311,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/orchestrator_result.json",
+      "sha256": "f2f38f67d31f3bc50221a003086efaebc5eb0bff7505ff543a715d3d73945881"
+    },
+    {
+      "binding_category": "cached raw completions",
+      "bytes": 352990,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/phi.cache.jsonl",
+      "sha256": "f930cc4da4eb030ad5f89aa16b62b898397bbaf45bc72be533f73cfbbd9822ca"
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": 346,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.json",
+      "sha256": "9f1ec20d65d179f7d49e207e21dd48770d3c379faaa93ff28eb3d9b68811afcf"
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": 1469,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/pilot_card.md",
+      "sha256": "6c198b29c2df010f85f2263fef80482c1872f9bab3d13bd8dbdb1a059e26a7e6"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 0,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/prefetch.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 1668,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/prefetch.stdout",
+      "sha256": "1413eb036569522a6feba541590703cdce692471bd5a97febfbe83222d929368"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 50,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/record_incomplete.stdout",
+      "sha256": "d65d393125bdc6384f99a9db15674cd5db39c52c1cecbf86729b1017e82d0b54"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 0,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/record_incomplete.stdout.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 228,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/render_card.stdout",
+      "sha256": "51a6aa7bfaec5afce68c713254ff3f00e673a3fd035a6cfbf7d08c199ca08fb5"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 0,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/render_card.stdout.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "binding_category": "correctness/repeat outcome diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/repeat_audit.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/repeat_server_calls.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": 159989,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/server_calls.jsonl",
+      "sha256": "35f4c0c83d502968c5489233753b483430c02681d53639b2a1bb54e045ade8d5"
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": 3540,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json",
+      "sha256": "e0c94904b56956c15ecae06c23df2b015f36c7802560cf9bcb701df11fd81ed4"
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/task_outcomes.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 15,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validate.stdout",
+      "sha256": "97f6908ce921a23750612f3d8906aabc13a6cace9f95647189cad5e80d2577ac"
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 0,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validate.stdout.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": 8547,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validation.json",
+      "sha256": "f6904bda5f7a52f56d1e48b7b89f808115cf09a7eccff5e611eb38b98c8d333f"
+    },
+    {
+      "binding_category": "validation outcome/provenance diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validation_manifest.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D030",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/validation_report.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/cap_crossing_row.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/cap_terminal_rows.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/completions_eval.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/completions_health.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/completions_repeat.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/final_checks.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "output-content-adjacent diagnostic log",
+      "bytes": 96,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/mock_tests.log",
+      "sha256": "c5eca18cad4ffe072c5f3565c50b171a6b6a042421146f4d7ec770b7bf433e75"
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/operational_audit.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/orchestrator_result.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "cached raw completions",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/phi.cache.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/pilot_card.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/pilot_card.md",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness/repeat outcome diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/repeat_audit.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/repeat_server_calls.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/server_calls.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": 1888,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json",
+      "sha256": "f4cebeea80230be35afb788ffc8238ccd5c65c6d5bb8061cf6ea2ef348f96c53"
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/task_outcomes.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/validation.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "validation outcome/provenance diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/validation_manifest.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/validation_report.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/cap_crossing_row.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "terminal completion/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/cap_terminal_rows.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/completions_eval.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/completions_health.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "completion text and finish/output evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/completions_repeat.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/final_checks.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/operational_audit.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "content-adjacent operational diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/orchestrator_result.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "cached raw completions",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/phi.cache.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/pilot_card.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/pilot_card.md",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness/repeat outcome diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/repeat_audit.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/repeat_server_calls.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "raw response/finish/output-adjacent evidence",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/server_calls.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/summary.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and lenient diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/task_outcomes.jsonl",
+      "sha256": null
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": null,
+      "content_inspected": false,
+      "exists": false,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/validation.json",
+      "sha256": null
+    },
+    {
+      "binding_category": "validation outcome/provenance diagnostics",
+      "bytes": 610,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/validation_manifest.json",
+      "sha256": "23c8687213157a2d63b19c0a9f82383b4d7882470eb33422bd9d8d7a66f7816e"
+    },
+    {
+      "binding_category": "correctness outcomes and output diagnostics",
+      "bytes": 6174,
+      "content_inspected": false,
+      "exists": true,
+      "measurement": "D034",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/validation_report.json",
+      "sha256": "c9469330c049e20ae45c3fa9316a1ef9d9ace6bd5fda9ec4b958c556b0d1954f"
+    }
+  ],
+  "inventory_method": "directory-entry filename classification plus byte count and SHA-256 integrity hashing only; no completion, outcome, parse, finish, diagnostic, or semantic content was inspected",
+  "schema_version": "d030-d034-quarantine-v2"
+}

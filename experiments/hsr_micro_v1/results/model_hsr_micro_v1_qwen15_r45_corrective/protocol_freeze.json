@@ -1,0 +1,104 @@
+{
+  "clean_tree_at_freeze_write": true,
+  "created_at": "2026-12-08T02:23:41Z",
+  "freeze_commit": "6056eaf090f1d224dae374f560583f8b83086639",
+  "freeze_valid": true,
+  "git_status_short": "",
+  "harness_files": {
+    "docs/HSR-MICRO-V1.md": {
+      "bytes": 34418,
+      "sha256": "7b8e8791afac1278db8a52213712896f081be71cc5e251c8d67539c77133c39f"
+    },
+    "experiments/hsr_micro_v1/close_costs.py": {
+      "bytes": 10773,
+      "sha256": "271db7033ce71a4cfe0a088551b460a3ee295fe6201ab346b8be7f61567fbe13"
+    },
+    "experiments/hsr_micro_v1/generate_hsr.py": {
+      "bytes": 27301,
+      "sha256": "107317f006d63078ece19a5eae16347a7d4afff55e2e3610b60ce1eeca88d594"
+    },
+    "experiments/hsr_micro_v1/preflight_hsr.py": {
+      "bytes": 49090,
+      "sha256": "d6655d9e3eb3896f086c2ba0f658b65cef097a9b8188ed7718d07682fb528b23"
+    },
+    "experiments/hsr_micro_v1/run_mock_tests.py": {
+      "bytes": 5001,
+      "sha256": "353293d71d673282763796cff8bce6365b6ce738b7259a0f141e8ad64ff5518a"
+    },
+    "experiments/hsr_micro_v1/score_hsr.py": {
+      "bytes": 21171,
+      "sha256": "f78c2c90d8e019e7a0e072f0c1f150e9167de9291b02e288c9cc2455aa21ad70"
+    },
+    "experiments/hsr_micro_v1/seal_hsr.py": {
+      "bytes": 4917,
+      "sha256": "0257d124c34f29c10c68e0f127f1fef0811f23d0acb2637119900ffdf9154242"
+    },
+    "experiments/hsr_micro_v1/seal_validation.py": {
+      "bytes": 5878,
+      "sha256": "2cc1df27ba3040c4a8dfbf3f589cc9d1e7a5b6a899964aba96d6df85904a8d1e"
+    },
+    "experiments/hsr_micro_v1/validate_hsr.py": {
+      "bytes": 61370,
+      "sha256": "0779a3c55a5ea043ef4e0e7bd2896a559036959ac06a8b3ccfb960355d1c75e8"
+    },
+    "experiments/hsr_micro_v1/write_freeze.py": {
+      "bytes": 4393,
+      "sha256": "0c517da9f6fbae5abe3f1e48318c0c762689f333a70a9cab5e47e6d47d7ae7bb"
+    },
+    "experiments/local_llm/serve.py": {
+      "bytes": 14078,
+      "sha256": "b847a56f34aa58739d4c4a055adaf691b25543424ec05051eaefa44dbe1b5888"
+    },
+    "src/lossbench/eval/harness.py": {
+      "bytes": 16400,
+      "sha256": "d4b58448ca31d1d6a3cf798aa0e22a1ad864055a21687f640a9e230e90e9a8ae"
+    },
+    "src/lossbench/schema.py": {
+      "bytes": 6156,
+      "sha256": "64886c58eecbb17801f7e1ef5f3b2fa6bbcbe9c0f1f04f4aab01c22e6b000b75"
+    },
+    "src/lossbench/vnext/controls.py": {
+      "bytes": 7977,
+      "sha256": "61bc94b0476d1a69e4892e4992204a9a074a262c7062afd4c470f00e3c791b93"
+    },
+    "src/lossbench/vnext/hidden_state.py": {
+      "bytes": 22635,
+      "sha256": "fd635e645713f8370ac4b1bb34a92ebf4f1c9ee27fcb84119ea37e2bb6f9ed79"
+    },
+    "src/lossbench/vnext/hsr_micro.py": {
+      "bytes": 33977,
+      "sha256": "7811f255fefb55b7fa01be95392d58deef1539d69798e02593a7be48c30b3ebd"
+    },
+    "src/lossbench/vnext/hsr_micro_audit.py": {
+      "bytes": 14637,
+      "sha256": "e3008f8441ec984fa62cd99376be144fbec6be2b1ada3102a7433296d4c7076e"
+    },
+    "src/lossbench/vnext/hsr_micro_conformance.py": {
+      "bytes": 5131,
+      "sha256": "2fb61c0ad790d6a653cd5ab4af058332d93462e37a0842d631d4e110907d8478"
+    },
+    "src/lossbench/vnext/pilot_v1.py": {
+      "bytes": 27735,
+      "sha256": "8d772191eefc5fd39b23f9436db90d223f05529aaada8f2916d8edcb37ff320f"
+    },
+    "tests/test_vnext_hidden_hsr_micro.py": {
+      "bytes": 53219,
+      "sha256": "230ca7fff8053e622d81f96f038019e4ea274d88d97adad92c27502331dd5286"
+    }
+  },
+  "missing_harness_files": [],
+  "mock_test_report": {
+    "bytes": 2891,
+    "pass_validated": true,
+    "path": "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/preinference_harness.json",
+    "sha256": "876d15409cc8969510b2da0947f6911bafcb1f24c14156494d7c352c2860d456"
+  },
+  "quarantine_binding": true,
+  "root_of_trust": {
+    "freeze_commit": "6056eaf090f1d224dae374f560583f8b83086639",
+    "kind": "content-addressed git commit plus this external freeze object",
+    "protocol_sha256": "7b8e8791afac1278db8a52213712896f081be71cc5e251c8d67539c77133c39f",
+    "topology": "protocol+harness are frozen in freeze_commit; this file is written outside the repository after that commit and binds the commit, file hashes, clean-tree state, and pre-inference mock-test output. It is copied byte-for-byte into evidence. The copy is evidentiary only if its hash equals the value recorded before generation. Hash chains are anchored to this root but remain procedural tamper evidence, not protection against a motivated operator who controls the machine before anchoring."
+  },
+  "schema_version": "hsr-micro-protocol-freeze-v1"
+}

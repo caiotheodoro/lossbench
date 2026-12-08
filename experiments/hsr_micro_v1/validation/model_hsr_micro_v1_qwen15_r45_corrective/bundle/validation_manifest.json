@@ -1,0 +1,16 @@
+{
+  "bidirectional_crosslink_pass": true,
+  "created_at": "2026-12-08T03:16:38Z",
+  "evidence_supermanifest": {
+    "path": "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/artifact_supermanifest.json",
+    "sha256": "4742250314a28fb322c97470df0a93af4f9c692cbeebe6af2768088d758d0720"
+  },
+  "evidentiary_status": "first-class validation evidence in a separately sealed bundle",
+  "schema_version": "hsr-micro-validation-manifest-v1",
+  "terminal_lifecycle_shape": "complete_final",
+  "validation_report": {
+    "bytes": 13993,
+    "path": "validation_report.json",
+    "sha256": "9a49e4a741dd839b562227e55f2ef7748f489cfb7ba28df16c28381773babb0a"
+  }
+}

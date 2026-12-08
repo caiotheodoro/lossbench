@@ -1,0 +1,492 @@
+{
+  "checks": {
+    "anchor_chain_heads": {
+      "detail": {
+        "completions_eval.jsonl": "4bd2af2a8f70da76598c8d95d414dbcb3ebce129e81ef265c47c937814090d41",
+        "completions_health.jsonl": "7a5d8aca2678b6b76a0d41b54ffbb680ee0a04606e1bd1b1d605026d6b7dd0f8",
+        "completions_repeat.jsonl": "03a1f5cbbe7769cafb94094085ddb6d9ce26e2698fa1d9aca82923245619f4a5",
+        "dispatch_accounting.jsonl": "ff4a8fce9daa01a8ab289c9f00b7f9a480801c300f0e46c8ebf7b172e5edbe83",
+        "repeat_server_calls.jsonl": "d95d7166358fa70ec2b2c2bd2aeebec874bc033accc725710f82326f04be459c",
+        "server_calls.jsonl": "538069bb25e116fd4945a1c6a56c8faf79205933265424938b147cbf0bbfb4cc"
+      },
+      "pass": true
+    },
+    "artifact_expectation_matrix_and_roles": {
+      "detail": {
+        "role_problems": []
+      },
+      "pass": true
+    },
+    "artifact_manifest_coverage_exact": {
+      "detail": {
+        "missing_from_manifest": [],
+        "unexpected_in_manifest": []
+      },
+      "pass": true
+    },
+    "artifact_manifest_hashes": {
+      "detail": [],
+      "pass": true
+    },
+    "artifact_supermanifest": {
+      "detail": null,
+      "pass": true
+    },
+    "audit_comparator_outcome_agreement": {
+      "detail": {
+        "independent": {
+          "consensus_amount_only": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "consensus_no_amend": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "evidence_oracle": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "explicit_lookup": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "modal_constant": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "naive_latest": {
+            "disagree": 0,
+            "positions": 180
+          },
+          "schema_only": {
+            "disagree": 0,
+            "positions": 180
+          }
+        },
+        "recorded": {
+          "consensus_amount_only": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "consensus_no_amend": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "evidence_oracle": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "explicit_lookup": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "modal_constant": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "naive_latest": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          },
+          "schema_only": {
+            "agree": 180,
+            "disagree": 0,
+            "mismatch_positions": [],
+            "positions": 180
+          }
+        }
+      },
+      "pass": true
+    },
+    "audit_verifier_agreement": {
+      "detail": {
+        "agree": 180,
+        "disagree": 0,
+        "mismatch_positions": []
+      },
+      "pass": true
+    },
+    "cache_first_response_preservation": {
+      "detail": [],
+      "pass": true
+    },
+    "cache_key_binding": {
+      "detail": [],
+      "pass": true
+    },
+    "cache_prestate": {
+      "detail": {
+        "bytes": 0,
+        "cache_path": "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/qwen15_hsr_micro.cache.jsonl",
+        "created_at": "2026-12-08T02:34:06Z",
+        "directory_listing_sha256": "4920d378e9360d1eb35bd54bdb1de048ef178b4299393b93fb5fe0355646f7da",
+        "eval_cache_enabled": true,
+        "exists": false,
+        "pass": true,
+        "repeat_cache_enabled": false,
+        "schema_version": "hsr-micro-cache-prestate-v1"
+      },
+      "pass": true
+    },
+    "comparator_counts": {
+      "detail": {
+        "consensus_amount_only": 108,
+        "consensus_no_amend": 90,
+        "evidence_oracle": 180,
+        "explicit_lookup": 52,
+        "modal_constant": 18,
+        "naive_latest": 89,
+        "schema_only": 0
+      },
+      "pass": true
+    },
+    "complete_label": {
+      "detail": "ALL_GENERATIONS_COMPLETE_BLINDED",
+      "pass": true
+    },
+    "complete_measured_cost_fields_exactly_present": {
+      "detail": [],
+      "pass": true
+    },
+    "completion_counts_order_and_phases": {
+      "detail": {
+        "eval": 180,
+        "health": 3,
+        "repeat": 36
+      },
+      "pass": true
+    },
+    "conformance": {
+      "detail": {
+        "audit_mismatches": [],
+        "missing_recorded_audit_proof": []
+      },
+      "pass": true
+    },
+    "context_contract": {
+      "detail": {
+        "failing_tasks": 0,
+        "witness": {
+          "exact_sha256": [
+            "2bc3ce9b70cd698eede09f84def1766f95452b89927d95095bd24f69dc5faff8",
+            "f409c3a99c71cf539193e2ce03a6eff124bcf1965502c76c3c3ab14814b70b0a"
+          ],
+          "limit_each": 56,
+          "pass": true,
+          "token_counts": [
+            38,
+            27
+          ]
+        }
+      },
+      "pass": true
+    },
+    "dispatch_cpu_monotonicity_and_carry_reconciliation": {
+      "detail": [],
+      "pass": true
+    },
+    "dispatch_order_and_exact_cap_accounting": {
+      "detail": [],
+      "pass": true
+    },
+    "duplicate_completion_or_cache_keys": {
+      "detail": null,
+      "pass": true
+    },
+    "evidence_excluding_environment_byte_cap": {
+      "detail": {
+        "bytes": 1773534,
+        "cap_bytes": 536870912
+      },
+      "pass": true
+    },
+    "fixed_suite_integrity_independent_gates": {
+      "detail": {
+        "failures": [],
+        "independent": {
+          "eval_state_sha256": "db66eb722ddee3545d88f38167706d0c354b1685323bc9048fea5437c3db052b",
+          "explicit_answer_key_tasks": 0,
+          "train_eval_case_reference_overlap": 0,
+          "train_eval_prompt_hash_overlap": 0,
+          "train_eval_state_signature_overlap": 0,
+          "train_state_sha256": "5898bd1dbddbfd3aa990a452cd4a04bc2134eb74cbeb8f09c0d8989a3a7ce0a5",
+          "unique_eval_case_references": 180,
+          "unique_eval_prompt_hashes": 180,
+          "unique_eval_state_signatures": 180,
+          "unique_eval_witness_multiset_signatures": 180
+        }
+      },
+      "pass": true
+    },
+    "freeze_file_crosslink": {
+      "detail": null,
+      "pass": true
+    },
+    "freeze_root": {
+      "detail": {
+        "freeze_commit": "6056eaf090f1d224dae374f560583f8b83086639"
+      },
+      "pass": true
+    },
+    "generation_input_blinding_schema": {
+      "detail": null,
+      "pass": true
+    },
+    "generation_input_regenerates": {
+      "detail": null,
+      "pass": true
+    },
+    "generation_input_value_scan": {
+      "detail": {
+        "forbidden_value_substrings": [
+          "hidden_reconciliation_v0",
+          "clean_no_amendment",
+          "valid_amount_amendment",
+          "valid_amount_amendment_applied",
+          "valid_beneficiary_amendment",
+          "valid_date_amendment",
+          "decoy_amount_only",
+          "unsupported_conflict",
+          "duplicate_booking",
+          "noisy_amount_witness",
+          "beneficiary_hard_hold"
+        ],
+        "generation_input_sha256_rows": "f8cad8c87f2779e26952239940bd3fceb29cefa2413173848717500669bc5c3b",
+        "keys_pass": true,
+        "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation. Decimal substrings inside opaque hexadecimal ids are coincidence, not semantic encoding, so the value scan targets semantic task/scenario strings rather than digits.",
+        "position_mapping_sha256_not_shipped_to_driver": "8e914941c3ad213cd262e0def54ea24c02795bba28bedabe6853dee77d1e37d9",
+        "value_scan_pass": true
+      },
+      "pass": true
+    },
+    "hash_chains": {
+      "detail": {
+        "completions_eval.jsonl": {
+          "head_or_error": "4bd2af2a8f70da76598c8d95d414dbcb3ebce129e81ef265c47c937814090d41",
+          "pass": true
+        },
+        "completions_health.jsonl": {
+          "head_or_error": "7a5d8aca2678b6b76a0d41b54ffbb680ee0a04606e1bd1b1d605026d6b7dd0f8",
+          "pass": true
+        },
+        "completions_repeat.jsonl": {
+          "head_or_error": "03a1f5cbbe7769cafb94094085ddb6d9ce26e2698fa1d9aca82923245619f4a5",
+          "pass": true
+        },
+        "dispatch_accounting.jsonl": {
+          "head_or_error": "ff4a8fce9daa01a8ab289c9f00b7f9a480801c300f0e46c8ebf7b172e5edbe83",
+          "pass": true
+        },
+        "repeat_server_calls.jsonl": {
+          "head_or_error": "d95d7166358fa70ec2b2c2bd2aeebec874bc033accc725710f82326f04be459c",
+          "pass": true
+        },
+        "server_calls.jsonl": {
+          "head_or_error": "538069bb25e116fd4945a1c6a56c8faf79205933265424938b147cbf0bbfb4cc",
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    "health_rows_exact_order": {
+      "detail": null,
+      "pass": true
+    },
+    "incomplete_or_terminal_rows_fail_closed": {
+      "detail": {
+        "cap_terminal_rows_present": false
+      },
+      "pass": true
+    },
+    "independent_repeat_audit_exact": {
+      "detail": {
+        "independent_correctness_changes": 0
+      },
+      "pass": true
+    },
+    "independent_rescore_executes": {
+      "detail": null,
+      "pass": true
+    },
+    "independent_summary_endpoints_labels_calibration_severity_exact": {
+      "detail": [],
+      "pass": true
+    },
+    "independent_task_outcomes_exact": {
+      "detail": {
+        "artifact_rows": 180,
+        "independent_rows": 180,
+        "independent_strict_count": 0
+      },
+      "pass": true
+    },
+    "opaque_ids_do_not_encode_position": {
+      "detail": {
+        "note": "procedural blinding; prompts themselves remain visible evidence"
+      },
+      "pass": true
+    },
+    "operations_status_generation_accounting_exact": {
+      "detail": [],
+      "pass": true
+    },
+    "post_preflight_disk_gate": {
+      "detail": {
+        "cap_bytes": 2147483648,
+        "disk_free_bytes": 18486697984
+      },
+      "pass": true
+    },
+    "preinference_harness_proof": {
+      "detail": {
+        "exit_code": 0,
+        "freeze_binds_report": true,
+        "pass": true
+      },
+      "pass": true
+    },
+    "quarantine_binding": {
+      "detail": [],
+      "pass": true
+    },
+    "repeat_completion_exact_rows_order_and_slots": {
+      "detail": [],
+      "pass": true
+    },
+    "repeat_input_exact_rows_order_and_slots": {
+      "detail": {
+        "rows": 36
+      },
+      "pass": true
+    },
+    "repeat_session_process_and_launch_ordering": {
+      "detail": [],
+      "pass": true
+    },
+    "required_files": {
+      "detail": {
+        "missing": []
+      },
+      "pass": true
+    },
+    "serving_fingerprint": {
+      "detail": {
+        "expected": "57a74a15bbaf7688a83b20ce6be50dfd952de2687acb3648e5e1df4871b3298d"
+      },
+      "pass": true
+    },
+    "summary_cost_block_structure": {
+      "detail": [],
+      "pass": true
+    },
+    "unexpected_files": {
+      "detail": {
+        "unexpected": []
+      },
+      "pass": true
+    },
+    "validation_and_aggregate_resource_caps": {
+      "detail": {
+        "absolute_measurement_wall_seconds": 2553.4706535339355,
+        "aggregate_cpu_before_finalization_seconds": 5191.503680569,
+        "validation_cpu_seconds": 2.003461257,
+        "validation_wall_seconds": 2.00346138398163
+      },
+      "pass": true
+    },
+    "validator_read_only": {
+      "detail": {
+        "before_after_changed": []
+      },
+      "pass": true
+    },
+    "weights_provenance_and_license_record": {
+      "detail": {
+        "boundary": "validator checks the direct pre-use verification record exactly; fixture-scale mock validation does not substitute a fake weight hash",
+        "problems": []
+      },
+      "pass": true
+    },
+    "wire_response_hash_and_session_crosscheck": {
+      "detail": [
+        {
+          "field": "cache",
+          "index": 0,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 1,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 2,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 3,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 4,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 5,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 6,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 7,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 8,
+          "phase": "repeat"
+        },
+        {
+          "field": "cache",
+          "index": 9,
+          "phase": "repeat"
+        }
+      ],
+      "pass": false
+    }
+  },
+  "cost": {
+    "model_calls": 0,
+    "validation_cpu_seconds": 2.003461257,
+    "validation_wall_seconds": 2.00346138398163
+  },
+  "crosslink": {
+    "artifact_supermanifest_sha256": "4742250314a28fb322c97470df0a93af4f9c692cbeebe6af2768088d758d0720"
+  },
+  "evidence_directory": "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12",
+  "evidence_supermanifest_sha256": "4742250314a28fb322c97470df0a93af4f9c692cbeebe6af2768088d758d0720",
+  "limitations": "separate code-path audit with same-author/shared-Python correlated-failure risk, not independent human truth; hash chains are anchored procedural tamper evidence, not cryptographic protection against a motivated pre-anchor operator",
+  "pass": false,
+  "schema_version": "hsr-micro-validation-report-v1"
+}

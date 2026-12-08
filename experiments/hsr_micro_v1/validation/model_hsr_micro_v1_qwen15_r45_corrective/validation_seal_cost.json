@@ -1,0 +1,8 @@
+{
+  "cpu_seconds": 0.0012629920000000183,
+  "ended_at_unix": 1796699798.2326117,
+  "note": "written after validation-bundle sealing; the sealed bundle is never mutated to include it",
+  "schema_version": "hsr-micro-validation-seal-cost-v1",
+  "wall_cpu_cap_pass": true,
+  "wall_seconds": 0.001264057937078178
+}

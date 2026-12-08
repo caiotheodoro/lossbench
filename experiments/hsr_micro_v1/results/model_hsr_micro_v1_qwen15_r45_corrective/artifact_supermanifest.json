@@ -1,0 +1,7 @@
+{
+  "artifact_manifest_sha256": "bd9421c31168c26708194586b96f059df5c7f217a6907ff2716a15b0a4960831",
+  "created_at": "2026-12-08T03:16:32Z",
+  "evidence_anchors_sha256": "48f834a049a07a407d5c64c72e1079783cd08e03786c7a11ff3e3d5e7c377e76",
+  "evidence_file_count": 43,
+  "schema_version": "hsr-micro-artifact-supermanifest-v1"
+}

@@ -1,0 +1,8 @@
+{
+  "cpu_seconds": 0.02080838500000004,
+  "ended_at_unix": 1796699792.7354972,
+  "note": "written after evidence sealing; the sealed evidence is never mutated to include it",
+  "schema_version": "hsr-micro-evidence-seal-cost-v1",
+  "wall_cpu_cap_pass": true,
+  "wall_seconds": 0.020807447959668934
+}
