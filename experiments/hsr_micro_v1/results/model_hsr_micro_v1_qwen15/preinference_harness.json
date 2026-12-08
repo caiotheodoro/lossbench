@@ -1,0 +1,51 @@
+{
+  "command": [
+    "/home/ubuntu/repos/lossbench/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/test_vnext_hidden_hsr_micro.py"
+  ],
+  "conformance_pass": true,
+  "cpu_seconds": 62.497141833,
+  "created_at": "2026-12-08T00:31:35Z",
+  "exit_code": 0,
+  "log_path": "/home/ubuntu/repos/research-unit-campaign/quality940/round41/lossbench/mock_tests.log",
+  "log_sha256": "496de802b29126c86aebfe050c1e181dac8efbe3393ac2d794f116cc8cda272a",
+  "mock_only": true,
+  "model_inference": 0,
+  "mutation_gates": {
+    "cases": [
+      "flipped eval completion byte",
+      "flipped server-call row",
+      "broken hash chain",
+      "duplicated cache/completion key",
+      "missing eval row",
+      "missing repeat row",
+      "unexpected extra file",
+      "altered summary count",
+      "altered comparator count",
+      "repeat row in eval session",
+      "stale serving fingerprint",
+      "malformed strict JSON incorrectly scored correct",
+      "completion missing confidence incorrectly schema-validated",
+      "altered artifact manifest hash",
+      "synthetic repeat-slot/order forgery",
+      "wrong health rows",
+      "false endpoints/calibration/severity/repeat audit/summary fields",
+      "wrong cap accounting",
+      "missing cache-binding evidence",
+      "corrupted quarantine inventory",
+      "incorrect artifact expectation matrix",
+      "incomplete terminal-row artifact",
+      "wholesale valid replacement chain with stale anchor"
+    ],
+    "limitation": "replacement of both artifact and all anchors is explicitly outside detection claims",
+    "pass": true,
+    "test": "tests/test_vnext_hidden_hsr_micro.py::test_validator_mutation_gates_fail_closed"
+  },
+  "pass": true,
+  "schema_version": "hsr-micro-preinference-harness-v1",
+  "stdout_sha256_in_log": true,
+  "wall_seconds": 61.06816535000689
+}

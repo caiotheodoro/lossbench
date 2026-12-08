@@ -1,0 +1,33 @@
+{
+  "checks": {
+    "required_files": {
+      "detail": {
+        "missing": [
+          "artifact_manifest.json",
+          "artifact_supermanifest.json",
+          "cache_prestate.json",
+          "control_vectors.json",
+          "d030_d034_quarantine.json",
+          "evidence_anchors.json",
+          "generation_input.jsonl",
+          "operations_effort.json",
+          "post_preflight_environment.json",
+          "preflight_context.json",
+          "repeat_input.jsonl",
+          "run_manifest.json",
+          "run_status.json",
+          "summary.json",
+          "verifier_conformance.json"
+        ]
+      },
+      "pass": false
+    },
+    "unexpected_files": {
+      "detail": {
+        "unexpected": []
+      },
+      "pass": true
+    }
+  },
+  "pass": false
+}
