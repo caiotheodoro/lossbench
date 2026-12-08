@@ -1,0 +1,23 @@
+{
+  "bytes": 1117320736,
+  "bytes_match": true,
+  "created_at": "2026-12-08T02:34:03Z",
+  "download_performed": false,
+  "exact_resolve_url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "exists": true,
+  "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "license": {
+    "local_license_file_available": false,
+    "local_license_file_sha256": null,
+    "source": "license identity frozen in the protocol/model-repository publication metadata",
+    "spdx_id_as_published_with_repository": "Apache-2.0",
+    "verification_boundary": "no license text/file was locally available to hash; provenance is the frozen repository/license identity rather than an independently refetched license document"
+  },
+  "path": "/home/ubuntu/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "repository": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+  "retrieval_mode": "pre-existing local path",
+  "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "schema_version": "hsr-micro-preuse-weights-verification-v1",
+  "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "sha256_matches": true
+}

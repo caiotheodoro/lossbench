@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-08T02:34:08Z",
+  "generation_authorized": true,
+  "generation_started": false,
+  "outcome_label": "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+  "reason": "all pre-inference gates pass",
+  "schema_version": "hsr-micro-run-status-v1"
+}

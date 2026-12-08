@@ -1,0 +1,49 @@
+{
+ "schema_version": "hsr-micro-r45-orchestration-v1",
+ "phases": [
+  {
+   "phase": "preflight",
+   "exit_code": 0,
+   "note": "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+   "ended_at_unix": 1796697248.8856072
+  },
+  {
+   "phase": "generation",
+   "exit_code": 0,
+   "note": "ALL_GENERATIONS_COMPLETE_BLINDED",
+   "ended_at_unix": 1796699787.4461358
+  },
+  {
+   "phase": "scoring",
+   "exit_code": 0,
+   "note": "ALL_GENERATIONS_COMPLETE_BLINDED",
+   "ended_at_unix": 1796699791.404303
+  },
+  {
+   "phase": "seal",
+   "exit_code": 0,
+   "note": "evidence sealing",
+   "ended_at_unix": 1796699793.0530422
+  },
+  {
+   "phase": "validation",
+   "exit_code": 1,
+   "note": "validator exit",
+   "ended_at_unix": 1796699796.8700535
+  },
+  {
+   "phase": "seal_validation",
+   "exit_code": 0,
+   "note": "validation bundle sealing",
+   "ended_at_unix": 1796699798.5395856
+  },
+  {
+   "phase": "close_costs",
+   "exit_code": 0,
+   "note": "cost closure",
+   "ended_at_unix": 1796699800.329339
+  }
+ ],
+ "final_outcome_label_at_orchestration_end": "ALL_GENERATIONS_COMPLETE_BLINDED",
+ "orchestration_ended_at_unix": 1796699800.3733087
+}

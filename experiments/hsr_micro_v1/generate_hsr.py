@@ -29,10 +29,12 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     GENERATION_WALL_CAP_SECONDS,
     MAX_REQUESTS,
     MAX_TOKENS,
+    MEASUREMENT_TREE_RSS_TRIPWIRE_BYTES,
     MODEL_ID,
     MODEL_SHA256,
     N_CTX,
     REQUEST_TIMEOUT_SECONDS,
+    RSS_POLL_INTERVAL_SECONDS,
     SERVER_ADDRESS_SPACE_RLIMIT_BYTES,
     SERVER_RSS_TRIPWIRE_BYTES,
     THREADS,
@@ -177,6 +179,33 @@ def rss_bytes(pid: int) -> int:
     return 0
 
 
+def process_tree_rss_bytes(pid: int) -> int:
+    """Current RSS sum for a process and its live descendants.
+
+    This is a polling measurement, not hard containment. Short-lived children
+    that exit between samples are unobservable, the same residual `/proc`
+    limitation disclosed for CPU accounting.
+    """
+
+    stats: dict[int, int] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        child_pid = int(entry.name)
+        stat = _proc_stat(child_pid)
+        if stat is not None:
+            stats[child_pid] = stat[1]
+    members = {pid}
+    changed = True
+    while changed:
+        changed = False
+        for child_pid, ppid in stats.items():
+            if ppid in members and child_pid not in members:
+                members.add(child_pid)
+                changed = True
+    return sum(rss_bytes(member) for member in members)
+
+
 def launch_server(
     evidence: Path, phase: str, weights: Path, cache: bool, port: int
 ) -> tuple[subprocess.Popen, Any, Any]:
@@ -226,14 +255,17 @@ def wait_ready(port: int, timeout: float = 900.0) -> None:
 
 
 class RSSMonitor:
-    """Independent one-second RSS tripwire polling for one server process."""
+    """Independent one-second server and measurement-tree RSS tripwire polling."""
 
-    def __init__(self, pid: int) -> None:
+    def __init__(self, pid: int, measurement_root_pid: int) -> None:
         import threading
 
         self.pid = pid
+        self.measurement_root_pid = measurement_root_pid
         self.tripped = False
+        self.measurement_tree_tripped = False
         self.maximum_rss_bytes = 0
+        self.maximum_measurement_tree_rss_bytes = 0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._poll, daemon=True)
 
@@ -243,10 +275,16 @@ class RSSMonitor:
     def _poll(self) -> None:
         while not self._stop.is_set():
             current = rss_bytes(self.pid)
+            tree_current = process_tree_rss_bytes(self.measurement_root_pid)
             self.maximum_rss_bytes = max(self.maximum_rss_bytes, current)
+            self.maximum_measurement_tree_rss_bytes = max(
+                self.maximum_measurement_tree_rss_bytes, tree_current
+            )
             if current > SERVER_RSS_TRIPWIRE_BYTES:
                 self.tripped = True
-            self._stop.wait(1.0)
+            if tree_current > MEASUREMENT_TREE_RSS_TRIPWIRE_BYTES:
+                self.measurement_tree_tripped = True
+            self._stop.wait(RSS_POLL_INTERVAL_SECONDS)
 
     def close(self) -> None:
         self._stop.set()
@@ -265,8 +303,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=18744)
     args = parser.parse_args()
     evidence = args.evidence_dir
+    pre_status_path = evidence / "run_status_preinference.json"
     status_path = evidence / "run_status.json"
-    status = json.loads(status_path.read_text())
+    status = json.loads(pre_status_path.read_text())
     if status.get("outcome_label") != "PREFLIGHT_PASS_GENERATION_AUTHORIZED":
         raise SystemExit("generation driver requires exact preflight authorization")
     for name in ("completions_health.jsonl", "completions_eval.jsonl", "completions_repeat.jsonl"):
@@ -314,6 +353,7 @@ def main() -> None:
                 "model_calls": request_count,
                 "tokens": "unknown for incomplete evidence; per-row usage remains in raw rows",
             }
+            atomic_write_json(evidence / "operations_effort_working.json", operations)
             atomic_write_json(evidence / "operations_effort.json", operations)
         except (NameError, TypeError, OSError):
             # Missing/malformed pre-generation accounting is already the reason
@@ -334,8 +374,6 @@ def main() -> None:
 
     try:
         seed_ops_path = evidence / "operations_effort_preinference.json"
-        if not seed_ops_path.exists():
-            seed_ops_path = evidence / "operations_effort.json"
         operations = json.loads(seed_ops_path.read_text())
         measurement_t0 = float(operations["measurement_t0_unix"])
         pre_measurement_cpu = float(operations.get("download", {}).get("cpu_seconds", 0.0)) + float(
@@ -405,7 +443,7 @@ def main() -> None:
                 "temperature": TEMPERATURE,
                 "max_tokens": MAX_TOKENS,
             }
-            monitor = RSSMonitor(server.pid)
+            monitor = RSSMonitor(server.pid, os.getpid())
             monitor.start()
             try:
                 response, raw_response = post_json(base_url, body, timeout=REQUEST_TIMEOUT_SECONDS)
@@ -456,10 +494,17 @@ def main() -> None:
                 raise RuntimeError(
                     "server cache key does not match the registered serving fingerprint"
                 )
-            if monitor.tripped:
+            if monitor.tripped or monitor.measurement_tree_tripped:
                 completion["rss_tripwire_terminal"] = True
+                completion["measurement_tree_rss_tripwire_terminal"] = (
+                    monitor.measurement_tree_tripped
+                )
+                completion["maximum_server_rss_bytes_observed"] = monitor.maximum_rss_bytes
+                completion["maximum_measurement_tree_rss_bytes_observed"] = (
+                    monitor.maximum_measurement_tree_rss_bytes
+                )
                 append_chained_jsonl(evidence / "cap_terminal_rows.jsonl", completion)
-                raise RuntimeError("server RSS tripwire crossed during generation")
+                raise RuntimeError("RSS tripwire crossed during generation")
             if completion["cap_terminal_row"]:
                 append_chained_jsonl(evidence / "cap_terminal_rows.jsonl", completion)
                 raise RuntimeError(
@@ -577,7 +622,7 @@ def main() -> None:
                 for row in rows
             ),
         }
-        atomic_write_json(evidence / "operations_effort.json", operations)
+        atomic_write_json(evidence / "operations_effort_working.json", operations)
         status.update(
             {
                 "outcome_label": "ALL_GENERATIONS_COMPLETE_BLINDED",

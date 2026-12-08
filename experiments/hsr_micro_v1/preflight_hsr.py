@@ -22,20 +22,31 @@ from lossbench.vnext.hsr_micro_audit import (  # noqa: E402
     audit_correct,
     audit_strict_parse_completion,
     audit_strict_schema_valid,
+    audit_beneficiary_overlap,
 )
 from lossbench.vnext.hsr_micro_conformance import evaluate_conformance  # noqa: E402
 from lossbench.vnext.hsr_micro import (  # noqa: E402
     CONTRACT_WITNESS_TOKEN_LIMIT,
     CONTRACT_WITNESSES,
     CONTROL_NAMES,
+    DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+    DISK_FREE_BEFORE_DOWNLOAD_BYTES,
     EVAL_SUITE_SHA256,
     EXPECTED_COMPARATOR_COUNTS,
     MAX_TOKENS,
     MODEL_BYTES,
+    MODEL_FILE,
+    MODEL_LICENSE,
+    MODEL_REPOSITORY,
+    MODEL_REVISION,
     MODEL_SHA256,
+    MODEL_URL,
     N_CTX,
+    PREFLIGHT_WALL_CAP_SECONDS,
+    PROMPT_TOKEN_CEILING,
     REPEAT_POSITIONS,
     SCENARIOS,
+    SERVER_ADDRESS_SPACE_RLIMIT_BYTES,
     SERVING_CONFIG,
     TRAIN_SUITE_SHA256,
     atomic_write_json,
@@ -52,16 +63,43 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     write_jsonl,
 )
 
-QUARANTINED_D030_FILES = [
-    "completions_eval.jsonl",
-    "completions_health.jsonl",
-    "completions_repeat.jsonl",
-    "phi.cache.jsonl",
-    "cap_crossing_row.json",
-    "validation.json",
-    "pilot_card.md",
-    "pilot_card.json",
+QUARANTINE_RESULT_DIRS = [
+    Path("experiments/vnext_hidden/results/model_pilot_v0_phi4mini"),
+    Path("experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini"),
+    Path("experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini"),
 ]
+
+# Filename classes are metadata, not file content. Every class is included only
+# because its schema can carry the binding-language categories: completion text,
+# correctness outcomes, lenient parses, finish reasons, output-content
+# diagnostics, or content-adjacent diagnostics. Hashing bytes for integrity is
+# permitted; semantic inspection remains forbidden.
+QUARANTINE_EXACT_FILENAMES = {
+    "completions_eval.jsonl": "completion text and finish/output evidence",
+    "completions_health.jsonl": "completion text and finish/output evidence",
+    "completions_repeat.jsonl": "completion text and finish/output evidence",
+    "phi.cache.jsonl": "cached raw completions",
+    "server_calls.jsonl": "raw response/finish/output-adjacent evidence",
+    "repeat_server_calls.jsonl": "raw response/finish/output-adjacent evidence",
+    "cap_crossing_row.json": "terminal completion/output-adjacent evidence",
+    "cap_terminal_rows.jsonl": "terminal completion/output-adjacent evidence",
+    "validation.json": "correctness outcomes and output diagnostics",
+    "validation_report.json": "correctness outcomes and output diagnostics",
+    "validation_manifest.json": "validation outcome/provenance diagnostics",
+    "pilot_card.md": "correctness outcomes and output diagnostics",
+    "pilot_card.json": "correctness outcomes and output diagnostics",
+    "summary.json": "correctness outcomes and lenient diagnostics",
+    "task_outcomes.jsonl": "correctness outcomes and lenient diagnostics",
+    "repeat_audit.json": "correctness/repeat outcome diagnostics",
+    "operational_audit.json": "content-adjacent operational diagnostics",
+    "final_checks.json": "content-adjacent operational diagnostics",
+    "orchestrator_result.json": "content-adjacent operational diagnostics",
+}
+QUARANTINE_SUFFIXES = {
+    ".stdout": "output-content-adjacent diagnostic log",
+    ".stderr": "output-content-adjacent diagnostic log",
+    ".log": "output-content-adjacent diagnostic log",
+}
 
 
 def sha256_text(text: str) -> str:
@@ -99,6 +137,93 @@ def memory_available() -> int:
     return 0
 
 
+def audit_conformance_cases(conformance: dict[str, Any]) -> list[str]:
+    """Independently audit parser/schema and overlap conformance rows.
+
+    Overlap rows deliberately have no ``text`` key. They are arithmetic vectors,
+    not completions, and are recomputed with the audit-side implementation rather
+    than trusted through a marker.
+    """
+
+    mismatches = []
+    for row in conformance["cases"]:
+        if "expected_overlap" in row:
+            audit_overlap = audit_beneficiary_overlap(row["overlap_left"], row["overlap_right"])
+            row["audit_observed_overlap"] = audit_overlap
+            row["audit_reference_agrees"] = (
+                audit_overlap == row["expected_overlap"] == row["observed_overlap"]
+            )
+        else:
+            audit_parsed = audit_strict_parse_completion(row["text"])
+            row["audit_observed_parse"] = audit_parsed is not None
+            row["audit_observed_schema"] = audit_strict_schema_valid(audit_parsed)
+            row["audit_reference_agrees"] = (
+                row["audit_observed_parse"] == row["observed_parse"]
+                and row["audit_observed_schema"] == row["observed_schema"]
+            )
+        if not row["audit_reference_agrees"]:
+            mismatches.append(row["id"])
+    return mismatches
+
+
+def suite_integrity_gate_failures(integrity: dict[str, Any]) -> list[str]:
+    """Explicit independent gates for every registered fixed-suite integrity fact."""
+
+    failures = []
+    if (
+        integrity.get("eval_state_sha256") != EVAL_SUITE_SHA256
+        or integrity.get("train_state_sha256") != TRAIN_SUITE_SHA256
+    ):
+        failures.append("fixed suite hash mismatch")
+    for key in (
+        "train_eval_state_signature_overlap",
+        "train_eval_prompt_hash_overlap",
+        "train_eval_case_reference_overlap",
+    ):
+        if integrity.get(key) != 0:
+            failures.append(f"{key} is nonzero")
+    for key in (
+        "unique_eval_case_references",
+        "unique_eval_state_signatures",
+        "unique_eval_prompt_hashes",
+        "unique_eval_witness_multiset_signatures",
+    ):
+        if integrity.get(key) != 180:
+            failures.append(f"{key} is not 180")
+    if integrity.get("explicit_answer_key_tasks") != 0:
+        failures.append("explicit answer-key material count is nonzero")
+    return failures
+
+
+def child_rlimit_proof() -> dict[str, Any]:
+    """Prove the server address-space rlimit can be set in an unprivileged child."""
+
+    program = (
+        "import resource,json;"
+        f"resource.setrlimit(resource.RLIMIT_AS,({SERVER_ADDRESS_SPACE_RLIMIT_BYTES},"
+        f"{SERVER_ADDRESS_SPACE_RLIMIT_BYTES}));"
+        "print(json.dumps(resource.getrlimit(resource.RLIMIT_AS)))"
+    )
+    try:
+        output = subprocess.check_output(
+            [sys.executable, "-c", program], text=True, timeout=10
+        ).strip()
+        soft, hard = json.loads(output)
+        return {
+            "cap_bytes": SERVER_ADDRESS_SPACE_RLIMIT_BYTES,
+            "child_soft_bytes": soft,
+            "child_hard_bytes": hard,
+            "pass": soft == SERVER_ADDRESS_SPACE_RLIMIT_BYTES
+            and hard == SERVER_ADDRESS_SPACE_RLIMIT_BYTES,
+        }
+    except (subprocess.SubprocessError, json.JSONDecodeError, ValueError) as exc:
+        return {
+            "cap_bytes": SERVER_ADDRESS_SPACE_RLIMIT_BYTES,
+            "pass": False,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
 def tokenized_counts(
     weights: Path, rows: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[int]]:
@@ -115,7 +240,7 @@ def tokenized_counts(
         model_path=str(weights),
         n_ctx=N_CTX,
         n_threads=2,
-        n_threads_batch=4,
+        n_threads_batch=2,
         verbose=False,
         seed=0,
     )
@@ -171,33 +296,58 @@ def tokenized_counts(
 
 
 def quarantine_manifest() -> dict[str, Any]:
-    base = ROOT / "experiments" / "vnext_hidden" / "results" / "model_pilot_v0_phi4mini"
-    files = []
-    for name in QUARANTINED_D030_FILES:
-        path = base / name
-        files.append(
-            {
+    """Inventory the full D030/D034 binding-language surface without semantic inspection."""
+
+    entries = {}
+    for relative_dir in QUARANTINE_RESULT_DIRS:
+        base = ROOT / relative_dir
+        names = set(QUARANTINE_EXACT_FILENAMES)
+        if base.exists():
+            for path in base.iterdir():
+                if not path.is_file():
+                    continue
+                if path.name in QUARANTINE_EXACT_FILENAMES or any(
+                    path.name.endswith(suffix) for suffix in QUARANTINE_SUFFIXES
+                ):
+                    names.add(path.name)
+        for name in sorted(names):
+            path = base / name
+            reason = QUARANTINE_EXACT_FILENAMES.get(name)
+            if reason is None:
+                reason = next(
+                    (why for suffix, why in QUARANTINE_SUFFIXES.items() if name.endswith(suffix)),
+                    "binding-language output/correctness diagnostic surface",
+                )
+            exists = path.exists() and path.is_file()
+            entries[str(path.relative_to(ROOT))] = {
                 "path": str(path.relative_to(ROOT)),
-                "exists": path.exists(),
-                "bytes": path.stat().st_size if path.exists() else None,
-                "sha256": sha256_file(path) if path.exists() and path.is_file() else None,
+                "measurement": "D030" if "vnext_hidden/results" in str(path) else "D034",
+                "binding_category": reason,
+                "exists": exists,
+                "bytes": path.stat().st_size if exists else None,
+                "sha256": sha256_file(path) if exists else None,
+                "content_inspected": False,
             }
-        )
+    files = [entries[key] for key in sorted(entries)]
     return {
-        "schema_version": "d030-d034-quarantine-v1",
+        "schema_version": "d030-d034-quarantine-v2",
         "binding_rule": (
-            "D030 completion text, correctness, lenient parses, finish reasons, output-content "
-            "diagnostics, and content-adjacent diagnostics may not be inspected or used for HSR-micro "
-            "design, implementation, debugging, mock fixtures, cap selection, parser selection, "
-            "or comparator tuning. Only pre-enumerated operational counts/timings/token totals are allowed."
+            "D030/D034 completion text, correctness outcomes, lenient parses, finish reasons, "
+            "output-content diagnostics, and content-adjacent diagnostics may not be inspected or used "
+            "for HSR-micro design, implementation, debugging, mock fixtures, prompt/parser/comparator/cap "
+            "selection, or outcome-dependent tuning. Only pre-enumerated operational facts are allowed."
         ),
-        "attestation": "HSR-micro mock completions are synthetic and are not paraphrases of D030 outputs.",
+        "inventory_method": (
+            "directory-entry filename classification plus byte count and SHA-256 integrity hashing only; "
+            "no completion, outcome, parse, finish, diagnostic, or semantic content was inspected"
+        ),
+        "attestation": "HSR-micro mock completions are synthetic and are not paraphrases of D030/D034 outputs.",
         "files": files,
         "created_at": utc_now(),
     }
 
 
-FALLBACK_ALWAYS_REQUIRED = [
+PREINFERENCE_IMMUTABLE_FILES = [
     "protocol_freeze.json",
     "predownload_environment.json",
     "preuse_weights_verification.json",
@@ -213,14 +363,14 @@ FALLBACK_ALWAYS_REQUIRED = [
     "verifier_conformance.json",
     "d030_d034_quarantine.json",
     "run_manifest.json",
-    "operations_effort.json",
-    "run_status.json",
-    "summary.json",
-    "evidence_anchors.json",
-    "artifact_manifest.json",
-    "artifact_supermanifest.json",
+    "run_status_preinference.json",
+    "summary_preinference.json",
+    "operations_effort_preinference.json",
+    "evidence_anchors_preinference.json",
+    "artifact_manifest_preinference.json",
+    "artifact_supermanifest_preinference.json",
 ]
-GENERATION_START_REQUIRED = [
+GENERATION_RAW_MUTABLE_FILES = [
     "completions_health.jsonl",
     "completions_eval.jsonl",
     "completions_repeat.jsonl",
@@ -228,6 +378,7 @@ GENERATION_START_REQUIRED = [
     "repeat_server_calls.jsonl",
     "dispatch_accounting.jsonl",
     "qwen15_hsr_micro.cache.jsonl",
+    "operations_effort_working.json",
     "eval_server_launch.json",
     "repeat_server_launch.json",
     "eval_server.stdout",
@@ -236,17 +387,49 @@ GENERATION_START_REQUIRED = [
     "repeat_server.stderr",
     "driver.stdout",
     "driver.stderr",
+]
+TERMINAL_ROW_CONDITIONAL = ["cap_terminal_rows.jsonl"]
+POSTRUN_COMPLETION_FILES = [
+    "run_status.json",
+    "operations_effort.json",
+    "summary.json",
     "task_outcomes.jsonl",
     "repeat_audit.json",
 ]
-TERMINAL_ROW_CONDITIONAL = ["cap_terminal_rows.jsonl"]
+FINAL_SEALED_FILES = [
+    "evidence_anchors.json",
+    "artifact_manifest.json",
+    "artifact_supermanifest.json",
+]
 VALIDATION_BUNDLE_FILES = ["validation_report.json", "validation_manifest.json"]
 EXPECTED_ARTIFACT_MATRIX = {
-    "always_required_fallback_or_complete": FALLBACK_ALWAYS_REQUIRED,
-    "required_only_after_generation_start": GENERATION_START_REQUIRED,
+    "immutable_preinference_required_always": PREINFERENCE_IMMUTABLE_FILES,
+    "raw_mutable_only_after_generation_start": GENERATION_RAW_MUTABLE_FILES,
     "required_only_when_terminal_cap_row_occurred": TERMINAL_ROW_CONDITIONAL,
+    "postrun_completion_files": POSTRUN_COMPLETION_FILES,
+    "final_sealed_once_after_scoring_before_validation": FINAL_SEALED_FILES,
+    "fallback_terminal_no_generation": {
+        "required_exactly": PREINFERENCE_IMMUTABLE_FILES,
+        "forbidden": GENERATION_RAW_MUTABLE_FILES
+        + TERMINAL_ROW_CONDITIONAL
+        + POSTRUN_COMPLETION_FILES
+        + FINAL_SEALED_FILES,
+    },
+    "complete_terminal_after_sealing": {
+        "required": PREINFERENCE_IMMUTABLE_FILES
+        + GENERATION_RAW_MUTABLE_FILES
+        + POSTRUN_COMPLETION_FILES
+        + FINAL_SEALED_FILES,
+        "conditional": TERMINAL_ROW_CONDITIONAL,
+    },
     "separate_validation_bundle_not_inside_evidence": VALIDATION_BUNDLE_FILES,
-    "absence_semantics": "fallback generation/log/dispatch files are absent because zero generation was authorized; their absence is required evidence of no model inference",
+    "absence_semantics": (
+        "a terminal pre-inference fallback contains exactly the immutable pre-inference files; "
+        "postrun/final names are absent rather than duplicated or mutated. Generation-start files "
+        "are absent because zero generation was authorized. In a complete sealed artifact, immutable "
+        "pre-inference files coexist with postrun files and final sealed manifests; preinference "
+        "files are never rewritten."
+    ),
 }
 ALLOWED_EVIDENCE_CLASSES = {"raw evidence", "derived evidence", "operational provenance"}
 
@@ -309,6 +492,43 @@ def build_manifest(evidence: Path) -> dict[str, Any]:
         "task_outcomes.jsonl": ("primary scored task outcomes", "derived evidence"),
         "repeat_audit.json": ("repeat stability audit", "derived evidence"),
     }
+    roles.update(
+        {
+            "run_status_preinference.json": (
+                "immutable pre-inference authorization/failure status",
+                "operational provenance",
+            ),
+            "summary_preinference.json": (
+                "immutable provisional pre-inference summary",
+                "derived evidence",
+            ),
+            "operations_effort_preinference.json": (
+                "immutable pre-inference effort accounting",
+                "operational provenance",
+            ),
+            "operations_effort_working.json": (
+                "mutable generation-phase effort accounting",
+                "operational provenance",
+            ),
+            "evidence_anchors_preinference.json": (
+                "immutable pre-inference freeze anchor",
+                "operational provenance",
+            ),
+            "artifact_manifest_preinference.json": (
+                "immutable pre-inference artifact manifest",
+                "operational provenance",
+            ),
+            "artifact_supermanifest_preinference.json": (
+                "immutable pre-inference artifact supermanifest",
+                "operational provenance",
+            ),
+            "artifact_manifest.json": ("final artifact manifest", "operational provenance"),
+            "artifact_supermanifest.json": (
+                "final artifact supermanifest",
+                "operational provenance",
+            ),
+        }
+    )
     rows = []
     for path in sorted(evidence.iterdir()):
         if not path.is_file() or path.name in {
@@ -359,11 +579,11 @@ def main() -> None:
         "download_required": download_required,
         "disk_free_bytes": disk.free,
         "memory_available_bytes": mem,
-        "disk_gate": "7 GiB required before download and 2 GiB after; existing hash-valid file is never copied",
+        "disk_gate": "6 GiB required before download and 2 GiB after; existing hash-valid file is never copied",
         "memory_gate_bytes": 6 * 1024**3,
         "paid_api_usd": 0.0,
         "gpu_seconds": 0.0,
-        "gate_pass": mem >= 6 * 1024**3 and (exists or disk.free >= 7 * 1024**3),
+        "gate_pass": mem >= 6 * 1024**3 and (exists or disk.free >= DISK_FREE_BEFORE_DOWNLOAD_BYTES),
     }
     atomic_write_json(evidence / "predownload_environment.json", predownload)
     if not predownload["gate_pass"]:
@@ -373,12 +593,27 @@ def main() -> None:
         "schema_version": "hsr-micro-preuse-weights-verification-v1",
         "created_at": utc_now(),
         "path": str(args.weights),
+        "repository": MODEL_REPOSITORY,
+        "revision": MODEL_REVISION,
+        "file": MODEL_FILE,
+        "exact_resolve_url": MODEL_URL,
+        "retrieval_mode": "pre-existing local path" if exists else "required file absent; no fallback model",
         "exists": exists,
         "sha256": None,
         "bytes": None,
         "sha256_matches": False,
         "bytes_match": False,
         "download_performed": False,
+        "license": {
+            "spdx_id_as_published_with_repository": MODEL_LICENSE,
+            "source": "license identity frozen in the protocol/model-repository publication metadata",
+            "local_license_file_available": False,
+            "local_license_file_sha256": None,
+            "verification_boundary": (
+                "no license text/file was locally available to hash; provenance is the frozen "
+                "repository/license identity rather than an independently refetched license document"
+            ),
+        },
     }
     if exists:
         verification["sha256"] = sha256_file(args.weights)
@@ -398,11 +633,14 @@ def main() -> None:
         "memory_available_bytes_after": memory_available(),
         "post_state_gate_pass": exists
         and verification["sha256_matches"]
-        and verification["bytes_match"],
+        and verification["bytes_match"]
+        and shutil.disk_usage(ROOT).free >= DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
     }
     atomic_write_json(evidence / "download_poststate.json", postdownload)
-    if failure is None and not (verification["sha256_matches"] and verification["bytes_match"]):
-        failure, label = "pinned weights hash/bytes verification failed", "INFEASIBLE_ENVIRONMENT"
+    if failure is None and not postdownload["post_state_gate_pass"]:
+        failure, label = (
+            "pinned weights hash/bytes or post-weights disk gate verification failed"
+        ), "INFEASIBLE_ENVIRONMENT"
 
     freeze_copy = evidence / "protocol_freeze.json"
     freeze_doc: dict[str, Any] | None = None
@@ -534,17 +772,7 @@ def main() -> None:
             ],
         }
     conformance = evaluate_conformance()
-    conformance_mismatches = []
-    for row in conformance["cases"]:
-        audit_parsed = audit_strict_parse_completion(row["text"])
-        row["audit_observed_parse"] = audit_parsed is not None
-        row["audit_observed_schema"] = audit_strict_schema_valid(audit_parsed)
-        row["audit_reference_agrees"] = (
-            row["audit_observed_parse"] == row["observed_parse"]
-            and row["audit_observed_schema"] == row["observed_schema"]
-        )
-        if not row["audit_reference_agrees"]:
-            conformance_mismatches.append(row["id"])
+    conformance_mismatches = audit_conformance_cases(conformance)
     conformance["audit_reference_agreement"] = {
         "agree": len(conformance["cases"]) - len(conformance_mismatches),
         "disagree": len(conformance_mismatches),
@@ -575,12 +803,7 @@ def main() -> None:
         ],
     }
     atomic_write_json(evidence / "control_vectors.json", control_doc)
-    instrument_failures = []
-    if (
-        integrity["eval_suite_sha256"] != EVAL_SUITE_SHA256
-        or integrity["train_suite_sha256"] != TRAIN_SUITE_SHA256
-    ):
-        instrument_failures.append("fixed suite hash mismatch")
+    instrument_failures = suite_integrity_gate_failures(integrity)
     if counts != EXPECTED_COMPARATOR_COUNTS:
         instrument_failures.append("comparator count mismatch")
     if audit_gold_mismatches:
@@ -637,6 +860,10 @@ def main() -> None:
         "generation_input_sha256_rows": sha256_json(rows),
         "position_mapping_sha256_not_shipped_to_driver": sha256_json(mapping),
     }
+    if failure is None and not (
+        leakage_scan["keys_pass"] and leakage_scan["value_scan_pass"]
+    ):
+        failure, label = "generation-input key/value answer-key leakage scan failed", "INSTRUMENT_INVALID"
 
     cache_path = evidence / "qwen15_hsr_micro.cache.jsonl"
     cache_prestate = {
@@ -656,13 +883,21 @@ def main() -> None:
     if failure is None and not cache_prestate["pass"]:
         failure, label = "eval cache prestate is not empty", "INSTRUMENT_INVALID"
 
+    rlimit_proof = child_rlimit_proof()
     context = {
         "schema_version": "hsr-micro-preflight-context-v1",
         "created_at": utc_now(),
         "not_run_reason": None,
         "serving_config": SERVING_CONFIG,
+        "server_address_space_rlimit_child_proof": rlimit_proof,
+        "ram_enforcement_boundary": (
+            "RLIMIT_AS is a hard child address-space cap; RSS tripwires are one-second "
+            "polling measurements, not hard containment"
+        ),
         "environment_fingerprint": environment_fingerprint() if failure is None else None,
     }
+    if failure is None and not rlimit_proof["pass"]:
+        failure, label = "server address-space rlimit child proof failed", "INFEASIBLE_ENVIRONMENT"
     if failure is None:
         try:
             counts_rows, template, witness_counts = tokenized_counts(args.weights, rows)
@@ -705,14 +940,22 @@ def main() -> None:
         context["not_run_reason"] = failure
     atomic_write_json(evidence / "preflight_context.json", context)
 
-    feasibility = conservative_feasibility()
+    measured_max_prompt_tokens = int(
+        context.get("context", {}).get("max_prompt_tokens") or PROMPT_TOKEN_CEILING
+    )
+    feasibility = conservative_feasibility(measured_max_prompt_tokens)
     feasibility["machine_at_preflight"] = {
         "logical_cpus": os.cpu_count(),
         "memory_available_bytes": mem,
         "disk_free_bytes": disk.free,
         "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
     }
-    if time.perf_counter() - wall0 > 7200.0:
+    post_preflight_disk_free = shutil.disk_usage(ROOT).free
+    post_preflight_memory_available = memory_available()
+    if failure is None and post_preflight_disk_free < DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES:
+        failure = "post-preflight disk free gate failed"
+        label = "INFEASIBLE_ENVIRONMENT"
+    if time.perf_counter() - wall0 > PREFLIGHT_WALL_CAP_SECONDS:
         failure = "preflight wall cap exceeded"
         label = "INFEASIBLE_ENVIRONMENT"
     if failure is None and not feasibility["go"]:
@@ -746,7 +989,7 @@ def main() -> None:
         "generation_authorized": label == "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
         "created_at": utc_now(),
     }
-    atomic_write_json(evidence / "run_status.json", status)
+    atomic_write_json(evidence / "run_status_preinference.json", status)
     summary = incomplete_summary(
         reason,
         label
@@ -779,7 +1022,7 @@ def main() -> None:
             "this sealed summary is not mutated after sealing"
         ),
     }
-    atomic_write_json(evidence / "summary.json", summary)
+    atomic_write_json(evidence / "summary_preinference.json", summary)
     operations = {
         "schema_version": "hsr-micro-operations-effort-v2",
         "measurement_t0_unix": measurement_t0_unix,
@@ -805,14 +1048,16 @@ def main() -> None:
     # generation starts. The final operations_effort.json is a distinct postrun
     # sealed artifact, so the two lifecycle phases never share a mutable file.
     atomic_write_json(evidence / "operations_effort_preinference.json", operations)
-    atomic_write_json(evidence / "operations_effort.json", operations)
     atomic_write_json(
         evidence / "post_preflight_environment.json",
         {
             "schema_version": "hsr-micro-post-preflight-environment-v1",
             "created_at": utc_now(),
-            "disk_free_bytes": shutil.disk_usage(ROOT).free,
-            "memory_available_bytes": memory_available(),
+            "disk_free_bytes": post_preflight_disk_free,
+            "disk_free_after_weights_preflight_gate_bytes": DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+            "disk_free_after_weights_preflight_gate_pass": post_preflight_disk_free
+            >= DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+            "memory_available_bytes": post_preflight_memory_available,
             "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
             "generation_started": False,
             "cache_path_exists_at_poststate": cache_path.exists(),
@@ -831,19 +1076,16 @@ def main() -> None:
         "anchor_meaning": "procedural checkpoint anchored to the external freeze object; not protection against a motivated pre-anchor operator",
     }
     atomic_write_json(evidence / "evidence_anchors_preinference.json", anchors)
-    atomic_write_json(evidence / "evidence_anchors.json", anchors)
     manifest = build_manifest(evidence)
     atomic_write_json(evidence / "artifact_manifest_preinference.json", manifest)
-    atomic_write_json(evidence / "artifact_manifest.json", manifest)
     supermanifest = {
         "schema_version": "hsr-micro-artifact-supermanifest-v1",
-        "artifact_manifest_sha256": sha256_file(evidence / "artifact_manifest.json"),
-        "evidence_anchors_sha256": sha256_file(evidence / "evidence_anchors.json"),
+        "artifact_manifest_sha256": sha256_file(evidence / "artifact_manifest_preinference.json"),
+        "evidence_anchors_sha256": sha256_file(evidence / "evidence_anchors_preinference.json"),
         "evidence_file_count": len(manifest["files"]),
         "created_at": utc_now(),
     }
     atomic_write_json(evidence / "artifact_supermanifest_preinference.json", supermanifest)
-    atomic_write_json(evidence / "artifact_supermanifest.json", supermanifest)
     print(
         json.dumps(
             {"outcome_label": label, "reason": reason, "feasibility_go": feasibility["go"]},

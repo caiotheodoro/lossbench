@@ -1,0 +1,7 @@
+{
+  "anchor_meaning": "procedural checkpoint anchored to the external freeze object; not protection against a motivated pre-anchor operator",
+  "chain_heads": {},
+  "created_at": "2026-12-08T02:34:08Z",
+  "freeze_object_sha256": "91d4bbfc27792176304334666ccf4c7d733d7f585f47bf367587acb9de6a40f3",
+  "schema_version": "hsr-micro-evidence-anchors-v1"
+}

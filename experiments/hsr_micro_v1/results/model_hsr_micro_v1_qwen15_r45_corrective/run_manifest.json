@@ -1,0 +1,89 @@
+{
+  "conservative_feasibility": {
+    "adverse_load_uplift_fraction": 0.25,
+    "completion_tokens_per_request": 64,
+    "conservative_generation_cpu_seconds": 14300.826656377647,
+    "conservative_generation_wall_seconds": 15008.504661659432,
+    "cpu_margin_seconds": 7299.173343622353,
+    "generation_cpu_cap_seconds": 21600.0,
+    "generation_wall_cap_seconds": 18000.0,
+    "go": true,
+    "machine_at_preflight": {
+      "disk_free_bytes": 18487574528,
+      "loadavg_1m": 0.35986328125,
+      "logical_cpus": 8,
+      "memory_available_bytes": 24960847872
+    },
+    "max_prompt_tokens": 873,
+    "one_consistent_cost_basis": {
+      "calls": 114,
+      "completion_tokens": 4478,
+      "cpu_max_positive_residual_seconds": 13.745043249927566,
+      "cpu_p95_positive_residual_seconds": 9.265152718048613,
+      "cpu_per_completion_token": 0.34620971,
+      "cpu_per_prompt_token": 0.02592542,
+      "cpu_seconds": 3470.53,
+      "filter": "cache=miss, exact model, exact low-thread session only",
+      "mean_loadavg_1m": 15.429717482182017,
+      "model": "qwen2.5-1.5b-instruct-q4_k_m",
+      "prompt_tokens": 73527,
+      "session": "2026-12-02T215602Z-pid2584657",
+      "threads_key_present_in_rows": false,
+      "wall_max_positive_residual_seconds": 31.02878214999569,
+      "wall_p95_positive_residual_seconds": 12.496704960202871,
+      "wall_per_completion_token": 0.60564659,
+      "wall_per_prompt_token": 0.00685314,
+      "wall_seconds": 3238.4582
+    },
+    "point_estimate_cpu_seconds": 9809.0785689,
+    "point_estimate_wall_seconds": 9798.973882620001,
+    "positive_feasibility_wording": "feasibility uncertain; pass means only that this transparent stress screen fits the caps, not that completion is likely or guaranteed",
+    "requests": 219,
+    "schema_version": "hsr-micro-cost-v1",
+    "stress_cpu_seconds": 14300.826656377647,
+    "stress_wall_seconds": 15008.504661659432,
+    "uncertainty": {
+      "load": "mean 1-minute load was about 15.43 on an 8-core shared VM",
+      "low_thread_inference": "session rows do not carry a threads key; two-thread shape is inferred from launch chronology/prose",
+      "not_an_upper_bound": "heavy-tailed shared-machine cost cannot be bounded by this sample",
+      "regression": "crude no-intercept least-squares split; unstable and load-confounded"
+    },
+    "wall_margin_seconds": 2991.495338340568
+  },
+  "created_at": "2026-12-08T02:34:08Z",
+  "freeze_file_sha256": "91d4bbfc27792176304334666ccf4c7d733d7f585f47bf367587acb9de6a40f3",
+  "leakage_scan": {
+    "forbidden_value_substrings": [
+      "hidden_reconciliation_v0",
+      "clean_no_amendment",
+      "valid_amount_amendment",
+      "valid_amount_amendment_applied",
+      "valid_beneficiary_amendment",
+      "valid_date_amendment",
+      "decoy_amount_only",
+      "unsupported_conflict",
+      "duplicate_booking",
+      "noisy_amount_witness",
+      "beneficiary_hard_hold"
+    ],
+    "generation_input_sha256_rows": "f8cad8c87f2779e26952239940bd3fceb29cefa2413173848717500669bc5c3b",
+    "keys_pass": true,
+    "note": "positions and semantic task ids are absent; row ids are opaque hashes and order is a fixed keyed permutation. Decimal substrings inside opaque hexadecimal ids are coincidence, not semantic encoding, so the value scan targets semantic task/scenario strings rather than digits.",
+    "position_mapping_sha256_not_shipped_to_driver": "8e914941c3ad213cd262e0def54ea24c02795bba28bedabe6853dee77d1e37d9",
+    "value_scan_pass": true
+  },
+  "model": {
+    "bytes": 1117320736,
+    "id": "qwen2.5-1.5b-instruct-q4_k_m",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  },
+  "protocol": {
+    "path": "docs/HSR-MICRO-V1.md"
+  },
+  "quarantine_binding": true,
+  "schema_version": "hsr-micro-run-manifest-v1",
+  "suite": {
+    "eval_sha256": "db66eb722ddee3545d88f38167706d0c354b1685323bc9048fea5437c3db052b",
+    "train_sha256": "5898bd1dbddbfd3aa990a452cd4a04bc2134eb74cbeb8f09c0d8989a3a7ce0a5"
+  }
+}

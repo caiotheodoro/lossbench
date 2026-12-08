@@ -15,6 +15,8 @@ from experiments.hsr_micro_v1.preflight_hsr import build_manifest  # noqa: E402
 from lossbench.vnext.hsr_micro import (
     ABSOLUTE_WALL_CAP_SECONDS,
     AGGREGATE_CPU_CAP_SECONDS,
+    EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES,
+    FINAL_SEALING_WALL_CPU_CAP_SECONDS,
     atomic_write_json,
     read_jsonl,
     sha256_file,
@@ -50,6 +52,12 @@ def seal(evidence: Path) -> dict:
     prior_cpu += float(operations.get("scoring", {}).get("cpu_seconds") or 0.0)
     if prior_cpu >= AGGREGATE_CPU_CAP_SECONDS:
         raise SystemExit("aggregate measurement CPU cap reached before evidence sealing")
+    evidence_bytes_before_seal = sum(
+        path.stat().st_size for path in evidence.iterdir() if path.is_file()
+    )
+    if evidence_bytes_before_seal >= EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES:
+        raise SystemExit("evidence byte cap reached before final sealing")
+
     heads = {}
     for name in CHAIN_FILES:
         path = evidence / name
@@ -82,7 +90,8 @@ def seal(evidence: Path) -> dict:
         "wall_seconds": seal_wall,
         "cpu_seconds": seal_cpu,
         "ended_at_unix": time.time(),
-        "wall_cpu_cap_pass": seal_wall <= 1800.0 and seal_cpu <= 1800.0,
+        "wall_cpu_cap_pass": seal_wall <= FINAL_SEALING_WALL_CPU_CAP_SECONDS
+            and seal_cpu <= FINAL_SEALING_WALL_CPU_CAP_SECONDS,
     }
     return supermanifest
 

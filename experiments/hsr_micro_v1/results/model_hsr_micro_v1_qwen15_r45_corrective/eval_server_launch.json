@@ -1,0 +1,57 @@
+{
+  "argv": [
+    "/home/ubuntu/repos/lossbench/experiments/local_llm/serve.py",
+    "--port",
+    "18744",
+    "--threads",
+    "2",
+    "--n-ctx",
+    "1024",
+    "--log",
+    "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/server_calls.jsonl",
+    "--model",
+    "qwen2.5-1.5b-instruct-q4_k_m=/home/ubuntu/models/qwen2.5-1.5b-instruct-q4_k_m.gguf@6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "--launch-manifest",
+    "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/eval_server_launch.json",
+    "--hash-chain-log",
+    "--bind-cache-to-serving-config",
+    "--cache",
+    "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/qwen15_hsr_micro.cache.jsonl",
+    "--require-empty-cache"
+  ],
+  "cache_bound_to_serving_config": true,
+  "cache_enabled": true,
+  "cache_initially_empty": true,
+  "cache_paths": [
+    "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/qwen15_hsr_micro.cache.jsonl"
+  ],
+  "final_process_tree_cpu_seconds_captured_before_reap": 4129.38,
+  "hash_chain_log": true,
+  "model_load_cpu_seconds": 4.66,
+  "model_load_wall_seconds": 4.011502027511597,
+  "models": {
+    "qwen2.5-1.5b-instruct-q4_k_m": {
+      "path": "/home/ubuntu/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+    }
+  },
+  "n_ctx": 1024,
+  "pid": 747269,
+  "port": 18744,
+  "process_exit_status": -15,
+  "process_exited_at": 1796699366.7416887,
+  "process_started_at": 1796697250.2528374,
+  "schema_version": "local-llm-launch-v1",
+  "serving_config": {
+    "engine": "llama-cpp-python",
+    "engine_version": "0.3.38",
+    "n_ctx": 1024,
+    "n_threads": 2,
+    "n_threads_batch": 2,
+    "seed": 0
+  },
+  "serving_fingerprint": "57a74a15bbaf7688a83b20ce6be50dfd952de2687acb3648e5e1df4871b3298d",
+  "session": "2026-12-08T023414Z-pid747269",
+  "started_at": 1796697254.264339,
+  "threads": 2
+}

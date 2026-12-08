@@ -1,0 +1,338 @@
+{
+  "accuracy_scored": true,
+  "calibration": {
+    "bins": [],
+    "brier_score": null,
+    "ece_fixed_10_bin": null,
+    "eligible": 0,
+    "empirical_accuracy": null,
+    "mean_confidence": null,
+    "mean_confidence_minus_accuracy": null,
+    "missing_or_excluded": 180,
+    "population": "strict-schema-valid rows only; schema-invalid rows excluded with no imputation"
+  },
+  "component_correct_counts": {
+    "applied_amendment": 0,
+    "final_amount": 0,
+    "verdict": 0
+  },
+  "construct_limitations": [
+    "finite fixed artifact only; no generator-population or model-family inference",
+    "strict printed-rule machine-contract execution on a narrow synthetic artifact, not general hidden-state reasoning",
+    "no multi-amendment chains, settlement-consensus failures, competing valid amendments, amendment-order conflicts, or adversarial beneficiary/reference alphabet exist in this artifact",
+    "evidence_oracle is circular as truth validation but is the economically dominant programmatic competitor",
+    "positive separation is only from non-oracle comparators and does not establish economic usefulness",
+    "severity-cost mass is descriptive unitless analyst-review weighting, not calibrated financial loss"
+  ],
+  "cost": {
+    "cache_hit": {
+      "bytes": 0,
+      "cpu_seconds": 0,
+      "tokens": 0,
+      "wall_seconds": 0
+    },
+    "closure_semantics": "validation/finalization are completed in the external post-seal cost closure; this sealed summary is not mutated after sealing",
+    "download": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "eval": {
+      "bytes": 90562,
+      "cpu_seconds": 4108.459999999998,
+      "tokens": 10181,
+      "wall_seconds": 2073.3661
+    },
+    "finalization": {
+      "bytes": 0,
+      "cpu_seconds": null,
+      "tokens": 0,
+      "wall_seconds": null
+    },
+    "generation_total_including_model_load_idle_and_client": {
+      "bytes": 109967,
+      "cpu_seconds": 5182.096626965,
+      "tokens": 12276,
+      "wall_seconds": 2536.8740331470035
+    },
+    "gpu_seconds": 0.0,
+    "health": {
+      "bytes": 1364,
+      "cpu_seconds": 15.44,
+      "tokens": 82,
+      "wall_seconds": 7.8778
+    },
+    "human_labels": 0,
+    "paid_api_usd": 0.0,
+    "preflight": {
+      "bytes": 0,
+      "cpu_seconds": 5.204467898,
+      "tokens": 0,
+      "wall_seconds": 5.318753730040044
+    },
+    "repeat": {
+      "bytes": 18041,
+      "cpu_seconds": 809.5999999999998,
+      "tokens": 2013,
+      "wall_seconds": 409.52239999999995
+    },
+    "schema_version": "hsr-micro-summary-cost-v1",
+    "scoring": {
+      "bytes": 0,
+      "cpu_seconds": 2.1991244490000006,
+      "tokens": 0,
+      "wall_seconds": 2.1992376019479707
+    },
+    "validation": {
+      "bytes": 0,
+      "cpu_seconds": null,
+      "tokens": 0,
+      "wall_seconds": null
+    }
+  },
+  "counts": {
+    "consensus_amount_only_count": 108,
+    "positive_threshold_count": 126,
+    "scenario_correct_counts": {
+      "beneficiary_hard_hold": 0,
+      "clean_no_amendment": 0,
+      "decoy_amount_only": 0,
+      "duplicate_booking": 0,
+      "noisy_amount_witness": 0,
+      "unsupported_conflict": 0,
+      "valid_amount_amendment": 0,
+      "valid_amount_amendment_applied": 0,
+      "valid_beneficiary_amendment": 0,
+      "valid_date_amendment": 0
+    },
+    "schema_valid_threshold_count": 162,
+    "strict_contract_correct": 0,
+    "strict_parse": 0,
+    "strict_schema_valid": 0,
+    "worst_family_correct": 0,
+    "worst_family_minimum_correct": 1
+  },
+  "descriptive_seed_cluster_bootstrap_vs_consensus_amount_only": {
+    "interval": [
+      -0.6722222222222223,
+      -0.5277777777777778
+    ],
+    "warning": "three seeds are strata, not replication; descriptive only"
+  },
+  "endpoints": {
+    "consensus_amount_only": {
+      "comparator_correct_count": 108,
+      "model_minus_comparator_count": -108,
+      "model_minus_comparator_rate": -0.6
+    },
+    "consensus_no_amend": {
+      "comparator_correct_count": 90,
+      "model_minus_comparator_count": -90,
+      "model_minus_comparator_rate": -0.5
+    },
+    "evidence_oracle": {
+      "comparator_correct_count": 180,
+      "model_minus_comparator_count": -180,
+      "model_minus_comparator_rate": -1.0
+    },
+    "explicit_lookup": {
+      "comparator_correct_count": 52,
+      "model_minus_comparator_count": -52,
+      "model_minus_comparator_rate": -0.28888888888888886
+    },
+    "modal_constant": {
+      "comparator_correct_count": 18,
+      "model_minus_comparator_count": -18,
+      "model_minus_comparator_rate": -0.1
+    },
+    "naive_latest": {
+      "comparator_correct_count": 89,
+      "model_minus_comparator_count": -89,
+      "model_minus_comparator_rate": -0.49444444444444446
+    },
+    "schema_only": {
+      "comparator_correct_count": 0,
+      "model_minus_comparator_count": 0,
+      "model_minus_comparator_rate": 0.0
+    }
+  },
+  "format_modifier": "FORMAT_LIMITED",
+  "lenient_diagnostic": {
+    "counterfactual_lenient_label": "BELOW_STRONGEST_NON_ORACLE_PROGRAMMATIC_COMPARATOR_FIXED_ARTIFACT",
+    "exact_relabelling_semantics": "counterfactual label replaces strict parse/schema/correctness, schema-valid count, and worst-family correct count with lenient counterparts; strict repeat correctness changes remain the stability input",
+    "lenient_contract_correct_count": 9,
+    "lenient_minus_strict_correct_rate": 0.05,
+    "lenient_parse_count": 143,
+    "lenient_schema_valid_count": 143,
+    "never_upgrades_strict_evidence": true,
+    "strict_repeat_correctness_changes_used_in_counterfactual": 0
+  },
+  "outcome_label": "BELOW_STRONGEST_NON_ORACLE_PROGRAMMATIC_COMPARATOR_FIXED_ARTIFACT+FORMAT_LIMITED",
+  "primary_outcome_label": "BELOW_STRONGEST_NON_ORACLE_PROGRAMMATIC_COMPARATOR_FIXED_ARTIFACT",
+  "repeat_audit": {
+    "answer_component_changes": 0,
+    "correctness_change_exact_one_sided_upper_95_if_zero_or_cp": 0.07984650951989439,
+    "correctness_changes": 0,
+    "interpretation": "correctness-stability screen only; text changes are reported separately and serving determinism is not proven",
+    "n": 36,
+    "repeat_positions": [
+      0,
+      2,
+      3,
+      20,
+      30,
+      31,
+      33,
+      44,
+      45,
+      46,
+      51,
+      56,
+      59,
+      60,
+      71,
+      74,
+      86,
+      88,
+      90,
+      97,
+      111,
+      113,
+      115,
+      117,
+      124,
+      125,
+      129,
+      131,
+      132,
+      133,
+      137,
+      147,
+      169,
+      170,
+      174,
+      178
+    ],
+    "schema_validity_changes": 0,
+    "schema_version": "hsr-micro-repeat-audit-v1",
+    "strict_parse_changes": 0,
+    "text_changes": 1
+  },
+  "scenario_breakdown": {
+    "beneficiary_hard_hold": {
+      "severity_weighted_incorrect_mass": 18.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "clean_no_amendment": {
+      "severity_weighted_incorrect_mass": 3.600000000000001,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "decoy_amount_only": {
+      "severity_weighted_incorrect_mass": 3.600000000000001,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "duplicate_booking": {
+      "severity_weighted_incorrect_mass": 900.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "noisy_amount_witness": {
+      "severity_weighted_incorrect_mass": 3.600000000000001,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "unsupported_conflict": {
+      "severity_weighted_incorrect_mass": 18.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "valid_amount_amendment": {
+      "severity_weighted_incorrect_mass": 180.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "valid_amount_amendment_applied": {
+      "severity_weighted_incorrect_mass": 3.600000000000001,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "valid_beneficiary_amendment": {
+      "severity_weighted_incorrect_mass": 153.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    },
+    "valid_date_amendment": {
+      "severity_weighted_incorrect_mass": 18.0,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 18
+    }
+  },
+  "schema_version": "hsr-micro-summary-v1.0",
+  "seed_breakdown": {
+    "8001": {
+      "severity_weighted_incorrect_mass": 433.7999999999998,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 60
+    },
+    "8002": {
+      "severity_weighted_incorrect_mass": 433.7999999999998,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 60
+    },
+    "8003": {
+      "severity_weighted_incorrect_mass": 433.7999999999998,
+      "strict_contract_correct": 0,
+      "strict_schema_valid": 0,
+      "tasks": 60
+    }
+  },
+  "severity_cost": {
+    "by_severity": {
+      "CRITICAL": {
+        "incorrect": 18,
+        "incorrect_weighted_mass": 900.0,
+        "severity_weight": 50.0,
+        "tasks": 18
+      },
+      "HIGH": {
+        "incorrect": 33,
+        "incorrect_weighted_mass": 330.0,
+        "severity_weight": 10.0,
+        "tasks": 33
+      },
+      "LOW": {
+        "incorrect": 72,
+        "incorrect_weighted_mass": 14.39999999999998,
+        "severity_weight": 0.2,
+        "tasks": 72
+      },
+      "MEDIUM": {
+        "incorrect": 57,
+        "incorrect_weighted_mass": 57.0,
+        "severity_weight": 1.0,
+        "tasks": 57
+      }
+    },
+    "gate": "none; mandatory outcome context only",
+    "incorrect_weighted_mass": 1301.4000000000017,
+    "incorrect_weighted_mass_fraction": 1.0,
+    "total_possible_weighted_mass": 1301.4000000000017,
+    "weights_source": "src/lossbench/costs/profiles/reconciliation.yaml severity_costs; descriptive unitless analyst-review weights, not calibrated dollars"
+  }
+}

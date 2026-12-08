@@ -131,9 +131,9 @@ ADMISSION_CPU_RESERVE_SECONDS = (
 ADMISSION_WALL_RESERVE_SECONDS = 610.0
 MAX_REQUESTS = 219
 
-# Internally consistent caps.  The phase wall maxima sum to 25,200 s, below
-# the 28,800 s absolute cap; the difference is scheduling/sealing slack, not an
-# additive phase budget.
+# Internally consistent caps.  The phase wall maxima sum to 25,800 s, below
+# the 28,800 s absolute cap; the 3,000 s difference is scheduling/sealing slack,
+# not an additive phase budget.
 GENERATION_CPU_CAP_SECONDS = 21_600.0
 GENERATION_WALL_CAP_SECONDS = 18_000.0
 AGGREGATE_CPU_CAP_SECONDS = 24_000.0
@@ -147,6 +147,9 @@ SERVER_ADDRESS_SPACE_RLIMIT_BYTES = 8 * 1024**3
 SERVER_RSS_TRIPWIRE_BYTES = 6 * 1024**3
 MEASUREMENT_TREE_RSS_TRIPWIRE_BYTES = 8 * 1024**3
 RSS_POLL_INTERVAL_SECONDS = 1.0
+DISK_FREE_BEFORE_DOWNLOAD_BYTES = 6 * 1024**3
+DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES = 2 * 1024**3
+EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES = 512 * 1024**2
 
 SERVING_CONFIG = {
     "engine": "llama-cpp-python",
@@ -227,8 +230,10 @@ EVAL_SUITE_SHA256 = EVAL_STATE_SHA256
 TRAIN_SUITE_SHA256 = TRAIN_STATE_SHA256
 
 
-def conservative_feasibility() -> dict[str, Any]:
-    return cost_projection()
+def conservative_feasibility(
+    max_prompt_tokens: int = PROMPT_TOKEN_CEILING,
+) -> dict[str, Any]:
+    return cost_projection(max_prompt_tokens)
 
 
 def repeat_positions() -> list[int]:
@@ -649,7 +654,11 @@ def suite_integrity(train: list[Task], eval_tasks: list[Task]) -> dict[str, Any]
         for task in eval_tasks
     ]
     return {
-        "explicit_answer_key_tasks": 0,
+        "explicit_answer_key_tasks": sum(
+            "gold" in task.prompt.lower()
+            or json.dumps(task.gold, sort_keys=True, separators=(",", ":")) in task.prompt
+            for task in eval_tasks
+        ),
         "train_eval_state_signature_overlap": len(train_states & set(eval_states)),
         "train_eval_prompt_hash_overlap": len(train_prompts & set(eval_prompts)),
         "train_eval_case_reference_overlap": len(train_refs & set(eval_refs)),

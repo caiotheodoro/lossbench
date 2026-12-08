@@ -1,0 +1,11 @@
+{
+  "bytes": 0,
+  "cache_path": "/home/ubuntu/repos/research-unit-campaign/quality940/round45/lossbench/measurement-evidence-v12/qwen15_hsr_micro.cache.jsonl",
+  "created_at": "2026-12-08T02:34:06Z",
+  "directory_listing_sha256": "4920d378e9360d1eb35bd54bdb1de048ef178b4299393b93fb5fe0355646f7da",
+  "eval_cache_enabled": true,
+  "exists": false,
+  "pass": true,
+  "repeat_cache_enabled": false,
+  "schema_version": "hsr-micro-cache-prestate-v1"
+}

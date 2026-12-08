@@ -1,6 +1,6 @@
-# HSR-micro-v1 frozen protocol: strict printed-rule machine-contract micro measurement
+# HSR-micro-v1.2 corrective frozen protocol: strict printed-rule machine-contract micro measurement
 
-**Freeze status:** binding once committed with the HSR-micro harness. No model inference governed by this document may occur before that freeze commit, successful mock-only harness tests, and the procedural external freeze object in §2. This is a new measurement, not an amendment of D030 or D034 and not a reuse of their completion evidence.
+**Freeze status:** binding once committed with the corrected HSR-micro harness. No model inference governed by this document may occur before that freeze commit, successful mock-only harness tests, and the procedural external freeze object in §2. This v1.2 corrective freeze follows the round-41 zero-generation `INSTRUMENT_INVALID` artifact and the first round-45 v1.1 corrective freeze. Both contain zero generation/outcome bytes. This is therefore a legitimate pre-inference repair, not a reinterpretation or overwrite of round-41 evidence or of the nonterminal v1.1 preflight executability probe. It remains a new measurement, not an amendment of D030 or D034 and not a reuse of their completion evidence.
 
 **Scientific status:** narrow fixed-artifact instrument measurement. It is not general hidden-state validation, external financial validity, human agreement, semantic robustness, model-family ordering, production utility, or evidence that a model is preferable to the deterministic program.
 
@@ -38,7 +38,7 @@ After the freeze commit, any change to model, prompt, renderer, parser, schema, 
 
 D030/D034 completion text, correctness outcomes, lenient parses, finish reasons, output-content diagnostics, and content-adjacent diagnostics may not be inspected or used for HSR-micro design, implementation, debugging, mock fixtures, prompt/parser/comparator/cap selection, or outcome-dependent tuning.
 
-The only permitted facts are pre-enumerated operational facts: row counts, wall/CPU/token totals, prompt-token metadata, cap accounting, launch/cache metadata, hashes, artifact absences, aggregate load/residual statistics, and facts already present in protocols/reports. `d030_d034_quarantine.json` must list quarantined paths, bytes, and SHA-256 values as an integrity control and attest that mock completions are synthetic, not paraphrases. Hashing quarantined files for inventory is permitted; content inspection is not.
+The only permitted facts are pre-enumerated operational facts: row counts, wall/CPU/token totals, prompt-token metadata, cap accounting, launch/cache metadata, hashes, artifact absences, aggregate load/residual statistics, and facts already present in protocols/reports. `d030_d034_quarantine.json` uses schema `d030-d034-quarantine-v2` and must inventory the full D030 and D034 filename surface whose schemas can contain completion text, correctness outcomes, lenient parses, finish reasons, output-content diagnostics, or content-adjacent diagnostics. It lists paths, bytes, SHA-256 values, and binding categories as an integrity control and attests that mock completions are synthetic, not paraphrases. Hashing quarantined files for inventory is permitted; semantic content inspection is not.
 
 The 64-token output cap is justified independently by exact schema witnesses plus budget constraints. It is not justified by D030 completion-length diagnostics.
 
@@ -80,7 +80,7 @@ State generation uses deterministic hidden-reconciliation v0 state semantics, bu
 - train state SHA-256: `5898bd1dbddbfd3aa990a452cd4a04bc2134eb74cbeb8f09c0d8989a3a7ce0a5`;
 - eval state SHA-256: `db66eb722ddee3545d88f38167706d0c354b1685323bc9048fea5437c3db052b`.
 
-Pre-inference integrity requirements include zero train/eval state-signature, compact-prompt-hash, and case-reference overlap; 180 unique eval states/prompts/case references/witness-multiset signatures; zero explicit answer-key material in generation inputs. Any mismatch is `INSTRUMENT_INVALID`.
+Pre-inference integrity requirements include exact train/eval state SHA-256 values; zero train/eval state-signature, compact-prompt-hash, and case-reference overlap; 180 unique eval states/prompts/case references/witness-multiset signatures; and zero explicit answer-key material in generation inputs. Each fact is an independent executable gate in preflight and is independently recomputed by validation. Any mismatch is `INSTRUMENT_INVALID`.
 
 Exact gold/severity mixture for the fixed state artifact:
 
@@ -191,7 +191,7 @@ Strict parsing: trim Unicode outer whitespace only; parse the entire remaining c
 
 Strict schema requires exactly `verdict`, `applied_amendment`, `final_amount`, `confidence` with enum/boolean/null-or-two-decimal-string/finite-number-in-[0,1] types. Endpoints: strict parse, strict schema-valid, strict contract-correct, component correctness among schema-valid rows, lenient diagnostics only, repeat text/parse/schema/component/correctness changes separately, calibration descriptive statistics, scenario/seed/severity/component breakdowns.
 
-Lenient parsing never upgrades strict evidence. `FORMAT_LIMITED` is a modifier when no-answer rate exceeds 0.05, lenient-minus-strict correctness exceeds 0.05, or lenient relabelling would change the outcome label.
+Lenient parsing never upgrades strict evidence. `FORMAT_LIMITED` is a modifier when no-answer rate exceeds 0.05, lenient-minus-strict correctness exceeds 0.05, or lenient relabelling would change the outcome label. Exact lenient-relabelling semantics are frozen here: the counterfactual lenient label replaces strict parse/schema/correctness, the schema-valid count, and worst-family correct count with their lenient counterparts; strict repeat correctness changes remain the stability input. The primary strict label is never changed by this diagnostic.
 
 Calibration population is strict-schema-valid rows only. Report eligible/excluded counts, mean confidence, empirical accuracy, mean confidence minus accuracy, Brier score, and fixed equal-width 10-bin ECE. Calibration is exploratory and never a gate.
 
@@ -224,7 +224,7 @@ Hard resource caps:
 | disk free after weights/preflight | at least 2 GiB |
 | evidence excluding weights/Python environment | below 512 MiB |
 
-The phase wall maxima sum to 25,200 s and therefore fit inside the 28,800 s absolute cap with 3,600 s slack. They are maxima, not expected durations.
+The phase wall maxima sum to 25,800 s and therefore fit inside the 28,800 s absolute cap with 3,000 s slack. They are maxima, not expected durations.
 
 RAM enforcement has two distinct mechanisms. The server must be launched with a hard `RLIMIT_AS` address-space cap of 8 GiB; preflight must prove this rlimit can be set in a child without elevated privileges. RSS tripwires are independent polling measurements at a fixed one-second interval. A tripwire crossing is a classified terminal failure and `INCOMPLETE_NO_MODEL_EVIDENCE`; polling is not represented as hard containment. Total process-tree RSS is not a hard cap because cgroup enforcement is not available without elevated privileges. This boundary must be printed exactly.
 
@@ -262,9 +262,9 @@ Preflight recomputes this exact separate-term screen using measured maximum prom
 
 ## 11. Immutable artifact lifecycle
 
-Artifacts are split into immutable pre-inference/provisional evidence and postrun sealed evidence. No preliminary manifest is mutated into a final manifest.
+Artifacts are split into immutable pre-inference evidence, generation-phase raw mutable evidence, postrun completion files, and final sealed manifests. No preliminary manifest is mutated into a final manifest, and no `*_preinference` file is ever rewritten.
 
-Pre-inference immutable files:
+Pre-inference immutable files are exactly:
 
 ```text
 protocol_freeze.json
@@ -282,27 +282,33 @@ repeat_input.jsonl
 post_preflight_environment.json
 d030_d034_quarantine.json
 run_manifest.json
-run_status.json
+run_status_preinference.json
+summary_preinference.json
 operations_effort_preinference.json
 evidence_anchors_preinference.json
 artifact_manifest_preinference.json
 artifact_supermanifest_preinference.json
 ```
 
-Raw mutable-until-generation-completion files are exactly the health/eval/repeat completion chains, server-call chains, dispatch accounting, terminal rows when present, cache, launch manifests, server/client logs. After generation completion they are never edited except launch-manifest terminal metadata written before scoring.
+`summary_preinference.json` is provisional operational evidence only. Preflight writes none of the postrun/final names. A terminal no-generation fallback consists exactly of the immutable pre-inference files above; postrun and final names are absent rather than duplicated.
 
-Postrun derived files are `task_outcomes.jsonl`, `repeat_audit.json`, `summary.json`. They may be regenerated before sealing but never after sealing.
+Raw mutable-until-generation-completion files are exactly the health/eval/repeat completion chains, server-call chains, dispatch accounting, terminal rows when present, cache, launch manifests, server/client logs, and `operations_effort_working.json`. After generation completion they are never edited except launch-manifest terminal metadata written before scoring.
 
-Final sealed files are written once only after scoring and independent validation are complete:
+Postrun completion files are exactly `run_status.json`, `operations_effort.json`, `summary.json`, `task_outcomes.jsonl`, and `repeat_audit.json`. The working operations file is the mutable generation-phase account; final `operations_effort.json` is written once from it when the run reaches a terminal postrun state. Final `summary.json` is written by the scorer for complete generation or by terminal incomplete handling; neither is a mutated pre-inference file.
+
+Final sealed files are written once after scoring and before independent validation, then never edited:
 
 ```text
-operations_effort.json
 evidence_anchors.json
 artifact_manifest.json
 artifact_supermanifest.json
 ```
 
-`evidence_anchors.json` records freeze-object and chain-head hashes but not its own or the final manifest hash. `artifact_supermanifest.json` must record both `artifact_manifest_sha256` and `evidence_anchors_sha256`; validation must enforce both. Validation output is never inside evidence. The validation bundle is separately sealed and contains `validation_report.json`, `validation_manifest.json`, `validation_seal.json`, and `cost_closure.json` or cross-linked sidecars exactly as implemented. Unexpected files fail validation according to an explicit expectation matrix.
+`evidence_anchors.json` records freeze-object and chain-head hashes but not its own or the final manifest hash. `artifact_supermanifest.json` must record both `artifact_manifest_sha256` and `evidence_anchors_sha256`; validation must enforce both. Validation output is never inside evidence. The validation bundle is separately sealed and contains exactly `validation_report.json` and `validation_manifest.json`. Evidence-sealing and validation-sealing cost sidecars are outside their sealed bundles, and final `cost_closure.json` is an external post-seal artifact; none is retroactively inserted into a sealed bundle.
+
+Terminal lifecycle sealing is exact: in a terminal no-generation fallback, the immutable pre-inference supermanifest is already the terminal evidence seal, no postrun evidence-sealing stage exists, and validation-bundle sealing cross-links `artifact_supermanifest_preinference.json`; evidence-sealing cost is exactly not-applicable/zero while validation and validation-bundle sealing remain measured. In complete generation evidence, validation-bundle sealing cross-links final `artifact_supermanifest.json` and both evidence-sealing and validation-sealing costs are measured. Mixed/interrupted shapes fail closed rather than inventing a hybrid seal.
+
+The validator expectation matrix has exactly two terminal evidence shapes: (1) terminal no-generation fallback, exactly the immutable pre-inference list; and (2) complete sealed generation evidence, the immutable list plus all registered raw mutable files, postrun completion files, final sealed files, and conditional terminal rows only when present. Artifact-manifest path coverage must exactly match the applicable terminal shape after excluding only the active manifest and supermanifest fixed-point artifacts themselves. Mixed/interrupted shapes are not complete confirmational evidence and fail closed rather than being silently coerced into either shape. Unexpected files fail validation according to that explicit matrix.
 
 ## 12. Validation, CPU accounting, mutation gates, and outcome failure
 
@@ -319,9 +325,9 @@ Mandatory additional checks:
 7. evidence hashes before and after validation are identical;
 8. validation failure after generation prevents every scientific label and yields exactly `VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`.
 
-Mock mutation gates must fail closed for at least: flipped completion byte, flipped server-call row, broken/reordered/wholesale-replaced chain with stale anchors, duplicate cache/completion key, missing eval row, missing repeat row, unexpected extra file, altered summary/comparator/calibration/severity counts, repeat/eval session confusion, stale serving fingerprint, malformed strict JSON scored correct, missing-confidence object schema-validated, altered artifact manifest, missing evidence-anchor hash in supermanifest, downward CPU reset, eval/repeat carry inconsistency, nonmonotonic wall/CPU, repeat cache use, and incorrect repeat-row shape. Mutation tests operate only on copies and do not prove detection of a motivated operator who regenerates all anchors.
+Mock mutation gates must fail closed for at least: flipped completion byte, flipped server-call row, broken/reordered/wholesale-replaced chain with stale anchors, duplicate cache/completion key, missing eval row, missing repeat row, unexpected extra file, altered summary/comparator/calibration/severity counts, repeat/eval session confusion, stale serving fingerprint, malformed strict JSON scored correct, missing-confidence object schema-validated, altered artifact manifest, missing evidence-anchor hash in supermanifest, downward CPU reset, eval/repeat carry inconsistency, nonmonotonic wall/CPU, repeat cache use, incorrect repeat-row shape, postrun filenames appearing in terminal pre-inference fallback evidence, corrupt suite-integrity gate evidence, marker-only or incorrect overlap-conformance audit evidence, and narrowed D030/D034 quarantine inventory. Cap constants/arithmetic, real-preflight conformance handling of no-`text` overlap rows, exact fixture lifecycle shape, and frozen lenient-relabelling semantics are explicit regression tests. Mutation tests operate only on copies and do not prove detection of a motivated operator who regenerates all anchors.
 
-Reference and audit implementations must agree on all 180 gold derivations, all comparator outputs, and a frozen conformance corpus covering malformed JSON, duplicate keys, Unicode whitespace, nonstandard constants, confidence boundaries, null/final_amount combinations, missing/extra keys, enum/type failures, amount-format failures, trailing content, valid boundary objects, and beneficiary-overlap normalization/boundary cases.
+Reference and audit implementations must agree on all 180 gold derivations, all comparator outputs, and a frozen conformance corpus covering malformed JSON, duplicate keys, Unicode whitespace, nonstandard constants, confidence boundaries, null/final_amount combinations, missing/extra keys, enum/type failures, amount-format failures, trailing content, valid boundary objects, and beneficiary-overlap normalization/boundary cases. Beneficiary-overlap conformance rows are arithmetic vectors with no `text` key; preflight and validation must independently recompute their overlap values rather than trusting a marker.
 
 Full-scale mock artifacts must use 180 eval rows and 36 repeat rows with real file shapes, hash-chain lengths, accounting rows, cache rows, server rows, completion key shapes, and realistic positive/negative fixtures. Mock completions are synthetic and are not model evidence.
 

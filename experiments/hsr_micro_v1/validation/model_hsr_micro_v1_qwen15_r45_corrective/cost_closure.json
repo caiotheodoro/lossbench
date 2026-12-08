@@ -1,0 +1,86 @@
+{
+  "absolute_measurement_wall_cap_pass": true,
+  "absolute_measurement_wall_cap_seconds": 28800.0,
+  "absolute_measurement_wall_seconds": 2555.1204669475555,
+  "accounting_endpoint": "final validation-bundle sealing completion",
+  "aggregate_measurement_cpu_cap_pass": true,
+  "aggregate_measurement_cpu_cap_seconds": 24000.0,
+  "aggregate_measurement_cpu_seconds": 5191.525751946,
+  "cache_hit_is_subaccounting_not_additive": true,
+  "categories": {
+    "cache_hit": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "download": {
+      "bytes": 0,
+      "cpu_seconds": 0.0,
+      "tokens": 0,
+      "wall_seconds": 0.0
+    },
+    "eval": {
+      "bytes": 90562,
+      "cpu_seconds": 4108.459999999998,
+      "tokens": 10181,
+      "wall_seconds": 2073.3661
+    },
+    "finalization": {
+      "bytes": 611,
+      "cpu_seconds": 0.02207137700000006,
+      "tokens": 0,
+      "wall_seconds": 0.022071505896747112
+    },
+    "health": {
+      "bytes": 1364,
+      "cpu_seconds": 15.44,
+      "tokens": 82,
+      "wall_seconds": 7.8778
+    },
+    "preflight": {
+      "bytes": 0,
+      "cpu_seconds": 5.204467898,
+      "tokens": 0,
+      "wall_seconds": 5.318753730040044
+    },
+    "repeat": {
+      "bytes": 18041,
+      "cpu_seconds": 809.5999999999998,
+      "tokens": 2013,
+      "wall_seconds": 409.52239999999995
+    },
+    "scoring": {
+      "bytes": 0,
+      "cpu_seconds": 2.1991244490000006,
+      "tokens": 0,
+      "wall_seconds": 2.1992376019479707
+    },
+    "validation": {
+      "bytes": 13993,
+      "cpu_seconds": 2.003461257,
+      "tokens": 0,
+      "wall_seconds": 2.00346138398163
+    }
+  },
+  "created_at_unix": 1796699800.0004435,
+  "evidence_sealing_cost_not_applicable": false,
+  "finalization_wall_cpu_cap_pass": true,
+  "generation_total_including_model_load_idle_shutdown_and_client": {
+    "cpu_seconds": 5182.096626965,
+    "wall_seconds": 2536.8740331470035
+  },
+  "generation_unallocated_cpu_seconds_reconciled_in_aggregate": 248.59662696500254,
+  "gpu_seconds": 0.0,
+  "human_labels": 0,
+  "measurement_t0_unix": 1796697243.1121447,
+  "model_calls": 219,
+  "note": "this file is written after the accounting endpoint and is outside both sealed bundles; sealed evidence is never mutated",
+  "paid_api_usd": 0.0,
+  "pass": true,
+  "phase_rows_are_request_subaccounts_not_additive_generation_total": true,
+  "problems": [],
+  "schema_version": "hsr-micro-measurement-cost-closure-v1",
+  "terminal_preinference_fallback_evidence_presealed": false,
+  "validation_bundle_sealed_at_unix": 1796699798.2326117
+}

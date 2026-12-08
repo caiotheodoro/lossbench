@@ -1,0 +1,16 @@
+{
+  "absolute_measurement_wall_seconds_at_generation_completion": 2543.960210800171,
+  "aggregate_measurement_cpu_seconds_before_scoring": 5187.301094863,
+  "created_at": "2026-12-08T02:34:08Z",
+  "generation_authorized": true,
+  "generation_completed": true,
+  "generation_cpu_at_final_response_before_server_shutdown": 5181.790467431,
+  "generation_cpu_seconds_including_model_load_idle_and_client": 5182.096626965,
+  "generation_started": true,
+  "generation_wall_seconds": 2536.8740331470035,
+  "outcome_label": "ALL_GENERATIONS_COMPLETE_BLINDED",
+  "reason": "exactly 3 health, 180 eval, and 36 repeat generations exist; scoring not yet run",
+  "requests_completed": 219,
+  "schema_version": "hsr-micro-run-status-v1",
+  "scoring_started": false
+}

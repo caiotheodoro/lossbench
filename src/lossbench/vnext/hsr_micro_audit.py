@@ -113,10 +113,16 @@ def _payload(row: dict[str, str] | None) -> dict[str, str] | None:
     return {field: row[field] for field in FIELDS if row[field] != "-"}
 
 
-def _overlap(a: str, b: str) -> float:
+def audit_beneficiary_overlap(a: str, b: str) -> float:
+    """Independent comma/uppercase/whitespace-set Jaccard overlap audit."""
+
     aa = {x for x in a.replace(",", " ").upper().split() if x}
     bb = {x for x in b.replace(",", " ").upper().split() if x}
     return len(aa & bb) / len(aa | bb) if aa and bb else 0.0
+
+
+def _overlap(a: str, b: str) -> float:
+    return audit_beneficiary_overlap(a, b)
 
 
 def audit_answer(initial_state: dict[str, Any]) -> dict[str, Any]:
