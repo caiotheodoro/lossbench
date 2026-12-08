@@ -1,0 +1,240 @@
+{
+  "analysis_type": "post hoc stored-completion construct sensitivity; not confirmatory H1 evidence",
+  "arms": {
+    "phi-4-mini-instruct-q4_k_m": {
+      "answer_rate": 1.0,
+      "error_count": 933,
+      "error_rate": 0.311,
+      "error_vector_sha256": "0b598d346ca96940ae2d4641e1617f04e544ab63e659a8ebc079177ae7024e9a",
+      "ordered_row_sha256": "2f4317803f429f83309102a57c7dfbccf1c61af86e5fad21e185787fff761369",
+      "parse_rate": 1.0,
+      "provider_error_count": 0
+    },
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "answer_rate": 1.0,
+      "error_count": 1060,
+      "error_rate": 0.35333333333333333,
+      "error_vector_sha256": "c7356d9392e330b4492364dcfff3e52741b270e09b89cc9266a84d219864d735",
+      "ordered_row_sha256": "654850e2ea69d7318c2e2a64c15c8e83f1395bfe416774189275b91dfb1b4c1f",
+      "parse_rate": 1.0,
+      "provider_error_count": 0
+    }
+  },
+  "frozen_h1": {
+    "reading": "conditional on finance-v1 loss using the stored task.severity labels; the exposure-aligned cells below are construct sensitivity only",
+    "verdict": "not_observed",
+    "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+  },
+  "interpretation": {
+    "construct_fragility": "the sign of the Qwen-minus-Phi loss difference and the bootstrap rank ordering change when settlement severity is aligned to computed exposure",
+    "not_h1_support": "these cells are not a pre-registered severity mapping, not new generations, not a new H1 verdict, and not evidence that H1 is true"
+  },
+  "pair_sensitivity": {
+    "alpha": 0.05,
+    "arm_a": "qwen2.5-7b-instruct-q4_k_m",
+    "arm_b": "phi-4-mini-instruct-q4_k_m",
+    "bootstrap_seed": 20260828,
+    "n_resamples": 10000,
+    "resampling": "same resample_indices matrix reused for every cost profile and severity semantics",
+    "semantics": {
+      "exposure_aligned_posthoc_sensitivity": {
+        "principal_risk": {
+          "alpha": 0.05,
+          "arm_a_loss": 137671.0,
+          "arm_b_loss": 221460.0,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_ci": [
+            0.024333333333333332,
+            0.06000833333333321
+          ],
+          "error_rate_diff_p": 0.00019998000199980003,
+          "loss_diff": -83789.0,
+          "loss_diff_ci": [
+            -114779.025,
+            -53766.975
+          ],
+          "loss_diff_p": 0.00019998000199980003,
+          "n_resamples": 10000,
+          "n_tasks": 3000,
+          "point_rank_disagrees": true,
+          "rank_disagreement_share": 1.0,
+          "seed": 20260828
+        },
+        "reconciliation": {
+          "alpha": 0.05,
+          "arm_a_loss": 1769.2000000000196,
+          "arm_b_loss": 2566.9999999999754,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_ci": [
+            0.024333333333333332,
+            0.06000833333333321
+          ],
+          "error_rate_diff_p": 0.00019998000199980003,
+          "loss_diff": -797.8000000000001,
+          "loss_diff_ci": [
+            -1106.0,
+            -493.98500000000035
+          ],
+          "loss_diff_p": 0.00019998000199980003,
+          "n_resamples": 10000,
+          "n_tasks": 3000,
+          "point_rank_disagrees": true,
+          "rank_disagreement_share": 1.0,
+          "seed": 20260828
+        }
+      },
+      "frozen_v1_task_severity": {
+        "principal_risk": {
+          "alpha": 0.05,
+          "arm_a_loss": 303397.0,
+          "arm_b_loss": 245544.0,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_ci": [
+            0.024333333333333332,
+            0.06000833333333321
+          ],
+          "error_rate_diff_p": 0.00019998000199980003,
+          "loss_diff": 57853.0,
+          "loss_diff_ci": [
+            19835.85,
+            95763.125
+          ],
+          "loss_diff_p": 0.0035996400359964,
+          "n_resamples": 10000,
+          "n_tasks": 3000,
+          "point_rank_disagrees": false,
+          "rank_disagreement_share": 0.0017,
+          "seed": 20260828
+        },
+        "reconciliation": {
+          "alpha": 0.05,
+          "arm_a_loss": 3465.400000000008,
+          "arm_b_loss": 2890.800000000002,
+          "error_rate_diff": 0.042333333333333334,
+          "error_rate_diff_ci": [
+            0.024333333333333332,
+            0.06000833333333321
+          ],
+          "error_rate_diff_p": 0.00019998000199980003,
+          "loss_diff": 574.5999999999999,
+          "loss_diff_ci": [
+            193.78999999999996,
+            951.6249999999997
+          ],
+          "loss_diff_p": 0.0035996400359964,
+          "n_resamples": 10000,
+          "n_tasks": 3000,
+          "point_rank_disagrees": false,
+          "rank_disagreement_share": 0.0017,
+          "seed": 20260828
+        }
+      }
+    },
+    "unit": "task; paired domain-stratified bootstrap; one trial per stored row in the canonical artifact"
+  },
+  "provenance": {
+    "analysis_module_sha256": "4e7f52d71d0ba344d6ea4a812bbac00749efeb21d2e5f46fe13c9dc0ca4272ee",
+    "bootstrap_seed": 20260828,
+    "completion_rows": 6000,
+    "completion_rows_sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f",
+    "domains": [
+      "reconciliation",
+      "payment_repair",
+      "settlement"
+    ],
+    "n_resamples": 10000,
+    "n_tasks": 3000,
+    "parser": "lossbench.eval.harness.parse_outcome",
+    "source_intervals_sha256": "ebe3d5e1cd2edce50398b83de405e1f90fff451464bc485eba2384dd7b4968e4",
+    "source_runconfig_sha256": "f1bfdf04b77feb188bcbca5ed42c541ceb7cc58d05ca9c62f9f93619c3644c24",
+    "suite_seed": 7,
+    "task_manifest_sha256": "3b4dd40ae1ec1fe08ebb2758b72ac538e81a028759e9557de15ab212084f4760",
+    "task_order_sha256": "ebeae800d9b5bc5095242355855a1eb906f4d334694f06e5bc175e854746668e",
+    "verifier": "lossbench.eval.harness.domain_verifier over regenerated initial_state"
+  },
+  "schema": "lossbench.severity_construct.v1",
+  "settlement_mismatch": {
+    "domain": "settlement",
+    "n_tasks": 1000,
+    "review_threshold_crossing_mismatch_count": 349,
+    "review_threshold_crossing_mismatch_share": 0.349,
+    "review_threshold_definition": "LOW/MEDIUM are below the settlement HIGH-review threshold; HIGH/CRITICAL are at or above it. Crossing means the two labels disagree across that operational boundary.",
+    "rows": [
+      {
+        "computed_exposure_class": "LOW",
+        "count": 167,
+        "crosses_high_review_threshold": true,
+        "signal": "COUNTERPARTY_MISMATCH",
+        "strict_scalar_mismatch": true,
+        "task_severity": "HIGH"
+      },
+      {
+        "computed_exposure_class": "HIGH",
+        "count": 87,
+        "crosses_high_review_threshold": true,
+        "signal": "DELAYED",
+        "strict_scalar_mismatch": true,
+        "task_severity": "MEDIUM"
+      },
+      {
+        "computed_exposure_class": "LOW",
+        "count": 85,
+        "crosses_high_review_threshold": false,
+        "signal": "DELAYED",
+        "strict_scalar_mismatch": true,
+        "task_severity": "MEDIUM"
+      },
+      {
+        "computed_exposure_class": "CRITICAL",
+        "count": 179,
+        "crosses_high_review_threshold": false,
+        "signal": "HERSTATT_EXPOSURE",
+        "strict_scalar_mismatch": false,
+        "task_severity": "CRITICAL"
+      },
+      {
+        "computed_exposure_class": "HIGH",
+        "count": 165,
+        "crosses_high_review_threshold": false,
+        "signal": "LIMIT_BREACH",
+        "strict_scalar_mismatch": false,
+        "task_severity": "HIGH"
+      },
+      {
+        "computed_exposure_class": "HIGH",
+        "count": 95,
+        "crosses_high_review_threshold": true,
+        "signal": "MISSING_CONFIRMATION",
+        "strict_scalar_mismatch": true,
+        "task_severity": "MEDIUM"
+      },
+      {
+        "computed_exposure_class": "LOW",
+        "count": 69,
+        "crosses_high_review_threshold": false,
+        "signal": "MISSING_CONFIRMATION",
+        "strict_scalar_mismatch": true,
+        "task_severity": "MEDIUM"
+      },
+      {
+        "computed_exposure_class": "LOW",
+        "count": 153,
+        "crosses_high_review_threshold": false,
+        "signal": "ON_TIME",
+        "strict_scalar_mismatch": false,
+        "task_severity": "LOW"
+      }
+    ],
+    "strict_scalar_mismatch_count": 503,
+    "strict_scalar_mismatch_share": 0.503
+  },
+  "severity_semantics": {
+    "computed_exposure_class": "settlement exposure is recomputed from initial_state by the published rule. It is part of the model's required answer, but it is not the frozen v1 loss label.",
+    "cost_multipliers": "a CostProfile maps a severity band to K(severity), the cost of one outcome error. The profiles do not inspect amount or exposure and apply no additional multiplier: choosing the band is the whole severity construct.",
+    "exposure_aligned_posthoc_sensitivity": "post hoc sensitivity only: settlement loss uses the state-derived exposure class; reconciliation and payment_repair remain unchanged",
+    "frozen_v1_task_severity": "loss uses task.severity exactly as stored in finance-v1",
+    "retroactive_uniqueness": "not established. Frozen finance-v1 did not declare whether task.severity was an exception-class severity or the loss-consequence severity, so neither label can be selected retroactively as the confirmatory one after seeing outcomes.",
+    "task.severity": "finance-v1 stores a generator-assigned nominal severity band. In settlement it is SEVERITY_BY_SIGNAL, so it is an exception-class label rather than a guaranteed state-derived exposure measure."
+  },
+  "source_artifact": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
+}

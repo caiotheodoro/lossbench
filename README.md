@@ -149,13 +149,20 @@ exists yet. What is and is not measured is listed in `docs/CLAIMS.md`.
 Status: the flat-cost half (H0) is an identity and is tested. The divergence
 half (H1) has one pre-registered real-model measurement: two small quantised
 local open-weight models, one suite seed, one generation per task. The verdict
-is **`not_observed`** (supported 0, not observed 1): the more accurate arm was
-also lower-loss under both cost profiles, and a lookup table with no parameters
-passed more tasks than either model. This is a measurement, not evidence that
-H1 is true and not a general refutation. A constructed positive control shows
-the instrument detects a rank flip when one is built in
-(`tests/test_bootstrap.py`). See `docs/CLAIMS.md` and `docs/DECISIONS.md`
-D016.
+is **`not_observed`** (supported 0, not observed 1): under the frozen
+finance-v1 severity assignment, the more accurate arm was also lower-loss under
+both cost profiles, and a lookup table with no parameters passed more tasks
+than either model. This negative measurement is conditional on loss using the
+stored `task.severity` labels. A deterministic post hoc re-score of the same
+stored completions, generated in
+`derived-artifacts/severity-construct-seed7/severity_construct.json` and rendered in
+`derived-artifacts/severity-construct-seed7/severity_construct.md`, shows that aligning settlement loss severity to the
+state-derived `exposure_class` reverses the pair's loss ordering under both H1
+cost profiles. That sensitivity is published beside H1 as construct fragility;
+it is not new inference, not a new H1 verdict, and not evidence that H1 is true.
+A constructed positive control shows the instrument detects a rank flip when
+one is built in (`tests/test_bootstrap.py`). See `docs/SEVERITY.md`,
+`docs/CLAIMS.md` and `docs/DECISIONS.md` D016/D037.
 
 That lookup-table defeat is now being made interpretable rather than hidden:
 D017 registered a bounded hidden-state v0 extension with noisy witness

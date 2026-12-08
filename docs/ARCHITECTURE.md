@@ -63,7 +63,13 @@ flowchart TB
 ## 2. The metric (one paragraph)
 
 `K(σ)` is the business cost of a failure at severity σ, from a versioned,
-sourced `CostProfile`. Every decision has calibrated risk `p̂` and total cost:
+sourced `CostProfile`. The severity band is therefore a construct, not a
+cosmetic label: frozen finance-v1 loss uses stored `task.severity`; settlement
+also has a state-derived `exposure_class`; and the cost profiles apply no
+additional exposure or amount multiplier. The exact distinction, generated
+mismatch evidence, and forward `loss_severity` rule are in `docs/SEVERITY.md`
+and D037. Every decision has calibrated risk
+`p̂` and total cost:
 
 ```
 TotalLoss(π, τ) = Σ_t [ K(σ_t)·1[error at t]   (unreviewed errors only)
@@ -146,7 +152,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 |---|---|---|
 | `lossbench.schema` | `schema.py` | Contract registry: `DecisionEvent`, `Task`, `DecisionRequest/Response`, `CostProfile`, `PolicyBundle`, `Severity`, `DecisionKind` |
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
-| `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability |
+| `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
 | `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry |
 | `lossbench.generate` | `reconciliation.py`, `payment_repair.py`, `settlement.py`, `taxonomy.py` | Seeded generators with verifier-as-oracle, task signatures |
 | `lossbench.contamination` | `monitor.py` | exact and content (prompt-independent) signature overlap, leak detection in train, digit-masked template-twin rate |

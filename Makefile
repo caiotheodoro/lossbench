@@ -1,4 +1,4 @@
-.PHONY: validate lint test install determinism artifact-check
+.PHONY: validate lint test install determinism artifact-check severity-construct
 
 install:
 	uv sync --dev
@@ -27,6 +27,11 @@ determinism:
 	uv run python -m scripts.full_run --out "$$a" --seed 7 --n-tasks 99; \
 	uv run python -m scripts.full_run --out "$$b" --seed 7 --n-tasks 99; \
 	uv run python -m scripts.check_determinism "$$a" "$$b"
+
+severity-construct:
+	@# Rebuild the deterministic stored-completion sensitivity evidence with
+	@# zero model calls; tests/test_severity_construct.py pins byte-exact output.
+	uv run python scripts/severity_construct_analysis.py
 
 artifact-check:
 	@# The committed artifact must be what the code at HEAD produces: rerun
