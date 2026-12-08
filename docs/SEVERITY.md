@@ -75,6 +75,12 @@ changes the preserved H1 artifact. The stored-completion exposure-aligned
 analysis remains a sensitivity bound around the frozen result, not a
 confirmatory severity correction and not evidence that H1 is true.
 
+The exact versioned forward freeze is `docs/LOSS-SEVERITY-V1.md` with
+executable regression constants in `src/lossbench/severity_v1.py`. That schema
+was frozen as a non-measurement amendment surface before any outcome inspection
+under `finance-v2.loss-severity.v1`; it does not alter this file's post hoc
+sensitivity interpretation.
+
 ## Stored-completion sensitivity
 
 `scripts/severity_construct_analysis.py` performs the canonical sensitivity
