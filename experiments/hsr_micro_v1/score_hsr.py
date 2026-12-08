@@ -21,6 +21,7 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     EVAL_TASKS,
     POSITIVE_COUNT,
     REPEAT_POSITIONS,
+    SCORING_WALL_CPU_CAP_SECONDS,
     atomic_write_json,
     calibration_statistics,
     clopper_pearson_upper,
@@ -59,7 +60,7 @@ def score(evidence: Path) -> dict[str, Any]:
     if status.get("outcome_label") != "ALL_GENERATIONS_COMPLETE_BLINDED":
         raise SystemExit("HSR-micro scorer refuses incomplete or unblinded generation evidence")
     try:
-        operations = json.loads((evidence / "operations_effort.json").read_text())
+        operations = json.loads((evidence / "operations_effort_working.json").read_text())
         measurement_t0 = float(operations["measurement_t0_unix"])
         prior_cpu = (
             float(operations.get("download", {}).get("cpu_seconds", 0.0))
@@ -137,9 +138,11 @@ def score(evidence: Path) -> dict[str, Any]:
     # Model/comparator vectors must align in suite-position order.
     model_by_position = [False] * EVAL_TASKS
     lenient_by_position = [False] * EVAL_TASKS
+    lenient_schema_by_position = [False] * EVAL_TASKS
     for row in outcome_rows:
         model_by_position[row["suite_position"]] = row["strict_contract_correct"]
         lenient_by_position[row["suite_position"]] = row["lenient_contract_correct"]
+        lenient_schema_by_position[row["suite_position"]] = row["lenient_schema_valid"]
 
     repeat_by_id = {row["row_id"]: row for row in repeat_rows}
     repeat_comparisons = []
@@ -204,11 +207,20 @@ def score(evidence: Path) -> dict[str, Any]:
     )
     no_answer_rate = 1 - mean([float(row["strict_schema_valid"]) for row in outcome_rows])
     lenient_minus_strict = sum(lenient_by_position) / EVAL_TASKS - strict_correct_count / EVAL_TASKS
+    lenient_worst_family_correct = min(
+        sum(row["lenient_contract_correct"] for row in rows) for rows in by_scenario.values()
+    )
+    lenient_schema_valid_count = sum(lenient_schema_by_position)
+    # Frozen lenient-relabelling semantics: a counterfactual sensitivity label
+    # replaces strict parse/schema/correctness and the schema/worst-family gate
+    # inputs with their lenient counterparts. Repeat correctness changes remain
+    # the strict repeat-stability screen. Lenient output never upgrades strict
+    # evidence or the primary label.
     lenient_label = outcome_label(
         sum(lenient_by_position),
         correctness_changes,
-        worst_family_correct,
-        strict_schema_valid_count=schema_valid_count,
+        lenient_worst_family_correct,
+        strict_schema_valid_count=lenient_schema_valid_count,
     )
     format_limited = no_answer_rate > 0.05 or lenient_minus_strict > 0.05 or lenient_label != label
 
@@ -290,6 +302,20 @@ def score(evidence: Path) -> dict[str, Any]:
         "calibration": calibration_statistics(calibration_rows),
         "severity_cost": severity_cost_report(outcome_rows),
         "repeat_audit": {key: repeat_audit[key] for key in repeat_audit if key != "rows"},
+        "lenient_diagnostic": {
+            "never_upgrades_strict_evidence": True,
+            "exact_relabelling_semantics": (
+                "counterfactual label replaces strict parse/schema/correctness, schema-valid count, "
+                "and worst-family correct count with lenient counterparts; strict repeat correctness "
+                "changes remain the stability input"
+            ),
+            "lenient_parse_count": sum(row["lenient_parse"] for row in outcome_rows),
+            "lenient_schema_valid_count": lenient_schema_valid_count,
+            "lenient_contract_correct_count": sum(lenient_by_position),
+            "lenient_minus_strict_correct_rate": lenient_minus_strict,
+            "counterfactual_lenient_label": lenient_label,
+            "strict_repeat_correctness_changes_used_in_counterfactual": correctness_changes,
+        },
         "construct_limitations": [
             "finite fixed artifact only; no generator-population or model-family inference",
             "strict printed-rule machine-contract execution on a narrow synthetic artifact, not general hidden-state reasoning",
@@ -396,7 +422,7 @@ def score(evidence: Path) -> dict[str, Any]:
     }
     scoring_wall = time.perf_counter() - wall0
     scoring_cpu = time.process_time() - cpu0
-    if scoring_wall > 900.0 or scoring_cpu > 900.0:
+    if scoring_wall > SCORING_WALL_CPU_CAP_SECONDS or scoring_cpu > SCORING_WALL_CPU_CAP_SECONDS:
         raise SystemExit("scoring wall/CPU hard cap exceeded; artifact fails closed")
     if prior_cpu + scoring_cpu > AGGREGATE_CPU_CAP_SECONDS:
         raise SystemExit("aggregate measurement CPU cap would be exceeded by scoring")

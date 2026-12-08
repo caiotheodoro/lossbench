@@ -265,8 +265,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=18744)
     args = parser.parse_args()
     evidence = args.evidence_dir
+    pre_status_path = evidence / "run_status_preinference.json"
     status_path = evidence / "run_status.json"
-    status = json.loads(status_path.read_text())
+    status = json.loads(pre_status_path.read_text())
     if status.get("outcome_label") != "PREFLIGHT_PASS_GENERATION_AUTHORIZED":
         raise SystemExit("generation driver requires exact preflight authorization")
     for name in ("completions_health.jsonl", "completions_eval.jsonl", "completions_repeat.jsonl"):
@@ -314,6 +315,7 @@ def main() -> None:
                 "model_calls": request_count,
                 "tokens": "unknown for incomplete evidence; per-row usage remains in raw rows",
             }
+            atomic_write_json(evidence / "operations_effort_working.json", operations)
             atomic_write_json(evidence / "operations_effort.json", operations)
         except (NameError, TypeError, OSError):
             # Missing/malformed pre-generation accounting is already the reason
@@ -334,8 +336,6 @@ def main() -> None:
 
     try:
         seed_ops_path = evidence / "operations_effort_preinference.json"
-        if not seed_ops_path.exists():
-            seed_ops_path = evidence / "operations_effort.json"
         operations = json.loads(seed_ops_path.read_text())
         measurement_t0 = float(operations["measurement_t0_unix"])
         pre_measurement_cpu = float(operations.get("download", {}).get("cpu_seconds", 0.0)) + float(
@@ -577,7 +577,7 @@ def main() -> None:
                 for row in rows
             ),
         }
-        atomic_write_json(evidence / "operations_effort.json", operations)
+        atomic_write_json(evidence / "operations_effort_working.json", operations)
         status.update(
             {
                 "outcome_label": "ALL_GENERATIONS_COMPLETE_BLINDED",

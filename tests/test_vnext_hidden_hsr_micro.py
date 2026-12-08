@@ -22,18 +22,34 @@ from experiments.hsr_micro_v1.generate_hsr import (  # noqa: E402
     terminate_and_capture_final_cpu,
 )
 from experiments.hsr_micro_v1.preflight_hsr import (  # noqa: E402
+    EXPECTED_ARTIFACT_MATRIX,
+    audit_conformance_cases,
     build_manifest,
     quarantine_manifest,
+    suite_integrity_gate_failures,
 )
 from experiments.hsr_micro_v1.score_hsr import score  # noqa: E402
 from experiments.hsr_micro_v1.validate_hsr import validate  # noqa: E402
 from lossbench.vnext.hsr_micro import (  # noqa: E402
+    ABSOLUTE_WALL_CAP_SECONDS,
+    DOWNLOAD_WALL_CAP_SECONDS,
     EVAL_TASKS,
     EXPECTED_COMPARATOR_COUNTS,
+    FINAL_SEALING_WALL_CPU_CAP_SECONDS,
+    GENERATION_WALL_CAP_SECONDS,
     HEALTH_PROMPTS,
+    MODEL_BYTES,
+    MODEL_FILE,
+    MODEL_LICENSE,
+    MODEL_REPOSITORY,
+    MODEL_REVISION,
     MODEL_SHA256,
+    MODEL_URL,
+    PREFLIGHT_WALL_CAP_SECONDS,
     REPEAT_POSITIONS,
+    SCORING_WALL_CPU_CAP_SECONDS,
     SERVING_CONFIG,
+    VALIDATION_WALL_CPU_CAP_SECONDS,
     cache_key,
     chain_payloads,
     chained_row,
@@ -46,13 +62,13 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     sha256_json,
     strict_parse_completion,
     strict_schema_valid,
+    suite_integrity,
     verify_chain,
     write_jsonl,
 )
 from lossbench.vnext.hsr_micro_audit import (  # noqa: E402
     audit_answer,
     audit_correct,
-    audit_strict_parse_completion,
     audit_strict_schema_valid,
 )
 from lossbench.vnext.hsr_micro_conformance import evaluate_conformance  # noqa: E402
@@ -151,6 +167,83 @@ def test_separate_prefill_decode_cost_model_and_consistent_caps():
     assert feasibility["positive_feasibility_wording"].startswith("feasibility uncertain")
 
 
+def test_preflight_conformance_audit_independently_handles_overlap_vectors():
+    conformance = evaluate_conformance()
+    mismatches = audit_conformance_cases(conformance)
+    overlap_rows = [row for row in conformance["cases"] if "expected_overlap" in row]
+    assert mismatches == []
+    assert len(overlap_rows) == 4
+    assert all("text" not in row for row in overlap_rows)
+    assert all(
+        row["audit_observed_overlap"] == row["expected_overlap"] == row["observed_overlap"]
+        for row in overlap_rows
+    )
+    conformance["cases"][0]["text"] = "not json"
+    assert conformance["cases"][0]["id"] in audit_conformance_cases(conformance)
+
+
+def test_suite_integrity_registered_facts_are_explicit_gates():
+    train, _by_seed, tasks = hidden_suites()
+    integrity = suite_integrity(train, tasks)
+    assert suite_integrity_gate_failures(integrity) == []
+    assert integrity["eval_state_sha256"] == integrity["eval_state_sha256"]
+    broken_hash = dict(integrity, eval_state_sha256="0" * 64)
+    assert "fixed suite hash mismatch" in suite_integrity_gate_failures(broken_hash)
+    broken_overlap = dict(integrity, train_eval_prompt_hash_overlap=1)
+    assert any(
+        "train_eval_prompt_hash_overlap" in row
+        for row in suite_integrity_gate_failures(broken_overlap)
+    )
+    broken_unique = dict(integrity, unique_eval_prompt_hashes=179)
+    assert any(
+        "unique_eval_prompt_hashes" in row
+        for row in suite_integrity_gate_failures(broken_unique)
+    )
+    broken_answer_key = dict(integrity, explicit_answer_key_tasks=1)
+    assert suite_integrity_gate_failures(broken_answer_key) == [
+        "explicit answer-key material count is nonzero"
+    ]
+
+
+def test_resource_cap_arithmetic_and_enforcement_constant_use():
+    phase_sum = (
+        DOWNLOAD_WALL_CAP_SECONDS
+        + PREFLIGHT_WALL_CAP_SECONDS
+        + GENERATION_WALL_CAP_SECONDS
+        + SCORING_WALL_CPU_CAP_SECONDS
+        + VALIDATION_WALL_CPU_CAP_SECONDS
+        + FINAL_SEALING_WALL_CPU_CAP_SECONDS
+    )
+    assert phase_sum == 25_800.0
+    assert ABSOLUTE_WALL_CAP_SECONDS - phase_sum == 3_000.0
+    assert FINAL_SEALING_WALL_CPU_CAP_SECONDS == 600.0
+    assert PREFLIGHT_WALL_CAP_SECONDS == 1_800.0
+    preflight_source = (REPO / "experiments/hsr_micro_v1/preflight_hsr.py").read_text()
+    assert "7200.0" not in preflight_source
+    assert "PREFLIGHT_WALL_CAP_SECONDS" in preflight_source
+    assert "conservative_feasibility(measured_max_prompt_tokens)" in preflight_source
+    validator_source = (REPO / "experiments/hsr_micro_v1/validate_hsr.py").read_text()
+    assert "conservative_feasibility(measured_max_prompt_tokens)" in validator_source
+    for name in ("seal_hsr.py", "seal_validation.py", "close_costs.py"):
+        source = (REPO / "experiments/hsr_micro_v1" / name).read_text()
+        assert "FINAL_SEALING_WALL_CPU_CAP_SECONDS" in source
+        assert "<= 1800.0" not in source
+
+
+def test_quarantine_inventory_covers_d030_and_d034_binding_surface():
+    inventory = quarantine_manifest()
+    paths = {row["path"] for row in inventory["files"]}
+    assert inventory["schema_version"] == "d030-d034-quarantine-v2"
+    assert any("experiments/vnext_hidden/results/model_pilot_v0_phi4mini" in p for p in paths)
+    assert any("experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini" in p for p in paths)
+    assert "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json" in paths
+    assert (
+        "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/completions_eval.jsonl" in paths
+    )
+    assert all(row["content_inspected"] is False for row in inventory["files"])
+    assert all(row["binding_category"] for row in inventory["files"])
+
+
 def _write(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
 
@@ -163,6 +256,22 @@ def _manifest(evidence: Path) -> None:
         {
             "artifact_manifest_sha256": sha256_file(evidence / "artifact_manifest.json"),
             "evidence_anchors_sha256": sha256_file(evidence / "evidence_anchors.json"),
+        },
+    )
+
+
+def _manifest_preinference(evidence: Path) -> None:
+    manifest = build_manifest(evidence)
+    _write(evidence / "artifact_manifest_preinference.json", manifest)
+    _write(
+        evidence / "artifact_supermanifest_preinference.json",
+        {
+            "artifact_manifest_sha256": sha256_file(
+                evidence / "artifact_manifest_preinference.json"
+            ),
+            "evidence_anchors_sha256": sha256_file(
+                evidence / "evidence_anchors_preinference.json"
+            ),
         },
     )
 
@@ -217,7 +326,7 @@ def _operations() -> dict:
     }
 
 
-def _base_files(evidence: Path) -> None:
+def _base_files(evidence: Path, preflight_label: str) -> None:
     evidence.mkdir(parents=True)
     protocol = sha256_file(REPO / "docs" / "HSR-MICRO-V1.md")
     (evidence / "mock_tests.log").write_text("mock log\n")
@@ -241,15 +350,44 @@ def _base_files(evidence: Path) -> None:
             "mock_test_report": {"sha256": sha256_file(evidence / "preinference_harness.json")},
         },
     )
-    _write(evidence / "predownload_environment.json", {"gate_pass": True})
     _write(
-        evidence / "preuse_weights_verification.json", {"sha256_matches": True, "bytes_match": True}
+        evidence / "predownload_environment.json",
+        {"gate_pass": True, "paid_api_usd": 0.0, "gpu_seconds": 0.0},
     )
-    _write(evidence / "download_poststate.json", {"post_state_gate_pass": True})
+    _write(
+        evidence / "preuse_weights_verification.json",
+        {
+            "repository": MODEL_REPOSITORY,
+            "revision": MODEL_REVISION,
+            "file": MODEL_FILE,
+            "exact_resolve_url": MODEL_URL,
+            "exists": True,
+            "sha256": MODEL_SHA256,
+            "bytes": MODEL_BYTES,
+            "sha256_matches": True,
+            "bytes_match": True,
+            "license": {
+                "spdx_id_as_published_with_repository": MODEL_LICENSE,
+                "verification_boundary": "mock fixture records the same provenance boundary shape",
+            },
+        },
+    )
+    _write(
+        evidence / "download_poststate.json",
+        {
+            "post_state_gate_pass": True,
+            "weight_sha256": MODEL_SHA256,
+            "weight_bytes": MODEL_BYTES,
+        },
+    )
     _write(evidence / "post_preflight_environment.json", {"generation_started": False})
     _write(
         evidence / "preflight_context.json",
-        {"contract_witnesses": {"pass": True}, "context": {"failing_tasks": 0}},
+        {
+            "contract_witnesses": {"pass": True},
+            "context": {"failing_tasks": 0},
+            "server_address_space_rlimit_child_proof": {"pass": True},
+        },
     )
     _write(evidence / "cache_prestate.json", {"pass": True})
     train, _by_seed, tasks = hidden_suites()
@@ -288,6 +426,7 @@ def _base_files(evidence: Path) -> None:
     _write(
         evidence / "control_vectors.json",
         {
+            "integrity": suite_integrity(train, tasks),
             "comparator_counts": {k: sum(v) for k, v in vectors.items()},
             "audit_verifier_gold_agreement": {"disagree": 0},
             "audit_comparator_outcome_agreement": audit_comparator_agreement,
@@ -296,20 +435,7 @@ def _base_files(evidence: Path) -> None:
         },
     )
     conformance = evaluate_conformance()
-    mismatches = []
-    for row in conformance["cases"]:
-        if "text" not in row:
-            row["audit_reference_agrees"] = True
-            continue
-        parsed = audit_strict_parse_completion(row["text"])
-        row["audit_observed_parse"] = parsed is not None
-        row["audit_observed_schema"] = audit_strict_schema_valid(parsed)
-        row["audit_reference_agrees"] = (
-            row["audit_observed_parse"] == row["observed_parse"]
-            and row["audit_observed_schema"] == row["observed_schema"]
-        )
-        if not row["audit_reference_agrees"]:
-            mismatches.append(row["id"])
+    mismatches = audit_conformance_cases(conformance)
     conformance["audit_reference_agreement"] = {
         "agree": len(conformance["cases"]) - len(mismatches),
         "disagree": len(mismatches),
@@ -318,12 +444,6 @@ def _base_files(evidence: Path) -> None:
     conformance["pass"] = conformance["pass"] and not mismatches
     _write(evidence / "verifier_conformance.json", conformance)
     _write(evidence / "d030_d034_quarantine.json", quarantine_manifest())
-    return tasks, rows, mapping
-
-
-def build_fallback_artifact(path: Path) -> Path:
-    evidence = path / "evidence"
-    _base_files(evidence)
     _write(
         evidence / "run_manifest.json",
         {
@@ -332,17 +452,30 @@ def build_fallback_artifact(path: Path) -> Path:
             "leakage_scan": {"keys_pass": True, "value_scan_pass": True},
         },
     )
-    _write(evidence / "operations_effort.json", _operations())
+    _write(evidence / "operations_effort_preinference.json", _operations())
     _write(
-        evidence / "run_status.json",
-        {"outcome_label": "INFEASIBLE_ENVIRONMENT", "generation_started": False},
+        evidence / "run_status_preinference.json",
+        {
+            "outcome_label": preflight_label,
+            "generation_started": False,
+            "generation_authorized": preflight_label == "PREFLIGHT_PASS_GENERATION_AUTHORIZED",
+        },
     )
-    _write(evidence / "summary.json", {"accuracy_scored": False, "cost": _cost_block()})
     _write(
-        evidence / "evidence_anchors.json",
+        evidence / "summary_preinference.json",
+        {"accuracy_scored": False, "cost": _cost_block()},
+    )
+    _write(
+        evidence / "evidence_anchors_preinference.json",
         {"freeze_object_sha256": sha256_file(evidence / "protocol_freeze.json"), "chain_heads": {}},
     )
-    _manifest(evidence)
+    _manifest_preinference(evidence)
+    return tasks, rows, mapping
+
+
+def build_fallback_artifact(path: Path) -> Path:
+    evidence = path / "evidence"
+    _base_files(evidence, "INFEASIBLE_ENVIRONMENT")
     return evidence
 
 
@@ -356,7 +489,7 @@ def build_complete_mock_artifact(path: Path) -> Path:
     """
 
     evidence = path / "evidence"
-    tasks, rows, mapping = _base_files(evidence)
+    tasks, rows, mapping = _base_files(evidence, "PREFLIGHT_PASS_GENERATION_AUTHORIZED")
     row_to_pos = {row["row_id"]: row["suite_position"] for row in mapping}
     row_by_pos = {row["suite_position"]: row["row_id"] for row in mapping}
     eval_session = "20261208T000000Z-pid4101"
@@ -627,14 +760,6 @@ def build_complete_mock_artifact(path: Path) -> Path:
             "final_process_tree_cpu_seconds_captured_before_reap": 12.0,
         },
     )
-    _write(
-        evidence / "run_manifest.json",
-        {
-            "freeze_file_sha256": sha256_file(evidence / "protocol_freeze.json"),
-            "conservative_feasibility": conservative_feasibility(),
-            "leakage_scan": {"keys_pass": True, "value_scan_pass": True},
-        },
-    )
     operations = _operations()
     for phase, phase_rows in (
         ("health", health_payloads),
@@ -655,7 +780,7 @@ def build_complete_mock_artifact(path: Path) -> Path:
             row["token_usage"]["completion_tokens"] for row in ordered_completions
         ),
     }
-    _write(evidence / "operations_effort.json", operations)
+    _write(evidence / "operations_effort_working.json", operations)
     _write(
         evidence / "run_status.json",
         {
@@ -693,11 +818,139 @@ def build_complete_mock_artifact(path: Path) -> Path:
 
 def test_validator_accepts_mock_fallback_and_complete_copies(tmp_path):
     fallback = build_fallback_artifact(tmp_path / "fallback")
+    expected_preinference = set(
+        EXPECTED_ARTIFACT_MATRIX["immutable_preinference_required_always"]
+    )
+    assert {path.name for path in fallback.iterdir() if path.is_file()} == expected_preinference
+    forbidden = set(EXPECTED_ARTIFACT_MATRIX["fallback_terminal_no_generation"]["forbidden"])
+    assert not forbidden & {path.name for path in fallback.iterdir()}
     report = validate(fallback, tmp_path / "fallback-validation.json")
     assert report["pass"] is True
+    fallback_mutated = tmp_path / "fallback-lifecycle-mutation"
+    shutil.copytree(fallback, fallback_mutated / "evidence")
+    _write(fallback_mutated / "evidence" / "operations_effort.json", _operations())
+    try:
+        fallback_mutation_report = validate(
+            fallback_mutated / "evidence", fallback_mutated / "validation.json"
+        )
+        fallback_mutation_passed = bool(fallback_mutation_report["pass"])
+    except SystemExit:
+        fallback_mutation_passed = False
+    assert fallback_mutation_passed is False
+
     complete = build_complete_mock_artifact(tmp_path / "complete")
+    expected_complete = set(EXPECTED_ARTIFACT_MATRIX["complete_terminal_after_sealing"]["required"])
+    assert {path.name for path in complete.iterdir() if path.is_file()} == expected_complete
     report = validate(complete, tmp_path / "complete-validation.json")
     assert report["pass"] is True
+
+    outcomes = read_jsonl_local(complete / "task_outcomes.jsonl")
+    summary = json.loads((complete / "summary.json").read_text())
+    diagnostic = summary["lenient_diagnostic"]
+    assert diagnostic["lenient_parse_count"] == sum(row["lenient_parse"] for row in outcomes)
+    assert diagnostic["lenient_schema_valid_count"] == sum(
+        row["lenient_schema_valid"] for row in outcomes
+    )
+    assert diagnostic["lenient_contract_correct_count"] == sum(
+        row["lenient_contract_correct"] for row in outcomes
+    )
+    assert diagnostic["lenient_schema_valid_count"] != summary["counts"]["strict_schema_valid"]
+    assert "replaces strict parse/schema/correctness" in diagnostic["exact_relabelling_semantics"]
+    assert diagnostic["never_upgrades_strict_evidence"] is True
+
+
+def test_validator_preinference_semantic_gates_not_hash_only(tmp_path):
+    """Semantically consistent immutable manifests must not rescue corrupt gate evidence."""
+
+    base = build_fallback_artifact(tmp_path / "semantic-base")
+
+    def copy_base(name: str) -> Path:
+        target = tmp_path / name
+        shutil.copytree(base, target / "evidence")
+        return target
+
+    def validate_copy(target: Path) -> bool:
+        try:
+            return bool(validate(target / "evidence", target / "validation.json")["pass"])
+        except SystemExit:
+            return False
+
+    target = copy_base("semantic-integrity-corrupt")
+    controls = json.loads((target / "evidence" / "control_vectors.json").read_text())
+    controls["integrity"]["train_eval_prompt_hash_overlap"] = 1
+    _write(target / "evidence" / "control_vectors.json", controls)
+    _manifest_preinference(target / "evidence")
+    assert validate_copy(target) is False
+
+    target = copy_base("semantic-overlap-marker-corrupt")
+    conformance = json.loads((target / "evidence" / "verifier_conformance.json").read_text())
+    for row in conformance["cases"]:
+        if "expected_overlap" in row:
+            row["audit_observed_overlap"] = row["expected_overlap"]
+            row["observed_overlap"] = 0.0 if row["expected_overlap"] else 1.0
+            row["audit_reference_agrees"] = True
+            break
+    _write(target / "evidence" / "verifier_conformance.json", conformance)
+    _manifest_preinference(target / "evidence")
+    assert validate_copy(target) is False
+
+    target = copy_base("semantic-weights-provenance-corrupt")
+    weights = json.loads((target / "evidence" / "preuse_weights_verification.json").read_text())
+    weights["sha256"] = "0" * 64
+    _write(target / "evidence" / "preuse_weights_verification.json", weights)
+    _manifest_preinference(target / "evidence")
+    assert validate_copy(target) is False
+
+    target = copy_base("semantic-quarantine-narrow")
+    quarantine = json.loads((target / "evidence" / "d030_d034_quarantine.json").read_text())
+    quarantine["files"] = [
+        row for row in quarantine["files"] if row.get("measurement") != "D034"
+    ]
+    _write(target / "evidence" / "d030_d034_quarantine.json", quarantine)
+    _manifest_preinference(target / "evidence")
+    assert validate_copy(target) is False
+
+
+def test_terminal_fallback_validation_seal_and_cost_closure_are_executable(tmp_path):
+    evidence = build_fallback_artifact(tmp_path / "fallback-operational")
+    validation_report = tmp_path / "validation-report.json"
+    report = validate(evidence, validation_report)
+    assert report["pass"] is True
+    bundle = tmp_path / "validation-bundle"
+    validation_cost = tmp_path / "validation-seal-cost.json"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "experiments/hsr_micro_v1/seal_validation.py",
+            "--evidence",
+            str(evidence),
+            "--validation-report",
+            str(validation_report),
+            "--bundle",
+            str(bundle),
+            "--cost-out",
+            str(validation_cost),
+        ],
+        cwd=REPO,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    manifest = json.loads((bundle / "validation_manifest.json").read_text())
+    assert manifest["terminal_lifecycle_shape"] == "terminal_preinference_fallback"
+    assert manifest["bidirectional_crosslink_pass"] is True
+    closure = close_costs(
+        evidence,
+        validation_report,
+        None,
+        validation_cost,
+        tmp_path / "cost_closure.json",
+    )
+    assert closure["pass"] is True
+    assert closure["terminal_preinference_fallback_evidence_presealed"] is True
+    assert closure["evidence_sealing_cost_not_applicable"] is True
+    assert closure["categories"]["finalization"]["wall_seconds"] >= 0.0
 
 
 def test_server_final_cpu_is_captured_before_reap():
@@ -967,9 +1220,36 @@ def test_validator_mutation_gates_fail_closed(tmp_path):
     refresh_manifest(target / "evidence", refresh_anchors=True)
     assert verdict(target) is False
 
+    target = copy_artifact("narrow_quarantine_inventory")
+    quarantine = json.loads((target / "evidence" / "d030_d034_quarantine.json").read_text())
+    quarantine["files"] = [
+        row for row in quarantine["files"] if row.get("measurement") != "D034"
+    ]
+    _write(target / "evidence" / "d030_d034_quarantine.json", quarantine)
+    refresh_manifest(target / "evidence", refresh_anchors=True)
+    assert verdict(target) is False
+
+    target = copy_artifact("broken_integrity_gate_evidence")
+    controls = json.loads((target / "evidence" / "control_vectors.json").read_text())
+    controls["integrity"]["train_eval_prompt_hash_overlap"] = 1
+    _write(target / "evidence" / "control_vectors.json", controls)
+    refresh_manifest(target / "evidence", refresh_anchors=True)
+    assert verdict(target) is False
+
+    target = copy_artifact("weak_overlap_audit_marker")
+    conformance = json.loads((target / "evidence" / "verifier_conformance.json").read_text())
+    for row in conformance["cases"]:
+        if "expected_overlap" in row:
+            row["audit_observed_overlap"] = 0.0
+            row["audit_reference_agrees"] = True
+            break
+    _write(target / "evidence" / "verifier_conformance.json", conformance)
+    refresh_manifest(target / "evidence", refresh_anchors=True)
+    assert verdict(target) is False
+
     target = copy_artifact("incorrect_manifest_expectations")
     manifest = json.loads((target / "evidence" / "artifact_manifest.json").read_text())
-    manifest["artifact_expectations"]["always_required_fallback_or_complete"].append(
+    manifest["artifact_expectations"]["immutable_preinference_required_always"].append(
         "completions_eval.jsonl"
     )
     _write(target / "evidence" / "artifact_manifest.json", manifest)

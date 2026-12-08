@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from lossbench.vnext.hsr_micro import (  # noqa: E402
     ABSOLUTE_WALL_CAP_SECONDS,
     AGGREGATE_CPU_CAP_SECONDS,
+    FINAL_SEALING_WALL_CPU_CAP_SECONDS,
     atomic_write_json,
 )
 
@@ -58,14 +59,38 @@ def category(wall: Any = 0.0, cpu: Any = 0.0, tokens: Any = 0, bytes_: Any = 0) 
 def close_costs(
     evidence: Path,
     validation_report: Path,
-    evidence_seal_cost: Path,
+    evidence_seal_cost: Path | None,
     validation_seal_cost: Path,
     out: Path,
 ) -> dict[str, Any]:
-    operations = load(evidence / "operations_effort.json")
-    summary = load(evidence / "summary.json")
+    operations_name = (
+        "operations_effort.json"
+        if (evidence / "operations_effort.json").exists()
+        else "operations_effort_preinference.json"
+    )
+    summary_name = (
+        "summary.json" if (evidence / "summary.json").exists() else "summary_preinference.json"
+    )
+    operations = load(evidence / operations_name)
+    summary = load(evidence / summary_name)
     validation = load(validation_report)
-    evidence_cost = load(evidence_seal_cost)
+    pre_status_path = evidence / "run_status_preinference.json"
+    try:
+        pre_status = load(pre_status_path)
+    except (OSError, json.JSONDecodeError):
+        pre_status = {}
+    terminal_preinference_fallback = (
+        not (evidence / "operations_effort.json").exists()
+        and pre_status.get("outcome_label") in {"INSTRUMENT_INVALID", "INFEASIBLE_ENVIRONMENT"}
+        and pre_status.get("generation_authorized") is False
+    )
+    evidence_seal_cost_exists = evidence_seal_cost is not None and evidence_seal_cost.exists()
+    if evidence_seal_cost_exists and evidence_seal_cost is not None:
+        evidence_cost = load(evidence_seal_cost)
+    elif terminal_preinference_fallback:
+        evidence_cost = {"wall_seconds": 0.0, "cpu_seconds": 0.0}
+    else:
+        evidence_cost = {}
     validation_cost = load(validation_seal_cost)
     summary_cost = summary.get("cost", {})
 
@@ -131,7 +156,12 @@ def close_costs(
             evidence_seal_wall + validation_seal_wall,
             evidence_seal_cpu + validation_seal_cpu,
             0,
-            evidence_seal_cost.stat().st_size + validation_seal_cost.stat().st_size,
+            (
+                evidence_seal_cost.stat().st_size
+                if evidence_seal_cost_exists and evidence_seal_cost is not None
+                else 0
+            )
+            + validation_seal_cost.stat().st_size,
         ),
     }
     problems = list(dict.fromkeys(missing_cost_fields + external_missing))
@@ -167,8 +197,8 @@ def close_costs(
         t0 = validation_end - (ABSOLUTE_WALL_CAP_SECONDS + 1.0)
     absolute_wall = validation_end - t0
     finalization_cap_pass = (
-        rows["finalization"]["wall_seconds"] <= 1800.0
-        and rows["finalization"]["cpu_seconds"] <= 1800.0
+        rows["finalization"]["wall_seconds"] <= FINAL_SEALING_WALL_CPU_CAP_SECONDS
+        and rows["finalization"]["cpu_seconds"] <= FINAL_SEALING_WALL_CPU_CAP_SECONDS
     )
     closure = {
         "schema_version": "hsr-micro-measurement-cost-closure-v1",
@@ -190,6 +220,9 @@ def close_costs(
         "aggregate_measurement_cpu_cap_seconds": AGGREGATE_CPU_CAP_SECONDS,
         "aggregate_measurement_cpu_cap_pass": aggregate_cpu <= AGGREGATE_CPU_CAP_SECONDS,
         "finalization_wall_cpu_cap_pass": finalization_cap_pass,
+        "terminal_preinference_fallback_evidence_presealed": terminal_preinference_fallback,
+        "evidence_sealing_cost_not_applicable": terminal_preinference_fallback
+        and not evidence_seal_cost_exists,
         "absolute_measurement_wall_seconds": absolute_wall,
         "absolute_measurement_wall_cap_seconds": ABSOLUTE_WALL_CAP_SECONDS,
         "absolute_measurement_wall_cap_pass": absolute_wall <= ABSOLUTE_WALL_CAP_SECONDS,
@@ -215,7 +248,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--validation-report", type=Path, required=True)
-    parser.add_argument("--evidence-seal-cost", type=Path, required=True)
+    parser.add_argument("--evidence-seal-cost", type=Path)
     parser.add_argument("--validation-seal-cost", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()

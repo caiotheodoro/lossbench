@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from lossbench.vnext.hsr_micro import (  # noqa: E402
     ABSOLUTE_WALL_CAP_SECONDS,
     AGGREGATE_CPU_CAP_SECONDS,
+    FINAL_SEALING_WALL_CPU_CAP_SECONDS,
     atomic_write_json,
     sha256_file,
     utc_now,
@@ -34,8 +35,29 @@ def main() -> None:
     args = parser.parse_args()
     wall0 = time.perf_counter()
     cpu0 = time.process_time()
+    final_operations = args.evidence / "operations_effort.json"
+    preinference_operations = args.evidence / "operations_effort_preinference.json"
+    final_super = args.evidence / "artifact_supermanifest.json"
+    preinference_super = args.evidence / "artifact_supermanifest_preinference.json"
+    complete_shape = final_operations.exists() and final_super.exists()
     try:
-        operations = json.loads((args.evidence / "operations_effort.json").read_text())
+        pre_status = json.loads((args.evidence / "run_status_preinference.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        pre_status = {}
+    fallback_shape = (
+        not final_operations.exists()
+        and not final_super.exists()
+        and preinference_operations.exists()
+        and preinference_super.exists()
+        and pre_status.get("outcome_label") in {"INSTRUMENT_INVALID", "INFEASIBLE_ENVIRONMENT"}
+        and pre_status.get("generation_authorized") is False
+    )
+    if not (complete_shape or fallback_shape):
+        raise SystemExit("validation sealing refuses a mixed/interrupted artifact lifecycle shape")
+    operations_path = final_operations if complete_shape else preinference_operations
+    evidence_super = final_super if complete_shape else preinference_super
+    try:
+        operations = json.loads(operations_path.read_text())
         measurement_t0 = float(operations["measurement_t0_unix"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError, FileNotFoundError) as exc:
         raise SystemExit(
@@ -65,7 +87,6 @@ def main() -> None:
     args.bundle.mkdir(parents=True, exist_ok=True)
     report_copy = args.bundle / "validation_report.json"
     shutil.copyfile(args.validation_report, report_copy)
-    evidence_super = args.evidence / "artifact_supermanifest.json"
     report = json.loads(report_copy.read_text())
     evidence_hash = sha256_file(evidence_super)
     manifest = {
@@ -82,6 +103,7 @@ def main() -> None:
         },
         "bidirectional_crosslink_pass": report.get("evidence_supermanifest_sha256")
         == evidence_hash,
+        "terminal_lifecycle_shape": "complete_final" if complete_shape else "terminal_preinference_fallback",
         "evidentiary_status": "first-class validation evidence in a separately sealed bundle",
     }
     atomic_write_json(args.bundle / "validation_manifest.json", manifest)
@@ -92,7 +114,8 @@ def main() -> None:
         "wall_seconds": seal_wall,
         "cpu_seconds": seal_cpu,
         "ended_at_unix": time.time(),
-        "wall_cpu_cap_pass": seal_wall <= 1800.0 and seal_cpu <= 1800.0,
+        "wall_cpu_cap_pass": seal_wall <= FINAL_SEALING_WALL_CPU_CAP_SECONDS
+            and seal_cpu <= FINAL_SEALING_WALL_CPU_CAP_SECONDS,
         "note": "written after validation-bundle sealing; the sealed bundle is never mutated to include it",
     }
     if args.cost_out is not None:

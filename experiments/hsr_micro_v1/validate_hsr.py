@@ -15,9 +15,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from experiments.hsr_micro_v1.preflight_hsr import (  # noqa: E402
     ALLOWED_EVIDENCE_CLASSES,
     EXPECTED_ARTIFACT_MATRIX,
+    quarantine_manifest,
 )
 from lossbench.vnext.hsr_micro_audit import (  # noqa: E402
     audit_calibration_statistics,
+    audit_beneficiary_overlap,
     audit_clopper_pearson_upper,
     audit_correct,
     audit_correctness_components,
@@ -32,11 +34,22 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     ABSOLUTE_WALL_CAP_SECONDS,
     AGGREGATE_CPU_CAP_SECONDS,
     CONTROL_NAMES,
+    EVAL_SUITE_SHA256,
     EVAL_TASKS,
+    EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES,
     EXPECTED_COMPARATOR_COUNTS,
+    MODEL_BYTES,
+    MODEL_FILE,
+    MODEL_LICENSE,
+    MODEL_REPOSITORY,
+    MODEL_REVISION,
     MODEL_SHA256,
+    MODEL_URL,
     REPEAT_POSITIONS,
     SERVING_CONFIG,
+    VALIDATION_WALL_CPU_CAP_SECONDS,
+    PROMPT_TOKEN_CEILING,
+    TRAIN_SUITE_SHA256,
     atomic_write_json,
     cache_key,
     conservative_feasibility,
@@ -47,13 +60,17 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     scenario_for_position,
     sha256_file,
     sha256_json,
+    suite_integrity,
     verify_chain,
 )
 
-FALLBACK_REQUIRED = set(EXPECTED_ARTIFACT_MATRIX["always_required_fallback_or_complete"])
-COMPLETE_REQUIRED = FALLBACK_REQUIRED | set(
-    EXPECTED_ARTIFACT_MATRIX["required_only_after_generation_start"]
+FALLBACK_REQUIRED = set(
+    EXPECTED_ARTIFACT_MATRIX["fallback_terminal_no_generation"]["required_exactly"]
 )
+FALLBACK_FORBIDDEN = set(
+    EXPECTED_ARTIFACT_MATRIX["fallback_terminal_no_generation"]["forbidden"]
+)
+COMPLETE_REQUIRED = set(EXPECTED_ARTIFACT_MATRIX["complete_terminal_after_sealing"]["required"])
 
 
 def safe_read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -155,9 +172,11 @@ def independent_complete_rescore(
     outcome_rows.sort(key=lambda row: row["suite_position"])
     model_by_position = [False] * EVAL_TASKS
     lenient_by_position = [False] * EVAL_TASKS
+    lenient_schema_by_position = [False] * EVAL_TASKS
     for row in outcome_rows:
         model_by_position[row["suite_position"]] = row["strict_contract_correct"]
         lenient_by_position[row["suite_position"]] = row["lenient_contract_correct"]
+        lenient_schema_by_position[row["suite_position"]] = row["lenient_schema_valid"]
 
     repeat_by_id = {row.get("row_id"): row for row in repeat_rows}
     repeat_comparisons = []
@@ -231,7 +250,16 @@ def independent_complete_rescore(
     )
     no_answer_rate = 1 - _mean([float(row["strict_schema_valid"]) for row in outcome_rows])
     lenient_minus_strict = sum(lenient_by_position) / EVAL_TASKS - strict_correct_count / EVAL_TASKS
-    lenient_label = audit_outcome_label(sum(lenient_by_position), correctness_changes, worst_family_correct, schema_valid_count)
+    lenient_worst_family_correct = min(
+        sum(row["lenient_contract_correct"] for row in rows) for rows in _scenario_groups.values()
+    )
+    lenient_schema_valid_count = sum(lenient_schema_by_position)
+    lenient_label = audit_outcome_label(
+        sum(lenient_by_position),
+        correctness_changes,
+        lenient_worst_family_correct,
+        lenient_schema_valid_count,
+    )
     format_limited = no_answer_rate > 0.05 or lenient_minus_strict > 0.05 or lenient_label != label
 
     by_scenario: dict[str, list[dict[str, Any]]] = {}
@@ -303,6 +331,20 @@ def independent_complete_rescore(
         "calibration": audit_calibration_statistics(calibration_rows),
         "severity_cost": audit_severity_cost_report(outcome_rows),
         "repeat_audit": {key: repeat_audit[key] for key in repeat_audit if key != "rows"},
+        "lenient_diagnostic": {
+            "never_upgrades_strict_evidence": True,
+            "exact_relabelling_semantics": (
+                "counterfactual label replaces strict parse/schema/correctness, schema-valid count, "
+                "and worst-family correct count with lenient counterparts; strict repeat correctness "
+                "changes remain the stability input"
+            ),
+            "lenient_parse_count": sum(row["lenient_parse"] for row in outcome_rows),
+            "lenient_schema_valid_count": lenient_schema_valid_count,
+            "lenient_contract_correct_count": sum(lenient_by_position),
+            "lenient_minus_strict_correct_rate": lenient_minus_strict,
+            "counterfactual_lenient_label": lenient_label,
+            "strict_repeat_correctness_changes_used_in_counterfactual": correctness_changes,
+        },
     }
     return {
         "task_outcomes": outcome_rows,
@@ -341,11 +383,14 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
 
     present = {path.name for path in evidence.iterdir() if path.is_file()}
     fallback = not (evidence / "completions_eval.jsonl").exists()
-    required = FALLBACK_REQUIRED if fallback else COMPLETE_REQUIRED
+    required = set(FALLBACK_REQUIRED if fallback else COMPLETE_REQUIRED)
     if not fallback and "cap_terminal_rows.jsonl" in present:
         required = required | {"cap_terminal_rows.jsonl"}
     check("required_files", required <= present, {"missing": sorted(required - present)})
-    check("unexpected_files", present <= required, {"unexpected": sorted(present - required)})
+    unexpected = present - required
+    if fallback:
+        unexpected |= present & FALLBACK_FORBIDDEN
+    check("unexpected_files", not unexpected, {"unexpected": sorted(unexpected)})
 
     def load(name: str) -> Any:
         return json.loads((evidence / name).read_text())
@@ -355,7 +400,23 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         atomic_write_json(out, report)
         raise SystemExit(1)
 
-    manifest = load("artifact_manifest.json")
+    manifest_name = "artifact_manifest_preinference.json" if fallback else "artifact_manifest.json"
+    supermanifest_name = (
+        "artifact_supermanifest_preinference.json" if fallback else "artifact_supermanifest.json"
+    )
+    anchors_name = "evidence_anchors_preinference.json" if fallback else "evidence_anchors.json"
+    operations_name = "operations_effort_preinference.json" if fallback else "operations_effort.json"
+    status_name = "run_status_preinference.json" if fallback else "run_status.json"
+    summary_name = "summary_preinference.json" if fallback else "summary.json"
+
+    evidence_bytes = sum(path.stat().st_size for path in evidence.iterdir() if path.is_file())
+    check(
+        "evidence_excluding_environment_byte_cap",
+        evidence_bytes < EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES,
+        {"bytes": evidence_bytes, "cap_bytes": EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES},
+    )
+
+    manifest = load(manifest_name)
     entries = {row["path"]: row for row in manifest["files"]}
     manifest_bad = []
     for name, row in entries.items():
@@ -378,11 +439,13 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         manifest.get("artifact_expectations") == EXPECTED_ARTIFACT_MATRIX and not role_problems,
         {"role_problems": role_problems},
     )
-    supermanifest = load("artifact_supermanifest.json")
+    supermanifest = load(supermanifest_name)
     check(
         "artifact_supermanifest",
         supermanifest.get("artifact_manifest_sha256")
-        == sha256_file(evidence / "artifact_manifest.json"),
+        == sha256_file(evidence / manifest_name)
+        and supermanifest.get("evidence_anchors_sha256")
+        == sha256_file(evidence / anchors_name),
         None,
     )
 
@@ -402,7 +465,7 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
     )
     quarantine = load("d030_d034_quarantine.json")
     quarantine_problems = []
-    if quarantine.get("schema_version") != "d030-d034-quarantine-v1":
+    if quarantine.get("schema_version") != "d030-d034-quarantine-v2":
         quarantine_problems.append("schema_version")
     if not quarantine.get("binding_rule") or not quarantine.get("attestation"):
         quarantine_problems.append("missing binding rule or attestation")
@@ -418,6 +481,19 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
                 )
     if not quarantine.get("files"):
         quarantine_problems.append("empty inventory")
+    expected_inventory = quarantine_manifest()
+    expected_paths = {row["path"] for row in expected_inventory.get("files", [])}
+    actual_paths = {row.get("path") for row in quarantine.get("files", [])}
+    if actual_paths != expected_paths:
+        quarantine_problems.append(
+            {
+                "reason": "inventory path coverage mismatch",
+                "missing": sorted(expected_paths - actual_paths),
+                "unexpected": sorted(actual_paths - expected_paths),
+            }
+        )
+    if any(row.get("content_inspected") is not False for row in quarantine.get("files", [])):
+        quarantine_problems.append("content inspection flag is not false")
     check("quarantine_binding", not quarantine_problems, quarantine_problems)
     harness = load("preinference_harness.json")
     check(
@@ -454,7 +530,16 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
     conformance_missing_proof = []
     for case in conformance_doc.get("cases", []):
         if "expected_overlap" in case:
-            if case.get("pass") is not True or case.get("audit_reference_agrees") is not True:
+            audit_overlap = audit_beneficiary_overlap(
+                case.get("overlap_left", ""), case.get("overlap_right", "")
+            )
+            if (
+                case.get("pass") is not True
+                or case.get("observed_overlap") != case.get("expected_overlap")
+                or case.get("audit_observed_overlap") != audit_overlap
+                or audit_overlap != case.get("expected_overlap")
+                or case.get("audit_reference_agrees") is not True
+            ):
                 conformance_mismatches.append(case.get("id"))
             continue
         parsed = audit_strict_parse_completion(case.get("text", ""))
@@ -515,6 +600,35 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         None,
     )
     train, _by_seed, tasks = hidden_suites()
+    independent_integrity = suite_integrity(train, tasks)
+    integrity_failures = []
+    if (
+        independent_integrity.get("eval_state_sha256") != EVAL_SUITE_SHA256
+        or independent_integrity.get("train_state_sha256") != TRAIN_SUITE_SHA256
+    ):
+        integrity_failures.append("fixed suite hash mismatch")
+    for key in (
+        "train_eval_state_signature_overlap",
+        "train_eval_prompt_hash_overlap",
+        "train_eval_case_reference_overlap",
+    ):
+        if independent_integrity.get(key) != 0:
+            integrity_failures.append(f"{key} is nonzero")
+    for key in (
+        "unique_eval_case_references",
+        "unique_eval_state_signatures",
+        "unique_eval_prompt_hashes",
+        "unique_eval_witness_multiset_signatures",
+    ):
+        if independent_integrity.get(key) != EVAL_TASKS:
+            integrity_failures.append(f"{key} is not {EVAL_TASKS}")
+    if independent_integrity.get("explicit_answer_key_tasks") != 0:
+        integrity_failures.append("explicit answer-key material count is nonzero")
+    check(
+        "fixed_suite_integrity_independent_gates",
+        not integrity_failures and controls.get("integrity") == independent_integrity,
+        {"failures": integrity_failures, "independent": independent_integrity},
+    )
     expected_rows, mapping = generation_manifest_rows(tasks)
     check("generation_input_regenerates", rows == expected_rows, None)
     comparator_agreement = {}
@@ -565,19 +679,69 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
 
     cache_pre = load("cache_prestate.json")
     check("cache_prestate", cache_pre.get("pass") is True, cache_pre)
+
+    predownload = load("predownload_environment.json")
+    weight_verification = load("preuse_weights_verification.json")
+    postdownload = load("download_poststate.json")
+    provenance_problems = []
+    if predownload.get("gate_pass") is not True:
+        provenance_problems.append("predownload gate did not pass")
+    if predownload.get("paid_api_usd") != 0.0 or predownload.get("gpu_seconds") != 0.0:
+        provenance_problems.append("predownload paid/GPU cost is not zero")
+    expected_identity = {
+        "repository": MODEL_REPOSITORY,
+        "revision": MODEL_REVISION,
+        "file": MODEL_FILE,
+        "exact_resolve_url": MODEL_URL,
+        "sha256": MODEL_SHA256,
+        "bytes": MODEL_BYTES,
+    }
+    for key, expected in expected_identity.items():
+        if weight_verification.get(key) != expected:
+            provenance_problems.append(f"weight {key} mismatch")
+    if (
+        weight_verification.get("exists") is not True
+        or weight_verification.get("sha256_matches") is not True
+        or weight_verification.get("bytes_match") is not True
+    ):
+        provenance_problems.append("weight existence/hash/bytes verification did not pass")
+    license_doc = weight_verification.get("license", {})
+    if license_doc.get("spdx_id_as_published_with_repository") != MODEL_LICENSE:
+        provenance_problems.append("license identity mismatch")
+    if "verification_boundary" not in license_doc:
+        provenance_problems.append("license verification boundary absent")
+    if (
+        postdownload.get("post_state_gate_pass") is not True
+        or postdownload.get("weight_sha256") != MODEL_SHA256
+        or postdownload.get("weight_bytes") != MODEL_BYTES
+    ):
+        provenance_problems.append("post-weights state gate/hash/bytes did not pass")
+    check(
+        "weights_provenance_and_license_record",
+        not provenance_problems,
+        {
+            "problems": provenance_problems,
+            "boundary": (
+                "validator checks the direct pre-use verification record exactly; "
+                "fixture-scale mock validation does not substitute a fake weight hash"
+            ),
+        },
+    )
+
     context = load("preflight_context.json")
     check(
         "context_contract",
         context.get("contract_witnesses", {}).get("pass") is True
-        and context.get("context", {}).get("failing_tasks") == 0,
+        and context.get("context", {}).get("failing_tasks") == 0
+        and context.get("server_address_space_rlimit_child_proof", {}).get("pass") is True,
         {
             "witness": context.get("contract_witnesses"),
             "failing_tasks": context.get("context", {}).get("failing_tasks"),
         },
     )
 
-    status = load("run_status.json")
-    summary = load("summary.json")
+    status = load(status_name)
+    summary = load(summary_name)
     cost = summary.get("cost", {})
     cost_categories = {
         "download",
@@ -615,7 +779,10 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
             if row.get("tokens") != 0 or row.get("bytes") != 0:
                 cost_problems.append(f"{category} token/byte placeholder is not zero")
     check("summary_cost_block_structure", not cost_problems, cost_problems)
-    feasibility = conservative_feasibility()
+    measured_max_prompt_tokens = int(
+        context.get("context", {}).get("max_prompt_tokens") or PROMPT_TOKEN_CEILING
+    )
+    feasibility = conservative_feasibility(measured_max_prompt_tokens)
     if fallback:
         check(
             "fallback_label",
@@ -624,13 +791,45 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
             and summary.get("accuracy_scored") is False,
             status,
         )
+        recorded_feasibility = load("run_manifest.json").get("conservative_feasibility", {})
+        feasibility_matches = all(
+            recorded_feasibility.get(key) == feasibility[key]
+            for key in (
+                "max_prompt_tokens",
+                "completion_tokens_per_request",
+                "requests",
+                "point_estimate_cpu_seconds",
+                "point_estimate_wall_seconds",
+                "conservative_generation_cpu_seconds",
+                "conservative_generation_wall_seconds",
+                "generation_cpu_cap_seconds",
+                "generation_wall_cap_seconds",
+                "go",
+            )
+        )
         check(
             "feasibility_accounting",
-            load("run_manifest.json")
-            .get("conservative_feasibility", {})
-            .get("conservative_generation_cpu_seconds")
-            == feasibility["conservative_generation_cpu_seconds"],
-            feasibility,
+            feasibility_matches,
+            {
+                "recorded": {
+                    key: recorded_feasibility.get(key)
+                    for key in (
+                        "max_prompt_tokens",
+                        "conservative_generation_cpu_seconds",
+                        "conservative_generation_wall_seconds",
+                        "go",
+                    )
+                },
+                "recomputed": {
+                    key: feasibility[key]
+                    for key in (
+                        "max_prompt_tokens",
+                        "conservative_generation_cpu_seconds",
+                        "conservative_generation_wall_seconds",
+                        "go",
+                    )
+                },
+            },
         )
         fallback_cost_pass = all(
             cost.get(category, {}).get(field) == 0.0 or cost.get(category, {}).get(field) == 0
@@ -663,7 +862,7 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
                 ok, detail = verify_chain(chain_rows)
             chain_results[name] = {"pass": ok, "head_or_error": detail}
         check("hash_chains", all(row["pass"] for row in chain_results.values()), chain_results)
-        anchors = load("evidence_anchors.json")
+        anchors = load(anchors_name)
         check(
             "anchor_chain_heads",
             anchors.get("freeze_object_sha256") == sha256_file(evidence / "protocol_freeze.json")
@@ -927,7 +1126,7 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         )
 
         generation_accounting_problems = []
-        generation_ops = load("operations_effort.json").get("generation", {})
+        generation_ops = load(operations_name).get("generation", {})
         if generation_ops.get("cpu_seconds") != status.get(
             "generation_cpu_seconds_including_model_load_idle_and_client"
         ):
@@ -1030,7 +1229,7 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
     validation_wall = time.perf_counter() - wall0
     validation_cpu = time.process_time() - cpu0
     try:
-        operations = load("operations_effort.json")
+        operations = load(operations_name)
         measurement_t0 = float(operations["measurement_t0_unix"])
         prior_cpu = float(operations.get("download", {}).get("cpu_seconds") or 0.0) + float(
             operations.get("preflight_cpu_seconds") or 0.0
@@ -1051,8 +1250,8 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
             "absolute_measurement_wall_seconds": absolute_wall_now,
         }
         caps_pass = (
-            validation_wall <= 900.0
-            and validation_cpu <= 900.0
+            validation_wall <= VALIDATION_WALL_CPU_CAP_SECONDS
+            and validation_cpu <= VALIDATION_WALL_CPU_CAP_SECONDS
             and prior_cpu + validation_cpu <= AGGREGATE_CPU_CAP_SECONDS
             and absolute_wall_now <= ABSOLUTE_WALL_CAP_SECONDS
         )
@@ -1062,7 +1261,7 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
     check("validation_and_aggregate_resource_caps", caps_pass, cap_detail)
 
     passed = all(row["pass"] for row in checks.values())
-    evidence_superhash = sha256_file(evidence / "artifact_supermanifest.json")
+    evidence_superhash = sha256_file(evidence / supermanifest_name)
     report = {
         "schema_version": "hsr-micro-validation-report-v1",
         "pass": passed,
