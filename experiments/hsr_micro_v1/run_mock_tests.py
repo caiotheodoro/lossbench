@@ -74,6 +74,7 @@ def main() -> None:
                 "malformed strict JSON incorrectly scored correct",
                 "completion missing confidence incorrectly schema-validated",
                 "altered artifact manifest hash",
+                "artifact manifest missing required coverage",
                 "synthetic repeat-slot/order forgery",
                 "wrong health rows",
                 "false endpoints/calibration/severity/repeat audit/summary fields",

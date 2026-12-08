@@ -34,6 +34,7 @@ from lossbench.vnext.hsr_micro import (  # noqa: E402
     ABSOLUTE_WALL_CAP_SECONDS,
     AGGREGATE_CPU_CAP_SECONDS,
     CONTROL_NAMES,
+    DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
     EVAL_SUITE_SHA256,
     EVAL_TASKS,
     EVIDENCE_EXCLUDING_ENVIRONMENT_CAP_BYTES,
@@ -428,6 +429,21 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
         ):
             manifest_bad.append(name)
     check("artifact_manifest_hashes", not manifest_bad, manifest_bad)
+    if fallback:
+        expected_manifest_paths = set(required) - {manifest_name, supermanifest_name}
+    else:
+        expected_manifest_paths = set(required) - {
+            "artifact_manifest.json",
+            "artifact_supermanifest.json",
+        }
+    check(
+        "artifact_manifest_coverage_exact",
+        set(entries) == expected_manifest_paths,
+        {
+            "missing_from_manifest": sorted(expected_manifest_paths - set(entries)),
+            "unexpected_in_manifest": sorted(set(entries) - expected_manifest_paths),
+        },
+    )
     role_problems = [
         row["path"]
         for row in manifest.get("files", [])
@@ -725,6 +741,19 @@ def validate(evidence: Path, out: Path) -> dict[str, Any]:
                 "validator checks the direct pre-use verification record exactly; "
                 "fixture-scale mock validation does not substitute a fake weight hash"
             ),
+        },
+    )
+
+    post_preflight = load("post_preflight_environment.json")
+    check(
+        "post_preflight_disk_gate",
+        post_preflight.get("disk_free_after_weights_preflight_gate_pass") is True
+        and float(post_preflight.get("disk_free_bytes") or 0)
+        >= DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES
+        and post_preflight.get("generation_started") is False,
+        {
+            "disk_free_bytes": post_preflight.get("disk_free_bytes"),
+            "cap_bytes": DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
         },
     )
 

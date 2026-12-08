@@ -950,6 +950,11 @@ def main() -> None:
         "disk_free_bytes": disk.free,
         "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
     }
+    post_preflight_disk_free = shutil.disk_usage(ROOT).free
+    post_preflight_memory_available = memory_available()
+    if failure is None and post_preflight_disk_free < DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES:
+        failure = "post-preflight disk free gate failed"
+        label = "INFEASIBLE_ENVIRONMENT"
     if time.perf_counter() - wall0 > PREFLIGHT_WALL_CAP_SECONDS:
         failure = "preflight wall cap exceeded"
         label = "INFEASIBLE_ENVIRONMENT"
@@ -1048,8 +1053,11 @@ def main() -> None:
         {
             "schema_version": "hsr-micro-post-preflight-environment-v1",
             "created_at": utc_now(),
-            "disk_free_bytes": shutil.disk_usage(ROOT).free,
-            "memory_available_bytes": memory_available(),
+            "disk_free_bytes": post_preflight_disk_free,
+            "disk_free_after_weights_preflight_gate_bytes": DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+            "disk_free_after_weights_preflight_gate_pass": post_preflight_disk_free
+            >= DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+            "memory_available_bytes": post_preflight_memory_available,
             "loadavg_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
             "generation_started": False,
             "cache_path_exists_at_poststate": cache_path.exists(),

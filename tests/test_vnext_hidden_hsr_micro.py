@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO / "src"))
 from experiments.hsr_micro_v1.close_costs import close_costs  # noqa: E402
 from experiments.hsr_micro_v1.generate_hsr import (  # noqa: E402
     process_tree_cpu_seconds,
+    process_tree_rss_bytes,
     terminate_and_capture_final_cpu,
 )
 from experiments.hsr_micro_v1.preflight_hsr import (  # noqa: E402
@@ -32,6 +33,7 @@ from experiments.hsr_micro_v1.score_hsr import score  # noqa: E402
 from experiments.hsr_micro_v1.validate_hsr import validate  # noqa: E402
 from lossbench.vnext.hsr_micro import (  # noqa: E402
     ABSOLUTE_WALL_CAP_SECONDS,
+    DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
     DOWNLOAD_WALL_CAP_SECONDS,
     EVAL_TASKS,
     EXPECTED_COMPARATOR_COUNTS,
@@ -224,6 +226,12 @@ def test_resource_cap_arithmetic_and_enforcement_constant_use():
     assert "conservative_feasibility(measured_max_prompt_tokens)" in preflight_source
     validator_source = (REPO / "experiments/hsr_micro_v1/validate_hsr.py").read_text()
     assert "conservative_feasibility(measured_max_prompt_tokens)" in validator_source
+    assert "post_preflight_disk_gate" in validator_source
+    assert "post-preflight disk free gate failed" in preflight_source
+    generation_source = (REPO / "experiments/hsr_micro_v1/generate_hsr.py").read_text()
+    assert "MEASUREMENT_TREE_RSS_TRIPWIRE_BYTES" in generation_source
+    assert "RSS_POLL_INTERVAL_SECONDS" in generation_source
+    assert "process_tree_rss_bytes" in generation_source
     for name in ("seal_hsr.py", "seal_validation.py", "close_costs.py"):
         source = (REPO / "experiments/hsr_micro_v1" / name).read_text()
         assert "FINAL_SEALING_WALL_CPU_CAP_SECONDS" in source
@@ -380,7 +388,14 @@ def _base_files(evidence: Path, preflight_label: str) -> None:
             "weight_bytes": MODEL_BYTES,
         },
     )
-    _write(evidence / "post_preflight_environment.json", {"generation_started": False})
+    _write(
+        evidence / "post_preflight_environment.json",
+        {
+            "generation_started": False,
+            "disk_free_bytes": DISK_FREE_AFTER_WEIGHTS_PREFLIGHT_BYTES,
+            "disk_free_after_weights_preflight_gate_pass": True,
+        },
+    )
     _write(
         evidence / "preflight_context.json",
         {
@@ -963,6 +978,7 @@ def test_server_final_cpu_is_captured_before_reap():
     try:
         time.sleep(0.05)
         before = process_tree_cpu_seconds(proc.pid)
+        assert process_tree_rss_bytes(proc.pid) > 0
         final = terminate_and_capture_final_cpu(proc, timeout=5)
         assert before > 0
         assert final >= before
@@ -1079,6 +1095,21 @@ def test_validator_mutation_gates_fail_closed(tmp_path):
 
     target = copy_artifact("altered_manifest_hash")
     (target / "evidence" / "artifact_manifest.json").write_text('{"files":[]}\n')
+    assert verdict(target) is False
+
+    target = copy_artifact("manifest_missing_required_coverage")
+    manifest = json.loads((target / "evidence" / "artifact_manifest.json").read_text())
+    manifest["files"] = [
+        row for row in manifest["files"] if row["path"] != "completions_eval.jsonl"
+    ]
+    _write(target / "evidence" / "artifact_manifest.json", manifest)
+    _write(
+        target / "evidence" / "artifact_supermanifest.json",
+        {
+            "artifact_manifest_sha256": sha256_file(target / "evidence" / "artifact_manifest.json"),
+            "evidence_anchors_sha256": sha256_file(target / "evidence" / "evidence_anchors.json"),
+        },
+    )
     assert verdict(target) is False
 
     # Semantic forgeries are given valid recomputed chains/manifests so the
