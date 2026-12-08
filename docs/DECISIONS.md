@@ -1561,3 +1561,17 @@ Written after round-37 adversarial review exposed that finance-v1 used a static 
 4. Forward benchmark versions must separate `event_class_severity` from `loss_severity`. `loss_severity` is the only input to `K(severity)` and must be frozen before outcomes are inspected. Where a cost profile is intended to price contextual business exposure, exposure-style tasks must derive `loss_severity` from state rather than from a static exception-class label. This forward design rule does not re-label finance-v1.
 
 **Reversal.** None for frozen finance-v1 or its H1 outcome. A future benchmark may adopt a different explicit loss-severity mapping only before outcome inspection and must version the suite, artifact, and claim language accordingly. Any attempt to cite the exposure-aligned sensitivity as confirmatory H1 evidence is outside this decision.
+
+## D038 (2026-12-09): HSR-micro v1 frozen protocol; pre-inference freeze before any benchmark inference
+
+Written at the pre-inference freeze of the HSR-micro amended protocol (`docs/HSR-MICRO-V1.md`). This entry changes no seed, task byte, stored completion, cost profile, frozen artifact byte, D030 artifact byte, or D034 artifact byte. No benchmark inference has been run under HSR-micro.
+
+**Decisions.**
+
+1. The HSR-micro protocol is frozen before inference. The freeze commit SHA is recorded in an external `protocol_freeze.json` object outside the measurement tree; that object is a procedural anchor copy, not an independent immutable authority. After freeze, changes to the protocol are new dated decision entries and the measurement must label any deviation.
+2. The estimand is strict printed-rule machine-contract execution on a narrow fixed synthetic artifact — finite fixed-artifact only, seeds are strata not replication. It is not general hidden-state reasoning and must not be cited as such.
+3. The disclosed structural absence stands: the artifact contains zero multi-amendment chains, settlement-consensus failures, competing valid amendments, amendment-order conflicts, and adversarial beneficiary/reference alphabet tasks. This is disclosed in the protocol, the scorer's construct limitations, and any report.
+4. Positive-outcome gates are conjunctive: strict correct count >= 126/180, strict schema valid >= 162/180, worst scenario family >= 1/18 correct, and separation from non-oracle comparators only. `evidence_oracle` is circular as truth validation. Validation failure maps to exactly `VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`.
+5. Cost feasibility uses exactly one basis: separate prefill/decode CPU and wall coefficients from the recorded low-thread probe session, with disclosed heavy-tail uncertainty. CPU admission reserve is timeout*n_threads plus client allowance (1,260 CPU-s). The power analysis is retained as a planning artifact only and is not evidentiary.
+
+**Reversal.** None retroactively. A future amendment requires a new dated entry before any outcome inspection affected by the amendment.
