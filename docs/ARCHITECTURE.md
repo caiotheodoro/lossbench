@@ -67,9 +67,10 @@ sourced `CostProfile`. The severity band is therefore a construct, not a
 cosmetic label: frozen finance-v1 loss uses stored `task.severity`; settlement
 also has a state-derived `exposure_class`; and the cost profiles apply no
 additional exposure or amount multiplier. The exact distinction, generated
-mismatch evidence, and forward `loss_severity` rule are in `docs/SEVERITY.md`
-and D037. Every decision has calibrated risk
-`p̂` and total cost:
+mismatch evidence, the forward rule rationale, and D037 are in
+`docs/SEVERITY.md`; the exact frozen forward schema is
+`docs/LOSS-SEVERITY-V1.md` / `src/lossbench/severity_v1.py` under D042. Every
+decision has calibrated risk `p̂` and total cost:
 
 ```
 TotalLoss(π, τ) = Σ_t [ K(σ_t)·1[error at t]   (unreviewed errors only)
@@ -151,6 +152,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | Package | Module | Responsibility |
 |---|---|---|
 | `lossbench.schema` | `schema.py` | Contract registry: `DecisionEvent`, `Task`, `DecisionRequest/Response`, `CostProfile`, `PolicyBundle`, `Severity`, `DecisionKind` |
+| `lossbench.severity_v1` | `severity_v1.py` | Frozen `lossbench.loss-severity.v1` construct schema, exact forward mappings, and legacy-evidence provenance boundary |
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
 | `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry |

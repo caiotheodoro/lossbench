@@ -1624,3 +1624,15 @@ The executable artifact is `scripts/hsr_v13_terminal_power.py`; committed output
 **Evidence boundary.** HSR-micro and all prior evidence remain untouched and are cited, not overwritten or reinterpreted. No capability, incapacity, hidden-state reasoning, external-validity, or general comparator-sufficiency conclusion follows. Residual design defects are recorded only as implementation-readiness defects, not as an exhaustive correctness audit.
 
 **Reversal.** None retroactively. Any future HSR work requires a new pre-inference design and decision process; weakening the margin, comparator, or exact-triple scoring after seeing this arithmetic would be post hoc and is not authorized by this entry.
+
+## D042 (2026-12-08): frozen loss-severity schema v1; semantic correction only, no outcome inspection
+
+Written before any outcome inspection under a suite adopting `lossbench.loss-severity.v1` or `finance-v2.loss-severity.v1`. This entry changes no seed, task byte, stored completion, prompt, verifier, cost profile, H1 rule, frozen H1 evidence byte, D030 evidence byte, D034 evidence byte, HSR evidence byte, sensitivity-artifact byte, or terminal-evidence byte. It is a non-measurement semantic freeze, not a generation, inference, scoring, or relabelling run.
+
+**Decision.** `docs/LOSS-SEVERITY-V1.md` and `src/lossbench/severity_v1.py` freeze the explicit forward separation of `event_class_severity` from `loss_severity`. In future finance-v2 semantics, reconciliation and payment-repair loss severity are their exact frozen event-class mappings; settlement loss severity is the state-derived exposure band defined by the exact settlement rules in that document. Hidden-reconciliation/HSR severity remains descriptive unitless incorrect-mass weighting only and has no migration lane into financial `loss_severity`.
+
+**Migration/provenance boundary.** Existing finance-v1/H1 evidence remains conditioned on stored `task.severity` exactly as frozen. No legacy row is rewritten or retroactively assigned the v1 construct. A corrected suite must use new versioned task identities before outcome inspection. The seed-7 exposure-aligned sensitivity remains post hoc construct-fragility evidence: it reverses the frozen loss ordering under both H1 cost profiles, is not confirmatory H1 evidence, and is not hidden by this forward correction.
+
+**Regression requirement.** `tests/test_loss_severity_v1.py` pins the exact mappings, the settlement two-day boundary, the hidden-family no-migration rule, and the migration/provenance relationship to finance-v1/H1, D030, D034, HSR, and the reversal sensitivity. Any semantic change requires a new schema id and a dated decision entry before affected outcome inspection.
+
+**Reversal.** None retroactively. This entry does not rescue or overturn H1, D030, D034, HSR-micro, or HSR v1.3. A future suite may supersede the construct only through fresh pre-outcome versioning and evidence.
