@@ -1,0 +1,11 @@
+{
+  "bytes": 1117320736,
+  "bytes_match": true,
+  "created_at": "2026-12-08T00:44:52Z",
+  "download_performed": false,
+  "exists": true,
+  "path": "/home/ubuntu/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "schema_version": "hsr-micro-preuse-weights-verification-v1",
+  "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "sha256_matches": true
+}
