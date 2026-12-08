@@ -1,8 +1,31 @@
-# LossBench
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.svg">
+    <img src="docs/assets/mark-light.svg" alt="" width="48" height="72" align="absmiddle">
+  </picture>
+  &nbsp;LossBench
+</h1>
 
-[![CI](https://github.com/caiotheodoro/lossbench/actions/workflows/ci.yml/badge.svg)](https://github.com/caiotheodoro/lossbench/actions/workflows/ci.yml)
+<p align="center"><strong>Expected-loss evaluation and control for agents that touch money.</strong></p>
 
-**Expected-loss evaluation and control for agents that touch money.**
+<p align="center">
+  <a href="https://github.com/caiotheodoro/lossbench/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/caiotheodoro/lossbench/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=111111" alt="CI workflow status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-666660?style=flat-square&amp;labelColor=111111" alt="license: Apache 2.0"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-666660?style=flat-square&amp;labelColor=111111" alt="python 3.11 or newer"></a>
+</p>
+
+<p align="center"><a href="#quick-start"><strong>Quick start</strong></a> · <a href="#results">Results</a> · <a href="#limits">Limits</a> · <a href="#architecture--docs">Docs</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+    <img src="docs/assets/hero-light.svg" alt="Six rectangles of equal area on one baseline, from tall and narrow (rare, severe) to short and wide (frequent, mild). The same expected loss in six shapes." width="880">
+  </picture>
+</p>
+
+Expected loss is the probability of an error times the cost of its severity.
+A rare, severe error and a frequent, mild one can carry the same expected loss.
+A pass rate counts each of them as one error.
 
 Accuracy and token cost are the wrong objectives for production agents. The
 useful objective is expected operational loss: severity-weighted, calibrated,
@@ -17,126 +40,43 @@ plane that acts on it — with the same trajectory contracts on both sides.
   Library, CLI, HTTP service, LangGraph middleware, and DeepSeek Harness
   plugin bridge, all over an append-only, hash-chained audit ledger.
 
-```
-LossBench Control exposes five integration surfaces:
-  CLI        lossbench costs/decide/metrics/simulate/version
-  Library    from lossbench import PolicyEngine, LossGuardMiddleware
-  OTel/proxy OpenAI-compatible capture, zero code change
-  Service    POST /v1/decide (development only: no authentication)
-  Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
-```
+> [!WARNING]
+> Not for production use. The HTTP service has no authentication and trusts
+> the tenant id in the request, the ledger detects a naive edit but not a
+> truncation or a full rewrite, and nothing is redacted. See
+> [SECURITY.md](SECURITY.md).
 
-Not for production use. The HTTP service has no authentication and trusts
-the tenant id in the request, the ledger detects a naive edit but not a
-truncation or a full rewrite, and nothing is redacted. See
-[SECURITY.md](SECURITY.md).
+## Results
 
-## Install
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-pass-rate-dark.svg">
+    <img src="docs/assets/fig-pass-rate-light.svg" alt="Bar chart of pass rate on the seed-7 suite for two local models and three arms that call no model. The figures are the ones in the table below." width="720">
+  </picture>
+</p>
 
-```sh
-make install          # uv sync + env fixes (see Makefile)
-make validate         # ruff + the full test suite
-```
+Pass rate on the seed-7 suite, single shot, one generation per task. Every number is read from
+`artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json` by `python3 scripts/make_readme_figure.py`.
 
-## Quick start
+| Arm | Calls a model | Pass | Reconciliation loss | Principal-risk loss |
+|---|---|---|---|---|
+| rule oracle | no | 1.0000 | 0.0 | 0.0 |
+| cheap lookup | no | 0.7350 | 3,277.6 | 303,393.0 |
+| phi-4-mini | yes | 0.6890 | 2,890.8 | 245,544.0 |
+| qwen2.5-7b | yes | 0.6467 | 3,465.4 | 303,397.0 |
+| modal constant | no | 0.2477 | 23,474.8 | 31,617,079.0 |
 
-```python
-from lossbench.generate import generate_suite
-from lossbench.costs.registry import load_cost_profile
-from lossbench.schema import PolicyBundle, DecisionRequest
-from lossbench.policy import PolicyEngine
+The lookup table has no parameters and passes more tasks than either model. Of the
+two models, the more accurate one also has the lower loss under both cost profiles,
+so the pre-registered verdict is **`not_observed`**. The loss ranking did not diverge
+from the accuracy ranking.
 
-tasks = generate_suite("reconciliation", seed=7, n_tasks=500)  # deterministic
-profile = load_cost_profile("principal_risk")
-policy = PolicyBundle(id="p1", cost_model_id="principal_risk", escalation_threshold=0.6)
-engine = PolicyEngine(policy, profile)
+`rule oracle` applies the published domain rules to the prompt and is the ceiling.
+`modal constant` never reads the input and is the chance floor. `cheap lookup` is the
+validity annex's comparator and not a reference arm of the run.
 
-decision = engine.decide(DecisionRequest(
-    tenant_id="acme-bank",
-    task_type="reconciliation",
-    proposed_action={"tool": "post_settlement"},
-    risk_features={"calibrated_p": 0.91},
-    available_models=["reconforge-1.7b", "qwen3.8-27b"],
-    policy_ref="p1",
-))
-# decision: ESCALATE, requires_human=True
-```
-
-## CLI
-
-```sh
-lossbench version
-lossbench costs list
-lossbench metrics check < results.jsonl          # loss + ECE summary
-lossbench decide --request req.json --policy pol.yaml --cost-model reconciliation
-lossbench simulate --trace traces.jsonl --policy pol.yaml --cost-model reconciliation
-#   {"before": 50.0, "after": 5.0, "review_load_before": 0.0, "review_load_after": 0.5}
-```
-
-## The flagship demo
-
-**"Re-run last month under a different risk policy."**
-
-1. Every decision lands in the audit ledger as a `DecisionEvent`
-   (model, prompt hash, calibrated risk, expected loss, policy revision, cost).
-2. `ReplayLab.simulate(events, policy, new_threshold)` re-decides the whole
-   workload deterministically — zero LLM calls.
-3. Read the counterfactual: total loss, review load, per-case diffs with
-   evidence bundles.
-
-```python
-from lossbench.ledger import AuditLedger
-from lossbench.replay import ReplayLab
-from lossbench.costs.registry import load_cost_profile
-
-ledger = AuditLedger("workload.duckdb")
-lab = ReplayLab(load_cost_profile("reconciliation"))
-outcome = lab.simulate_with_ledger(ledger, policy, new_threshold=0.4)
-print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
-```
-
-## Artifacts
-
-Each `scripts/full_run.py` invocation writes a self-contained evidence tree to
-`artifacts/<run_id>/` (`run_id` = date + runner + seed + max_steps): its own
-`leaderboard.json` (models plus a `floors` block), `intervals.json` (paired
-task-bootstrap intervals for every pair of arms under every cost profile;
-Holm-adjusted within two families fixed by arm role, with the resample count
-scaled to the family so the `separated` flag stays reachable at any roster
-size, and `null` where a comparison is not a measurement), `report.md`, `contamination_certificate.json`, `model_cards/`
-and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
-`uv.lock` hash; for a real run also the endpoint, sampling parameters,
-prices, spend and provider-reported model ids, with every completion kept in
-`completions.jsonl`). The run also writes a `workload.duckdb` ledger next to them;
-it is gitignored and not part of the committed evidence. Stub runs carry an
-unmissable banner in every file.
-
-Every run, with or without an API key, scores three key-free reference arms on
-the same suite: `modal_constant` and `blind_enumerator` (never read the input:
-the chance floor) and `rule_oracle` (applies the published domain rules to the
-prompt: the ceiling). A model number is only meaningful between them.
-
-The scored configuration is **single-shot** (`--max-steps 1`, the default).
-Corrective retries tell the arm its last answer failed the verifier; an arm
-that never reads the input passes 25% of the seed-7 suite in one step and 92%
-in eight (`tests/test_benchmark_validity.py`). A run with `--max-steps > 1` is
-labelled retry-assisted and reports no pass@1.
-
-`make artifact-check` reruns the committed stub artifact's configuration and
-re-scores the committed real-run completions; it fails if the output differs
-or if a recorded git revision is not an ancestor of HEAD. No results tag
-exists yet. What is and is not measured is listed in `docs/CLAIMS.md`.
-
-## Architecture & docs
-
-| Doc | Contents |
-|---|---|
-| `docs/ARCHITECTURE.md` | System diagrams (Mermaid), data flows, module map, contracts, deployment modes |
-| `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
-| `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
-| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
-| `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
-| `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
+Not measured: any stronger model, or a second suite seed. The full status of the
+claim follows.
 
 ## The core claim (tested once on two local models; not observed)
 
@@ -163,6 +103,17 @@ it is not new inference, not a new H1 verdict, and not evidence that H1 is true.
 A constructed positive control shows the instrument detects a rank flip when
 one is built in (`tests/test_bootstrap.py`). See `docs/SEVERITY.md`,
 `docs/CLAIMS.md` and `docs/DECISIONS.md` D016/D037.
+
+### After the measurement
+
+| Run | Outcome | Not evidence of |
+|---|---|---|
+| Hidden-state v0 floor, control only (D017, C18) | All four registered gates pass on 600 fixed synthetic tasks with zero model calls. The strongest trivial control passes 0.2867. | H1 |
+| First model pilot of that extension (D030, C19) | **`INCOMPLETE_NO_MODEL_EVIDENCE`**. The CPU-generation stop fired after 402 of 600 first evaluation rows. No accuracy scorer ran. | model capability, H1 |
+| Amended successor (D034, C20) | **`INFEASIBLE_ENVIRONMENT`**. The screen requires 110,149.48775 generation CPU-seconds against the 100,800-second hard cap, so no generation call was authorized. | model capability, H1, a validated harness |
+
+<details>
+<summary>The three outcomes in full</summary>
 
 That lookup-table defeat is now being made interpretable rather than hidden:
 D017 registered a bounded hidden-state v0 extension with noisy witness
@@ -215,6 +166,142 @@ pending a future freeze, not a D034 amendment or measurement. No model capabilit
 or incapacity result, comparator separation, H1 evidence, or external-validity
 evidence exists. See C20 in `docs/CLAIMS.md` and
 `experiments/vnext_hidden_v1/README.md`.
+
+</details>
+
+## Install
+
+```sh
+make install          # uv sync + env fixes (see Makefile)
+make validate         # ruff + the full test suite
+```
+
+## Quick start
+
+```python
+from lossbench.generate import generate_suite
+from lossbench.costs.registry import load_cost_profile
+from lossbench.schema import PolicyBundle, DecisionRequest
+from lossbench.policy import PolicyEngine
+
+tasks = generate_suite("reconciliation", seed=7, n_tasks=500)  # deterministic
+profile = load_cost_profile("principal_risk")
+policy = PolicyBundle(id="p1", cost_model_id="principal_risk", escalation_threshold=0.6)
+engine = PolicyEngine(policy, profile)
+
+decision = engine.decide(DecisionRequest(
+    tenant_id="acme-bank",
+    task_type="reconciliation",
+    proposed_action={"tool": "post_settlement"},
+    risk_features={"calibrated_p": 0.91},
+    available_models=["reconforge-1.7b", "qwen3.8-27b"],
+    policy_ref="p1",
+))
+# decision: ESCALATE, requires_human=True
+```
+
+## CLI
+
+```sh
+lossbench version
+lossbench costs list
+lossbench metrics check < results.jsonl          # loss + ECE summary
+lossbench decide --request req.json --policy pol.yaml --cost-model reconciliation
+lossbench simulate --trace traces.jsonl --policy pol.yaml --cost-model reconciliation
+#   {"before": 50.0, "after": 5.0, "review_load_before": 0.0, "review_load_after": 0.5}
+```
+
+```
+LossBench Control exposes five integration surfaces:
+  CLI        lossbench costs/decide/metrics/simulate/version
+  Library    from lossbench import PolicyEngine, LossGuardMiddleware
+  OTel/proxy OpenAI-compatible capture, zero code change
+  Service    POST /v1/decide (development only: no authentication)
+  Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
+```
+
+## The flagship demo
+
+**"Re-run last month under a different risk policy."**
+
+1. Every decision lands in the audit ledger as a `DecisionEvent`
+   (model, prompt hash, calibrated risk, expected loss, policy revision, cost).
+2. `ReplayLab.simulate(events, policy, new_threshold)` re-decides the whole
+   workload deterministically — zero LLM calls.
+3. Read the counterfactual: total loss, review load, per-case diffs with
+   evidence bundles.
+
+```python
+from lossbench.ledger import AuditLedger
+from lossbench.replay import ReplayLab
+from lossbench.costs.registry import load_cost_profile
+
+ledger = AuditLedger("workload.duckdb")
+lab = ReplayLab(load_cost_profile("reconciliation"))
+outcome = lab.simulate_with_ledger(ledger, policy, new_threshold=0.4)
+print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
+```
+
+## Limits
+
+- One real-model measurement: two small quantised local open-weight models, one suite
+  seed, one generation per task. It says nothing about stronger models.
+- The tasks are synthetic, generated from a seed.
+- The negative verdict depends on the stored `task.severity` labels. A post hoc
+  re-score with exposure-aligned severity reverses the pair's loss ordering. That is
+  construct fragility, not H1 evidence (`docs/SEVERITY.md`).
+- No hidden-state model result exists. The pilot is incomplete and the successor was
+  infeasible under its CPU cap.
+- No results tag exists yet. `docs/CLAIMS.md` lists what is and is not measured.
+- The control plane is not for production use. See [SECURITY.md](SECURITY.md).
+
+## Artifacts
+
+<details>
+<summary>What a run writes, the reference arms and the artifact check</summary>
+
+Each `scripts/full_run.py` invocation writes a self-contained evidence tree to
+`artifacts/<run_id>/` (`run_id` = date + runner + seed + max_steps): its own
+`leaderboard.json` (models plus a `floors` block), `intervals.json` (paired
+task-bootstrap intervals for every pair of arms under every cost profile;
+Holm-adjusted within two families fixed by arm role, with the resample count
+scaled to the family so the `separated` flag stays reachable at any roster
+size, and `null` where a comparison is not a measurement), `report.md`, `contamination_certificate.json`, `model_cards/`
+and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
+`uv.lock` hash; for a real run also the endpoint, sampling parameters,
+prices, spend and provider-reported model ids, with every completion kept in
+`completions.jsonl`). The run also writes a `workload.duckdb` ledger next to them;
+it is gitignored and not part of the committed evidence. Stub runs carry an
+unmissable banner in every file.
+
+Every run, with or without an API key, scores three key-free reference arms on
+the same suite: `modal_constant` and `blind_enumerator` (never read the input:
+the chance floor) and `rule_oracle` (applies the published domain rules to the
+prompt: the ceiling). A model number is only meaningful between them.
+
+The scored configuration is **single-shot** (`--max-steps 1`, the default).
+Corrective retries tell the arm its last answer failed the verifier; an arm
+that never reads the input passes 25% of the seed-7 suite in one step and 92%
+in eight (`tests/test_benchmark_validity.py`). A run with `--max-steps > 1` is
+labelled retry-assisted and reports no pass@1.
+
+`make artifact-check` reruns the committed stub artifact's configuration and
+re-scores the committed real-run completions; it fails if the output differs
+or if a recorded git revision is not an ancestor of HEAD. No results tag
+exists yet. What is and is not measured is listed in `docs/CLAIMS.md`.
+
+</details>
+
+## Architecture & docs
+
+| Doc | Contents |
+|---|---|
+| `docs/ARCHITECTURE.md` | System diagrams (Mermaid), data flows, module map, contracts, deployment modes |
+| `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
+| `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
+| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
+| `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
+| `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
 
 ## License
 

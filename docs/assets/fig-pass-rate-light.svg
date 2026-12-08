@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 332" role="img" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Pass rate on the seed-7 suite, 3,000 tasks: rule oracle 1.0000; cheap lookup 0.7350; phi-4-mini 0.6890; qwen2.5-7b 0.6467; modal constant 0.2477</title>
+<text x="8" y="32" fill="#111111" font-size="23">Pass rate on the seed-7 suite, 3,000 tasks</text>
+<text x="8" y="64" fill="#666660" font-size="23">Muted bars call no model.</text>
+<text x="8" y="114" fill="#111111" font-size="23">rule oracle</text>
+<path fill="#666660" d="M196 96h570v22h-570z"/>
+<text x="776" y="114" fill="#666660" font-size="23">1.0000</text>
+<text x="8" y="160" fill="#111111" font-size="23">cheap lookup</text>
+<path fill="#666660" d="M196 142h419v22h-419z"/>
+<text x="625" y="160" fill="#666660" font-size="23">0.7350</text>
+<text x="8" y="206" fill="#111111" font-size="23">phi-4-mini</text>
+<path fill="#111111" d="M196 188h393v22h-393z"/>
+<text x="599" y="206" fill="#111111" font-size="23">0.6890</text>
+<text x="8" y="252" fill="#111111" font-size="23">qwen2.5-7b</text>
+<path fill="#111111" d="M196 234h369v22h-369z"/>
+<text x="575" y="252" fill="#111111" font-size="23">0.6467</text>
+<text x="8" y="298" fill="#111111" font-size="23">modal constant</text>
+<path fill="#666660" d="M196 280h141v22h-141z"/>
+<text x="347" y="298" fill="#666660" font-size="23">0.2477</text>
+</svg>
