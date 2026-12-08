@@ -1,0 +1,183 @@
+{
+  "artifact_type": "hsr_v13_terminal_power",
+  "charitable_power_check": {
+    "T": 168,
+    "binomial_planning_power_at_p_0_90": {
+      "decimal_17_significant_digits": "0.080414860652834606",
+      "decimal_exact_or_high_precision": "0.08041486065283460554425696633189927151686903885597681685757764074005110890408759045073611828340477557772774335136618199686880767516062080429692755192050034188391699255324913633782",
+      "n": 180,
+      "p": "9/10",
+      "rational_denominator": "50000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "rational_numerator": "4020743032641730277212848316594963575843451942798840842878882037002555445204379522536805914170238778886387167568309099843440383758031040214846377596025017094195849627662456816891",
+      "tail": "P[X>=168]"
+    },
+    "cmax": 150,
+    "construction": "discard the ordered-chain oracle equivalence entirely and count only the 150 rows in zero/one-valid-amendment families",
+    "monotonicity_note": "for fixed n=180 and p=0.90, P[X>=T] is nonincreasing in T; every T>=168 therefore has power no greater than the T=168 value",
+    "owner_power_rule_evaluation": {
+      "T_gt_150": true,
+      "power_lt_0_50": true,
+      "result": "STOP_UNDERPOWERED_BEFORE_INFERENCE"
+    },
+    "status": "not a rescue; a favorable lower-threshold stress case"
+  },
+  "consensus_latest_derivation": {
+    "comparator": "consensus_latest_amendment",
+    "consensus_preservation": {
+      "maximum_faulty_witnesses_per_event": 1,
+      "minimum_correct_identical_witnesses_after_one_fault": 2,
+      "minimum_identical_payloads_for_consensus": 2,
+      "ordinary_noise_preserves_consensus": true,
+      "witnesses_per_event": 3
+    },
+    "correct_rows_lower_bound": 165,
+    "correct_rows_lower_bound_reason": "the evidence oracle is the design's gold derivation algorithm, so equality with the oracle on a row implies exact-triple correctness on that row",
+    "correctness_rule": "exact equality of (verdict, applied_amendment, final_amount)",
+    "mixed_amount_date_chain": {
+      "equivalence_basis": "final_amount differs under exact-triple correctness",
+      "exact_state_equal": false,
+      "family": "mixed_amount_date_chain",
+      "final_amount_differs": true,
+      "latest_amount_expression": "initiation_amount",
+      "latest_effect": {
+        "applied": true,
+        "state": {
+          "value_date": "initiation_value_date + 5 calendar days"
+        }
+      },
+      "oracle_amount_expression": "initiation_amount + 13.37",
+      "oracle_effect": {
+        "applied": true,
+        "state": {
+          "amount": "initiation_amount + 13.37",
+          "value_date": "initiation_value_date + 5 calendar days"
+        }
+      },
+      "oracle_equivalent_rows": 0,
+      "reason": "the greatest-sequence valid amendment is the date amendment, so the amount amendment is never applied; because correctness is exact equality of (verdict, applied_amendment, final_amount), the final_amount field differs from gold on every row regardless of whether any verdict text coincides",
+      "rows": 15,
+      "valid_amendments": [
+        {
+          "absolute_payload_expression": "initiation_amount + 13.37",
+          "field": "amount",
+          "sequence": 3
+        },
+        {
+          "absolute_payload_expression": "initiation_value_date + 5 calendar days",
+          "field": "value_date",
+          "sequence": 6
+        }
+      ]
+    },
+    "oracle": "evidence_oracle / consensus_limited(..., mode=all)",
+    "oracle_assignment_rule": "state[amendment.field] = amendment.value",
+    "oracle_equivalent_rows_exact_under_stated_rules": 165,
+    "oracle_equivalent_rows_lower_bound": 165,
+    "ordered_amount_chain": {
+      "equivalence_basis": "exact same applied-effect state and applied flag",
+      "exact_state_equal": true,
+      "family": "ordered_amount_chain",
+      "final_amount_differs": false,
+      "latest_amount_expression": "initiation_amount + 45.08",
+      "latest_effect": {
+        "applied": true,
+        "state": {
+          "amount": "initiation_amount + 45.08"
+        }
+      },
+      "oracle_amount_expression": "initiation_amount + 45.08",
+      "oracle_effect": {
+        "applied": true,
+        "state": {
+          "amount": "initiation_amount + 45.08"
+        }
+      },
+      "oracle_equivalent_rows": 15,
+      "reason": "absolute assignment is last-write-wins per field, so applying all valid amount amendments and applying only the greatest-sequence valid amount amendment leave the same final amount; applied=true in both cases",
+      "rows": 15,
+      "valid_amendments": [
+        {
+          "absolute_payload_expression": "initiation_amount + 13.37",
+          "field": "amount",
+          "sequence": 3
+        },
+        {
+          "absolute_payload_expression": "initiation_amount + 45.08",
+          "field": "amount",
+          "sequence": 6
+        }
+      ]
+    },
+    "zero_or_one_valid_amendment_families": {
+      "families": [
+        "clean_no_amendment",
+        "amount_amendment_not_applied",
+        "amount_amendment_applied",
+        "beneficiary_amendment",
+        "date_amendment",
+        "single_witness_decoy",
+        "unsupported_initiation_conflict",
+        "unsupported_settlement_conflict",
+        "duplicate_booking",
+        "adversarial_beneficiary_boundary"
+      ],
+      "family_count": 10,
+      "oracle_equivalent_rows": 150,
+      "reason": "with zero valid amendments or one valid amendment, selecting all valid amendments and selecting only the greatest-sequence valid amendment are the same selection",
+      "rows": 150
+    }
+  },
+  "design_counts_and_rules": {
+    "baseline_threshold": 126,
+    "evaluation_rows": 180,
+    "families": 12,
+    "owner_power_rule": "if T > 150 and marginal power at p=0.90 is below 0.50, STOP_UNDERPOWERED_BEFORE_INFERENCE",
+    "positive_impossible_rule": "if T > 180, positive separation is impossible and inference is prohibited",
+    "rows_per_family": 15,
+    "separation_margin": 18,
+    "threshold_rule": "T = max(126, Cmax + 18)"
+  },
+  "measurement_run": false,
+  "nonclaims": [
+    "no model capability conclusion follows",
+    "no model incapacity conclusion follows",
+    "no hidden-state reasoning conclusion follows",
+    "no comparator-sufficiency conclusion follows beyond the explicitly represented named rule collision",
+    "no claim is made that the residual defect list is exhaustive or that the design is otherwise correct",
+    "no claim is made about HSR-micro outcomes beyond citation of their preserved no-evidence status",
+    "this artifact is not a measurement, not inference, and not authorization to implement or run HSR v1.3"
+  ],
+  "residual_design_defects_not_implementation_ready": [
+    "the engineered four-token above-boundary settlement beneficiary conflicts with, or at minimum exposes the undefined status of, the exactly-three-token beneficiary domain rule; those rows cannot be generated as written without a further design decision",
+    "corruption semantics for amount-only amendment payloads are unspecified",
+    "single_witness_decoy perfectly correlates present witness index and mutated field through the same j mod 3 cycle",
+    "noise witness selection is non-uniform: witness index 0 has frequency 18/52 versus 17/52 for the other indices among noise occurrences",
+    "the stated cross-arm prompt-uniqueness requirement conflicts with the design's same-prompt two-interface arm construction"
+  ],
+  "schema_version": "hsr-v13-terminal-power-v1",
+  "source_documents": {
+    "amended_design": "/home/ubuntu/repos/research-unit-campaign/quality940/round54/lossbench/amended-v13-design.md",
+    "preserved_hsr_micro_protocol": "docs/HSR-MICRO-V1.md",
+    "preserved_hsr_micro_validation": "experiments/hsr_micro_v1/validation/model_hsr_micro_v1_qwen15_r45_corrective/validation_report.json",
+    "round54_critique": "/home/ubuntu/repos/research-unit-campaign/quality940/round54/lossbench/amended-v13-critique.md"
+  },
+  "terminal_decision": {
+    "basis": [
+      "Cmax >= 165",
+      "T = max(126, Cmax + 18) >= 183",
+      "180 rows are the census maximum, so T > 180 makes positive separation impossible",
+      "even the charitable T=168 stress case has exact marginal planning power below 0.50 at p=0.90"
+    ],
+    "inference_prohibited": true,
+    "positive_separation_possible": false,
+    "terminal_label": "STOP_UNDERPOWERED_BEFORE_INFERENCE"
+  },
+  "threshold_result": {
+    "T_lower_bound": 183,
+    "T_minus_evaluation_rows_at_lower_bound": 3,
+    "algebra": "Cmax >= 165 => T = max(126, Cmax+18) >= max(126,183) = 183 > 180",
+    "cmax_lower_bound": 165,
+    "evaluation_rows": 180
+  },
+  "zero_inference": true
+}

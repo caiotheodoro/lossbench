@@ -1606,3 +1606,21 @@ Written before any benchmark inference under the corrected HSR-micro harness. Th
 **Status boundary.** Round-41 evidence remains byte-for-byte preserved as `INSTRUMENT_INVALID`. The nonterminal v1.1 preflight probe remains zero-inference executability evidence only. The v1.2 freeze supersedes the v1.1 harness for any future measurement but does not rewrite either prior artifact or claim a scientific outcome.
 
 **Reversal.** None retroactively. Any further change after the v1.2 freeze commit requires a new dated entry before any outcome inspection affected by that change and marks affected evidence post hoc.
+
+## D041 (2026-12-08): amended HSR v1.3 terminal analytic stop; zero inference
+
+Written before any HSR v1.3 implementation or inference. This entry changes no seed, task byte, stored completion, frozen HSR-micro byte, D030 byte, D034 byte, cost profile, comparator vector, validation bundle, or prior outcome. It adds a zero-inference analytic terminal artifact only.
+
+**Decision.** VM-local amended HSR v1.3 is terminally stopped as `STOP_UNDERPOWERED_BEFORE_INFERENCE`. The stop is arithmetic from the amended design's own represented counts and rules, not a model result:
+
+1. ten zero/one-valid-amendment families contribute 150 rows where latest-of-valid and all-of-valid are identical;
+2. all 15 `ordered_amount_chain` rows are oracle-equivalent under `consensus_latest_amendment` because absolute assignment makes the sequence-6 amount payload the final amount;
+3. all 15 `mixed_amount_date_chain` rows fail exact-triple correctness because the amount amendment is never applied;
+4. hence `consensus_latest_amendment` is correct on at least 165/180, `Cmax >= 165`, and `T = max(126, Cmax+18) >= 183 > 180`;
+5. even the charitable `T=168` stress case has exact marginal planning power about 0.08 at `p=0.90`, below the design's 0.50 owner-power floor.
+
+The executable artifact is `scripts/hsr_v13_terminal_power.py`; committed outputs are `derived-artifacts/hsr-v13-terminal/terminal_power.json` and `derived-artifacts/hsr-v13-terminal/terminal_power.md`; exact-head checks are `tests/test_hsr_v13_terminal_power.py`. The handoff note is `docs/HSR-V13-TERMINAL.md`.
+
+**Evidence boundary.** HSR-micro and all prior evidence remain untouched and are cited, not overwritten or reinterpreted. No capability, incapacity, hidden-state reasoning, external-validity, or general comparator-sufficiency conclusion follows. Residual design defects are recorded only as implementation-readiness defects, not as an exhaustive correctness audit.
+
+**Reversal.** None retroactively. Any future HSR work requires a new pre-inference design and decision process; weakening the margin, comparator, or exact-triple scoring after seeing this arithmetic would be post hoc and is not authorized by this entry.
