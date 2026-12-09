@@ -1,4 +1,4 @@
-.PHONY: validate lint test install determinism artifact-check severity-construct reproduce
+.PHONY: validate lint test install determinism artifact-check severity-construct reproduce stakes
 
 RUN := artifacts/2026-12-05T003713-openai_compat-seed7-steps1
 
@@ -50,5 +50,9 @@ reproduce: artifact-check
 	uv run python -c "import json,sys; a=json.load(open('$$t/h1_validity.json')); b=json.load(open('$(RUN)/h1_validity.json')); sys.exit(0 if a==b else 'h1_validity.json does not rebuild')"
 	uv run python scripts/make_readme_figure.py --check
 	uv run pytest -q tests/test_readme_numbers.py
+	uv run python scripts/stakes_usd.py --check
+
+stakes:
+	uv run python scripts/stakes_usd.py
 
 validate: lint test

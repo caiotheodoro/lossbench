@@ -108,6 +108,12 @@ def _reference_errors(arm: str, tasks: list[Task]) -> list[bool]:
     return errors
 
 
+def reference_errors(arm: str, tasks: list[Task]) -> list[bool]:
+    """Reference-arm errors on the supplied ordered tasks, with zero model calls."""
+
+    return _reference_errors(arm, tasks)
+
+
 def _arm_row(errors: list[bool], tasks: list[Task]) -> dict[str, Any]:
     severities = [t.severity for t in tasks]
     return {
@@ -169,14 +175,21 @@ def _verdict(
     }
 
 
-def annex(run_dir: Path) -> dict[str, Any]:
-    """The validity annex of one real run directory."""
-    config = json.loads((run_dir / "runconfig.json").read_text())
+def load_suite_tasks(config: Mapping[str, Any]) -> list[Task]:
+    """Regenerate the suite in the exact domain-concatenated order a run scored."""
+
     tasks: list[Task] = []
     for domain in DOMAINS:
         tasks += generate_suite(
-            domain, seed=config["seed"], n_tasks=config["n_tasks"] // len(DOMAINS)
+            domain, seed=int(config["seed"]), n_tasks=int(config["n_tasks"]) // len(DOMAINS)
         )
+    return tasks
+
+
+def annex(run_dir: Path) -> dict[str, Any]:
+    """The validity annex of one real run directory."""
+    config = json.loads((run_dir / "runconfig.json").read_text())
+    tasks = load_suite_tasks(config)
     by_id = {t.id: i for i, t in enumerate(tasks)}
     rows: dict[str, list[Mapping[str, Any] | None]] = {
         arm: [None] * len(tasks) for arm in config["model_ids"]

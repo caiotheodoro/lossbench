@@ -104,6 +104,20 @@ A constructed positive control shows the instrument detects a rank flip when
 one is built in (`tests/test_bootstrap.py`). See `docs/SEVERITY.md`,
 `docs/CLAIMS.md` and `docs/DECISIONS.md` D016/D037.
 
+### Who uses this answer
+
+A payments-operations or reconciliation team that must choose which model,
+or which rule, works its exception queue. H1 decides how they should choose:
+by pass rate, or by expected loss. If the two orders disagree and the team
+picks by pass rate, the cost is the loss gap between the two picks. On the
+seed-7 suite that gap is $74,767.83 per 1,000 tasks (95% interval
+[$28,230.95, $122,705.55]) under the sourced USD profile
+`usd_back_office_v1`, between the lookup table (highest pass rate among the
+deployable candidates) and phi-4-mini (lowest loss)
+(`derived-artifacts/stakes-usd-seed7/stakes.json`,
+`profiles.usd_back_office_v1.pick_by_accuracy_vs_loss`). That pair includes a
+model-free arm, so it is outside the H1 rule, and the figure is post hoc.
+
 ### After the measurement
 
 | Run | Outcome | Not evidence of |

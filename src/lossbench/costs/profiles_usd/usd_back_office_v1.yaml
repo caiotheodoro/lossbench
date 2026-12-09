@@ -1,0 +1,19 @@
+id: usd_back_office_v1
+description: >-
+  USD per error, one registry entry per severity band. Order-of-magnitude
+  public anchors, not actuarial values; contest them with your own ledger.
+version: "1.0.0"
+unit: USD_per_error
+band_sources:
+  LOW: false_positive_review
+  MEDIUM: chargeback
+  HIGH: misposted_ach
+  CRITICAL: settlement_failure
+severity_costs:
+  LOW: 6.5
+  MEDIUM: 40.0
+  HIGH: 3881.0
+  CRITICAL: 1000000.0
+escalate_cost: 6.5
+judge_cost: 0.0
+latency_penalty_per_s: 0.0
