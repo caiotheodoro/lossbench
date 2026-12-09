@@ -1,4 +1,6 @@
-.PHONY: validate lint test install determinism artifact-check severity-construct
+.PHONY: validate lint test install determinism artifact-check severity-construct reproduce
+
+RUN := artifacts/2026-12-05T003713-openai_compat-seed7-steps1
 
 install:
 	uv sync --dev
@@ -39,5 +41,14 @@ artifact-check:
 	@# check that the revision it records is an ancestor of HEAD.
 	@set -e; a=$$(mktemp -d); trap 'rm -rf "$$a"' EXIT; \
 	uv run python -m scripts.check_artifact --regenerate-into "$$a"
+
+reproduce: artifact-check
+	@# The headline from committed artifacts: replay above, then rebuild the
+	@# validity annex the README table reads, then the figure and the table.
+	@set -e; t=$$(mktemp -d); trap 'rm -rf "$$t"' EXIT; \
+	uv run python -m lossbench.scoring.h1_validity $(RUN) > "$$t/h1_validity.json"; \
+	uv run python -c "import json,sys; a=json.load(open('$$t/h1_validity.json')); b=json.load(open('$(RUN)/h1_validity.json')); sys.exit(0 if a==b else 'h1_validity.json does not rebuild')"
+	uv run python scripts/make_readme_figure.py --check
+	uv run pytest -q tests/test_readme_numbers.py
 
 validate: lint test

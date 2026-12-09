@@ -11,8 +11,12 @@ concurrency:
 
 jobs:
   validate:
-    name: lint + tests
-    runs-on: ubuntu-latest
+    name: lint + tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,11 +39,22 @@ jobs:
         run: make lint
 
       - name: Tests
-        run: make test
+        run: uv run pytest -rs
+
+      - name: Procfs tests ran on Linux
+        if: runner.os == 'Linux'
+        run: >-
+          uv run pytest -q
+          "tests/test_vnext_hidden_hsr_micro.py::test_server_final_cpu_is_captured_before_reap"
+          "tests/test_vnext_hidden_pilot_v1.py::test_server_final_cpu_is_captured_before_reap"
 
   determinism:
-    name: determinism gate
-    runs-on: ubuntu-latest
+    name: determinism + reproduce (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,7 +81,8 @@ jobs:
       - name: Determinism
         run: make determinism
 
-      # The committed artifact must be reproducible from the code at HEAD and
-      # must name a revision that exists.
-      - name: Committed artifact regenerates
-        run: make artifact-check
+      # The committed artifact must be reproducible from the code at HEAD,
+      # its annex must rebuild, and the README table and figures must derive
+      # from that annex. This replays committed artifacts and calls no model.
+      - name: Reproduce the headline from committed artifacts
+        run: make reproduce
