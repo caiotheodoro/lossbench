@@ -11,23 +11,30 @@ dependencies = [
     "openai>=3.0.0",
     "click>=8.4.2",
     "scikit-learn>=1.9.0",
-    "opentelemetry-api>=1.44.0",
-    "fastapi>=0.141.1",
-    "uvicorn[standard]>=0.52.3",
     "httpx>=0.28.1",
     "scipy>=1.17.1",
 ]
 
 [project.optional-dependencies]
 local-llm = ["llama-cpp-python==0.3.38"]
+control = [
+    "fastapi>=0.141.1",
+    "opentelemetry-api>=1.44.0",
+    "uvicorn[standard]>=0.52.3",
+]
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.141.1",
     "gradio>=6.24.0",
     "huggingface-hub>=0.34",
+    "mypy>=1.13",
+    "opentelemetry-api>=1.44.0",
     "opentelemetry-sdk>=1.44.0",
+    "uvicorn[standard]>=0.52.3",
     "pytest>=8.0",
     "ruff>=0.5",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [build-system]
@@ -48,6 +55,38 @@ select = ["E", "F", "I", "UP", "B"]
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["src"]
+markers = [
+    "frozen_experiment: guards a frozen protocol or its evidence; never weakened without a dated D-entry",
+]
 
 [project.scripts]
 lossbench = "lossbench.cli.main:cli"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/lossbench"]
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "scipy.*", "duckdb.*", "huggingface_hub.*", "gradio.*"]
+ignore_missing_imports = true
+
+# Byte-frozen harness files (HSR r45 protocol_freeze.json harness_files; D038).
+# Type errors in these files are recorded, not fixed: editing them needs a
+# dated maintainer decision.
+[[tool.mypy.overrides]]
+module = [
+    "lossbench.eval.harness",
+    "lossbench.schema",
+    "lossbench.vnext.controls",
+    "lossbench.vnext.hidden_state",
+    "lossbench.vnext.hsr_micro",
+    "lossbench.vnext.hsr_micro_audit",
+    "lossbench.vnext.hsr_micro_conformance",
+    "lossbench.vnext.pilot_v1",
+]
+ignore_errors = true

@@ -135,7 +135,11 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if ledger["currency"] != statement["currency"]:
         return {"verdict": "EXCEPTION", "exception_type": "FX_CONVERSION_ERROR"}
 
-    diff = abs(_parse_amount(ledger["amount"]) - _parse_amount(statement["amount"]))
+    ledger_amount = _parse_amount(ledger["amount"])
+    statement_amount = _parse_amount(statement["amount"])
+    if ledger_amount is None or statement_amount is None:  # guarded above as ill-formed
+        return {"verdict": "EXCEPTION", "exception_type": "FIELD_CORRUPTION"}
+    diff = abs(ledger_amount - statement_amount)
     if diff > _TOLERANCE:
         return {"verdict": "EXCEPTION", "exception_type": "AMOUNT_MISMATCH"}
 
@@ -250,7 +254,10 @@ def _apply_exception(
         return state
 
     if exc_type == "AMOUNT_MISMATCH":
-        statement["amount"] = _fmt_amount(_parse_amount(statement["amount"]) + Decimal("12.37"))
+        current = _parse_amount(statement["amount"])
+        if current is None:  # generated clean records always carry a parseable amount
+            raise ValueError("generated statement amount is not parseable")
+        statement["amount"] = _fmt_amount(current + Decimal("12.37"))
         return state
 
     if exc_type == "DUPLICATE":
@@ -293,11 +300,13 @@ def generate_reconciliation_task(
 
     if clean:
         amount = _parse_amount(state["ledger"]["amount"])
+        if amount is None:  # generated clean records always carry a parseable amount
+            raise ValueError("generated ledger amount is not parseable")
         state["ledger"]["amount"] = _fmt_amount(_near_miss_amount(rng, amount))
         exception_type = None
         severity = None
     else:
-        exc_type = _draw_exception_type(rng, severity_mix)
+        exc_type = _draw_exception_type(rng, severity_mix or {})
         _apply_exception(rng, state, exc_type, difficulty, booking_date)
         exception_type = exc_type
         severity = SEVERITY_BY_EXCEPTION[exc_type]

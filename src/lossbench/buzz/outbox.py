@@ -129,7 +129,10 @@ class BuzzOutbox:
         self._insert(
             request.decision_id, request.tenant_id, community, kind, payload, request.created_at
         )
-        return self.event_for(request.decision_id, kind)
+        inserted = self.event_for(request.decision_id, kind)
+        if inserted is None:  # the insert above either wrote or raced a visible row
+            raise RuntimeError("review request insert is not visible")
+        return inserted
 
     def enqueue_resolution(self, resolution: ReviewResolution, community: str) -> BuzzEvent:
         """Append an outbox row (status 'pending') for kind REVIEW_RESOLVED.
@@ -165,7 +168,10 @@ class BuzzOutbox:
         self._insert(
             resolution.decision_id, request_row[0], community, kind, payload, resolution.resolved_at
         )
-        return self.event_for(resolution.decision_id, kind)
+        inserted = self.event_for(resolution.decision_id, kind)
+        if inserted is None:  # the insert above either wrote or raced a visible row
+            raise RuntimeError("review resolution insert is not visible")
+        return inserted
 
     def mark_published(self, outbox_id: str) -> None:
         """Set the row's status to 'published'; raises ValueError when the
@@ -219,9 +225,12 @@ class BuzzOutbox:
         request = self.event_for(decision_id, "REVIEW_REQUEST")
         if request is None:
             raise ValueError(f"no outbox review request for {decision_id}")
-        status = self._conn.execute(
+        status_row = self._conn.execute(
             "SELECT status FROM outbox WHERE outbox_id = ?", [request.outbox_id]
-        ).fetchone()[0]
+        ).fetchone()
+        if status_row is None:
+            raise ValueError(f"outbox row missing for {request.outbox_id}")
+        status = status_row[0]
         if status != _PUBLISHED:
             raise ValueError(f"review request for {decision_id} is not published")
         resolved = self.event_for(decision_id, "REVIEW_RESOLVED")

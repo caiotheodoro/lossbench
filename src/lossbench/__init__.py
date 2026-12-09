@@ -1,6 +1,5 @@
 """LossBench: expected-loss evaluation and control for agentic back-office."""
 
-from lossbench.adapters.langgraph import LossGuardMiddleware  # noqa: E402
 from lossbench.extensions import (  # noqa: E402
     register_domain,
     register_runner_kind,
@@ -19,6 +18,20 @@ from lossbench.schema import (
     Severity,
     Task,
 )
+
+
+def __getattr__(name: str):
+    """Lazily expose optional control-plane adapters.
+
+    Importing the benchmark core must not require the recorder/OpenTelemetry
+    control plane; the adapter is loaded only when a caller uses it.
+    """
+    if name == "LossGuardMiddleware":
+        from lossbench.adapters.langgraph import LossGuardMiddleware
+
+        return LossGuardMiddleware
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "LossGuardMiddleware",
