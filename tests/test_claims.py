@@ -213,3 +213,17 @@ def test_naming_decision_is_carried_into_spec_and_public_docs():
     assert "`regretbench` was the historical working title" in normalized_spec
     assert "public project name are `lossbench`" in normalized_spec
     assert "historical working title `regretbench`" in readme
+
+
+
+def test_c24_c25_split_w1_measured_w2_control_only():
+    """Issue #52: the head-to-head claim must split status by workload —
+    W1 (real-model completions) is measured; W2 (classifier arms) is control
+    only. Neither row may borrow the other's evidence status."""
+    rows = {r["id"]: r for r in _rows()}
+    assert rows["C24"]["status"] == "measured"
+    assert "h2h_seed7_llm.json" in rows["C24"]["evidence"]
+    assert "h2h_seed7_control.json" not in rows["C24"]["evidence"]
+    assert rows["C25"]["status"] == "control only"
+    assert "h2h_seed7_control.json" in rows["C25"]["evidence"]
+    assert "h2h_seed7_llm.json" not in rows["C25"]["evidence"]
