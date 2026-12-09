@@ -56,7 +56,7 @@ testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["src"]
 markers = [
-    "frozen_experiment: byte-frozen experiment-harness regression tests",
+    "frozen_experiment: guards a frozen protocol or its evidence; never weakened without a dated D-entry",
 ]
 
 [project.scripts]

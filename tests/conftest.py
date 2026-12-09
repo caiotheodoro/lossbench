@@ -16,6 +16,7 @@ from _platform import LINUX_PROCFS_TESTS
 FROZEN_EXPERIMENT_MODULES = {
     "tests/test_vnext_hidden_hsr_micro.py",
     "tests/test_vnext_hidden_pilot_v1.py",
+    "tests/test_hsr_v13_terminal_power.py",
 }
 
 

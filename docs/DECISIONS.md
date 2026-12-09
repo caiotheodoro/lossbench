@@ -1685,7 +1685,7 @@ Written as a scoring-semantics version decision. This entry changes no seed, tas
 
 **Reversal.** None retroactively. Any future scoring change must use a new `metric_version`, preserve replay behavior for prior versions, and be recorded before affected outcome inspection. Reinterpreting a version-1 artifact as if it had been produced under version 2 is prohibited.
 
-## D046 (2026-12-09): exact mypy exemption restoration and type-only audit prototype repair
+## D047 (2026-12-09): exact mypy exemption restoration and type-only audit prototype repair
 
 Written before the type-only edit it authorizes and after the wave-1 exemption defect was identified. This entry changes no seed, task byte, prompt, verifier, cost profile, stored completion, frozen HSR byte, D030 byte, D034 byte, measurement outcome, calibration value, or artifact. It does not make the D036 audit prototype a frozen measurement harness and does not authorize any model inference.
 
