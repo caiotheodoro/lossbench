@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from lossbench.cache.store import ResponseCache
+from lossbench.extensions import verifier_by_name
 from lossbench.runners.base import ModelRunner, RunnerResult
 from lossbench.runners.budget import BudgetExceeded
 from lossbench.schema import DecisionEvent, DecisionKind, Task
@@ -52,16 +53,22 @@ class TrialResult:
 
 
 def domain_verifier(task: Task, outcome: dict[str, Any]) -> bool:
-    """Dispatch to the task's registered domain verifier by task.verifier name.
+    """Dispatch to the verifier registered under ``task.verifier``.
 
-    Supports verifier_reconciliation, verifier_payment_repair, and
-    verifier_settlement, imported lazily from the corresponding
-    lossbench.generate module so domains whose generator has not landed
-    still resolve to a clear ValueError instead of an ImportError.
+    Verifiers registered through ``lossbench.register_domain`` are resolved
+    first. Shipped finance-v1 names are pre-registered by the extension module;
+    the shipped and vNext names retain their lazy-import fallback for
+    backwards compatibility with tasks whose verifier is not currently in the
+    registry (including after an explicit domain replacement).
     """
-    module_name = _VERIFIER_MODULES.get(task.verifier)
-    if module_name is None:
-        raise ValueError(f"unknown verifier name '{task.verifier}'")
+    try:
+        registered = verifier_by_name(task.verifier)
+    except ValueError as registry_error:
+        module_name = _VERIFIER_MODULES.get(task.verifier)
+        if module_name is None:
+            raise registry_error
+    else:
+        return bool(registered(task, outcome))
     try:
         module = importlib.import_module(module_name)
         verifier = getattr(module, task.verifier)

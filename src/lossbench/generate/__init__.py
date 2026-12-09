@@ -10,37 +10,29 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from lossbench.extensions import (
+    domain_spec,
+    register_domain,
+    registered_domains,
+    validate_domain,
+)
 from lossbench.generate.payment_repair import (
-    generate_payment_repair_suite_internal,
-    verifier_payment_repair,
+    generate_payment_repair_suite_internal as generate_payment_repair_suite_internal,
+)
+from lossbench.generate.payment_repair import (
+    verifier_payment_repair as verifier_payment_repair,
 )
 from lossbench.generate.reconciliation import (
-    generate_suite_internal as _generate_reconciliation_suite,
-)
-from lossbench.generate.reconciliation import (
-    verifier_reconciliation,
+    verifier_reconciliation as verifier_reconciliation,
 )
 from lossbench.generate.settlement import (
-    generate_settlement_suite_internal,
-    verifier_settlement,
+    generate_settlement_suite_internal as generate_settlement_suite_internal,
 )
+from lossbench.generate.settlement import verifier_settlement as verifier_settlement
 from lossbench.generate.taxonomy import task_signature
 from lossbench.schema import Task
 
 DOMAINS = ("reconciliation", "payment_repair", "settlement")
-
-_VERIFIERS: dict[str, Callable[[Task, dict[str, Any]], bool]] = {
-    "reconciliation": verifier_reconciliation,
-    "payment_repair": verifier_payment_repair,
-    "settlement": verifier_settlement,
-}
-
-_SUITE_GENERATORS: dict[str, Callable[..., list[Task]]] = {
-    "reconciliation": _generate_reconciliation_suite,
-    "payment_repair": generate_payment_repair_suite_internal,
-    "settlement": generate_settlement_suite_internal,
-}
-
 
 def generate_suite(
     domain: str,
@@ -52,34 +44,46 @@ def generate_suite(
 ) -> list[Task]:
     """Generate `n_tasks` deterministic, verifier-validated tasks.
 
-    Same seed => byte-identical Task list (compared via model_dump_json).
+    Same seed => byte-identical Task list (compared via model_dump_json) for
+    a deterministic registered generator. For the shipped finance-v1 domains,
     severity_mix maps Severity.value -> weight; observed mix honors the
-    request within +/-5 percentage points. difficulty is (min, max) and
-    scales near-miss adversarial generation.
+    request within +/-5 percentage points, and difficulty is (min, max) and
+    scales near-miss adversarial generation. Third-party domains receive both
+    arguments and define their own semantics for them.
     """
-    if domain not in DOMAINS:
-        raise ValueError(f"unknown domain '{domain}'; expected one of {DOMAINS}")
-    generator = _SUITE_GENERATORS[domain]
-    return generator(
+    spec = domain_spec(domain)
+    if spec.generator is None:
+        raise ValueError(f"domain '{domain}' has no registered generator")
+    return spec.generator(
         seed=seed,
         n_tasks=n_tasks,
         severity_mix=severity_mix,
         difficulty=difficulty,
-        verifier=verifier or _VERIFIERS[domain],
+        verifier=verifier or spec.verifier,
     )
 
 
 def verifier_for(domain: str) -> Callable[[Task, dict[str, Any]], bool]:
     """Domain verifier registry lookup."""
     try:
-        return _VERIFIERS[domain]
-    except KeyError as exc:
+        return domain_spec(domain).verifier
+    except ValueError as exc:
         raise ValueError(f"no verifier registered for domain '{domain}'") from exc
 
+
+# The shipped finance-v1 domains are registered by lossbench.extensions before
+# any public registration can occur. This module deliberately does not claim
+# them again: importing lossbench.generate must not overwrite an explicit
+# replace=True registration or make collision behavior depend on import order.
+# DOMAINS remains the frozen canonical trio for backwards-compatible
+# measurement selection; use registered_domains() when extension names matter.
 
 __all__ = [
     "DOMAINS",
     "generate_suite",
+    "register_domain",
+    "registered_domains",
     "task_signature",
+    "validate_domain",
     "verifier_for",
 ]

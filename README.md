@@ -207,6 +207,7 @@ lossbench version
 lossbench costs list
 lossbench metrics check < results.jsonl          # loss + ECE summary
 lossbench decide --request req.json --policy pol.yaml --cost-model reconciliation
+lossbench decide --request req.json --policy pol.yaml --cost-model-file custom_costs.yaml
 lossbench simulate --trace traces.jsonl --policy pol.yaml --cost-model reconciliation
 #   {"before": 50.0, "after": 5.0, "review_load_before": 0.0, "review_load_after": 0.5}
 ```
@@ -219,6 +220,15 @@ LossBench Control exposes five integration surfaces:
   Service    POST /v1/decide (development only: no authentication)
   Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
 ```
+
+## Extending LossBench
+
+Third-party domains and model-runner kinds can be registered explicitly in
+process through `register_domain` / `register_runner_kind`, checked with
+`validate_domain`, and run through the existing harness. Custom cost profiles
+are strict YAML inputs. See [docs/AUTHORING.md](docs/AUTHORING.md) and the
+network-free executable fixture in `examples/minimal-third-party/`. This is an
+interface mechanism only; it does not validate a domain scientifically.
 
 ## The flagship demo
 
@@ -309,6 +319,7 @@ No results tag exists yet. What is and is not measured is listed in
 | `docs/ARCHITECTURE.md` | System diagrams (Mermaid), data flows, module map, contracts, deployment modes |
 | `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
+| `docs/AUTHORING.md` | Exact third-party domain, runner, and custom cost-YAML authoring contract |
 | `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
 | `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |

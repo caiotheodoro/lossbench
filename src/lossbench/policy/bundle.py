@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from pydantic import ValidationError
 
 from lossbench.costs.registry import load_cost_profile
 from lossbench.schema import PolicyBundle
+from lossbench.util.yaml_config import YamlConfigError, load_yaml_model
 
 
 def load_policy(path: str | Path) -> PolicyBundle:
@@ -19,22 +19,9 @@ def load_policy(path: str | Path) -> PolicyBundle:
     """
     path = Path(path)
     try:
-        raw = yaml.safe_load(path.read_text())
-    except (OSError, yaml.YAMLError) as exc:
-        raise ValueError(f"cannot read policy yaml '{path}': {exc}") from exc
-    if not isinstance(raw, dict):
-        raise ValueError(
-            f"policy yaml '{path}' must contain a mapping, got {type(raw).__name__}"
-        )
-    unknown = set(raw) - set(PolicyBundle.model_fields)
-    if unknown:
-        raise ValueError(
-            f"unknown fields in policy yaml '{path}': {sorted(unknown)}"
-        )
-    try:
-        bundle = PolicyBundle.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError(f"invalid policy yaml '{path}': {exc}") from exc
+        bundle = load_yaml_model(path, PolicyBundle, label="policy bundle")
+    except YamlConfigError as exc:
+        raise ValueError(str(exc).replace("policy bundle YAML", "policy yaml", 1)) from exc
     try:
         load_cost_profile(bundle.cost_model_id)
     except ValueError as exc:
