@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-09: HSR frozen-closure correction
+
+- **The frozen harness bytes are restored exactly.** `src/lossbench/eval/harness.py`
+  again matches the HSR-micro r45 `protocol_freeze.json` record (16,400 bytes,
+  SHA-256 `d4b58448ca31d1d6a3cf798aa0e22a1ad864055a21687f640a9e230e90e9a8ae`).
+  Extension dispatch is preserved outside that frozen closure: registration
+  installs custom verifiers on a process-local synthetic module and uses the
+  harness's existing mutable module-name seam, while shipped finance-v1
+  verifiers keep the original lazy-import path unless explicitly replaced.
+  `docs/post-freeze-divergences.json` is empty and any future undeclared or
+  incorrectly decision-bound frozen-closure drift fails closed. No measurement
+  evidence or `protocol_freeze.json` byte was edited.
+
 ### 2026-12-09: domain and runner reusability hardening
 
 - **One explicit extension seam.** `lossbench.extensions` now provides the
@@ -12,8 +25,9 @@ All notable changes to this project are documented here. The format is based on
   `register_runner_kind` APIs. The canonical `DOMAINS` tuple remains frozen
   for measurement compatibility; `registered_domains()` and
   `registered_runner_kinds()` expose deterministic extension-aware ordering.
-  `EvalHarness` resolves custom verifier names through the same registry.
-  Shipped finance-v1 domain/verifier ownership is initialized before any
+  `EvalHarness` resolves custom verifier names through the registration-owned
+  process-local dispatch bridge described above. Shipped finance-v1
+  domain/verifier ownership is initialized before any
   public registration call, and the lazy vNext verifier name is reserved, so
   verifier-name collision behavior is independent of `lossbench.generate`
   import order. Registering over a shipped finance-v1 domain requires explicit

@@ -265,3 +265,137 @@ def test_non_shipped_custom_verifier_only_name_still_registers() -> None:
         assert domain_verifier(task, {"verdict": "ok"}) is True
         """
     )
+
+
+def test_shipped_verifier_starts_on_original_lazy_harness_dispatch() -> None:
+    _run_consumer(
+        """
+        import sys
+
+        import lossbench  # noqa: F401 - built-in registration must not bridge itself
+        from lossbench.eval import harness
+
+        assert (
+            harness._VERIFIER_MODULES["verifier_reconciliation"]
+            == "lossbench.generate.reconciliation"
+        )
+        assert (
+            harness._VERIFIER_MODULES["verifier_hidden_reconciliation_v0"]
+            == "lossbench.vnext.hidden_state"
+        )
+        assert "lossbench._registered_extension_verifiers" not in sys.modules
+        """
+    )
+
+
+def test_custom_registration_before_harness_import_dispatches_without_a_cycle() -> None:
+    _run_consumer(
+        """
+        import sys
+
+        import lossbench
+
+        assert "lossbench.eval.harness" not in sys.modules
+        lossbench.register_domain(
+            "pre_harness_probe",
+            generator=None,
+            verifier=lambda task, outcome: outcome == task.gold,
+        )
+        from lossbench.eval.harness import domain_verifier
+        from lossbench.schema import Severity, Task
+
+        task = Task(
+            id="pre-harness",
+            domain="pre_harness_probe",
+            prompt="",
+            policy_id="p",
+            gold={"verdict": "ok"},
+            severity=Severity.LOW,
+            verifier="verifier_pre_harness_probe",
+            cost_model_ref="flat",
+            seed=0,
+        )
+        assert domain_verifier(task, {"verdict": "ok"}) is True
+        """
+    )
+
+
+def test_shipped_verifier_replacement_bridges_and_builtin_restore_unbridges() -> None:
+    _run_consumer(
+        """
+        import lossbench
+        from lossbench.eval import harness
+        from lossbench.extensions import _verifier_reconciliation_builtin
+
+        lossbench.register_domain(
+            "reconciliation",
+            generator=None,
+            verifier=lambda task, outcome: True,
+            replace=True,
+        )
+        assert (
+            harness._VERIFIER_MODULES["verifier_reconciliation"]
+            == "lossbench._registered_extension_verifiers"
+        )
+        lossbench.register_domain(
+            "reconciliation",
+            generator=None,
+            verifier=_verifier_reconciliation_builtin,
+            replace=True,
+        )
+        assert (
+            harness._VERIFIER_MODULES["verifier_reconciliation"]
+            == "lossbench.generate.reconciliation"
+        )
+        """
+    )
+
+
+def test_replacing_custom_verifier_name_removes_the_abandoned_dispatch() -> None:
+    _run_consumer(
+        """
+        import lossbench
+        from lossbench.eval import harness
+        from lossbench.eval.harness import domain_verifier
+        from lossbench.schema import Severity, Task
+
+        lossbench.register_domain(
+            "transient_probe",
+            generator=None,
+            verifier=lambda task, outcome: True,
+        )
+        lossbench.register_domain(
+            "transient_probe",
+            generator=None,
+            verifier=lambda task, outcome: outcome == task.gold,
+            verifier_name="verifier_transient_probe_replacement",
+            replace=True,
+        )
+        assert "verifier_transient_probe" not in harness._VERIFIER_MODULES
+        assert (
+            harness._VERIFIER_MODULES["verifier_transient_probe_replacement"]
+            == "lossbench._registered_extension_verifiers"
+        )
+        old_task = Task(
+            id="old-transient",
+            domain="transient_probe",
+            prompt="",
+            policy_id="p",
+            gold={"verdict": "ok"},
+            severity=Severity.LOW,
+            verifier="verifier_transient_probe",
+            cost_model_ref="flat",
+            seed=0,
+        )
+        try:
+            domain_verifier(old_task, {"verdict": "ok"})
+        except ValueError as exc:
+            assert "unknown verifier name" in str(exc)
+        else:
+            raise AssertionError("abandoned custom verifier remained dispatchable")
+        new_task = old_task.model_copy(
+            update={"verifier": "verifier_transient_probe_replacement"}
+        )
+        assert domain_verifier(new_task, {"verdict": "ok"}) is True
+        """
+    )

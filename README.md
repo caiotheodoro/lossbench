@@ -174,7 +174,14 @@ evidence exists. See C20 in `docs/CLAIMS.md` and
 ```sh
 make install          # uv sync + env fixes (see Makefile)
 make validate         # ruff + the full test suite
+make reproduce        # replay the committed headline artifact; zero model calls
 ```
+
+`make install`, `make validate` and `make reproduce` run on Linux and macOS.
+The hidden-state and HSR experiment drivers (`experiments/hsr_micro_v1/`,
+`experiments/vnext_hidden_v1/`, `experiments/vnext_hidden/preflight_pilot.py`)
+read Linux `/proc` and run on Linux only. On other hosts their two procfs tests
+are skipped with a reason (`tests/conftest.py`).
 
 ## Quick start
 

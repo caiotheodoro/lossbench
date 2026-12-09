@@ -74,8 +74,11 @@ them but defines its own semantics for them.
 
 The verifier is a deterministic callable `(Task, dict) -> bool`. Generated
 `Task` objects must use the registered domain name in `task.domain` and the
-registered verifier string in `task.verifier`. `EvalHarness` resolves that
-string through the same registry; it does not import arbitrary verifier names.
+registered verifier string in `task.verifier`. Registration installs a
+process-local dispatch module that `EvalHarness` can resolve for that exact
+registered string; it does not import arbitrary verifier names. The shipped
+finance-v1 verifiers retain the harness's original lazy-import dispatch unless
+explicitly replaced with `replace=True`.
 
 `validate_domain` performs only executable contract checks: list return type,
 exact task count, `Task` element type, domain/verifier labels, verifier
