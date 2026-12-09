@@ -1,0 +1,6 @@
+{
+  "label": "control-only comparison not executed in this branch",
+  "reason": "W2 requires rebuilding the frozen classifier control and its cross-fitted policy surface; no control-only verdict is claimed. W1 is the primary real-model workload.",
+  "schema": "lossbench.related-work-h2h-control.v1",
+  "status": "deferred_not_complete"
+}

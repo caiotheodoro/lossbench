@@ -51,6 +51,7 @@ reproduce: artifact-check
 	uv run python scripts/make_readme_figure.py --check
 	uv run pytest -q tests/test_readme_numbers.py
 	uv run python scripts/stakes_usd.py --check
+	uv run python -m experiments.related_work_h2h.run --check
 
 stakes:
 	uv run python scripts/stakes_usd.py
