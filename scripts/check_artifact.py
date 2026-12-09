@@ -12,11 +12,17 @@ directory made this gate raise at the moment it mattered most):
    cost model reproduces report.md, intervals.json, the contamination
    certificate and the leaderboard, modulo runtime metadata.
 3. For a real-inference artifact, which cannot be re-run without paying
-   again: completions.jsonl matches the hash the run recorded, and re-scoring
-   from it (full_run --replay-completions, zero calls) reproduces every
-   leaderboard row, every paired comparison, the per-arm H1 figures and,
-   for a run whose H1 block is model evidence, every H1 pair row including
-   its verdict.
+   again: completions.jsonl matches the hash the run recorded;
+   artifact_manifest.json exactly binds the committed file set, byte counts
+   and SHA-256 of every regular evidence file (server_calls.jsonl, model
+   cards, reports, certificates, logs and annexes included); and re-scoring
+   from completions (full_run --replay-completions, zero calls) reproduces
+   every leaderboard row, every paired comparison, the per-arm H1 figures
+   and, for a run whose H1 block is model evidence, every H1 pair row
+   including its verdict. The manifest cannot hash itself; in a git checkout
+   its HEAD blob is the anchor for that fixed point. The gitignored binary
+   workload ledger remains outside committed manifest coverage, as the
+   manifest itself states.
 
 Usage: python -m scripts.check_artifact --regenerate-into <empty tmp dir>
 Exit 0 when all hold for every run directory, 1 otherwise.
@@ -32,6 +38,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from lossbench.artifact_manifest import verify_manifest
 from lossbench.generate.prompt import PROMPT_VERSION_ENV
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 from scripts.check_determinism import _run_dir, _run_dirs, compare
@@ -132,7 +139,7 @@ def compare_replay(original: Path, replayed: Path) -> bool:
 
 
 def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
-    """Hash check plus replay for a real-inference artifact."""
+    """Manifest/hash check plus replay for a real-inference artifact."""
     completions = committed / COMPLETIONS_FILE
     recorded = ((runconfig.get("endpoint") or {}).get("completions") or {}).get("sha256")
     if not completions.exists() or not recorded:
@@ -141,6 +148,14 @@ def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
     if file_sha256(completions) != recorded:
         print(f"{COMPLETIONS_FILE} does not match the hash recorded in runconfig.json")
         return False
+    manifest_errors, manifest_warnings = verify_manifest(committed, git_repo=REPO)
+    for warning in manifest_warnings:
+        print(f"artifact manifest WARNING: {warning}")
+    for error in manifest_errors:
+        print(f"artifact manifest violation: {error}")
+    if manifest_errors:
+        return False
+    print("artifact manifest: file set and hashes reproduced")
     subprocess.run(
         [
             sys.executable, "-m", "scripts.full_run",

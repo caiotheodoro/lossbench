@@ -12,6 +12,7 @@ so runs from different invocations never pile up in one directory:
     artifacts/<run_id>/runconfig.json                  seed / runner / models / git revision
     artifacts/<run_id>/workload.duckdb                 audit ledger (fresh file per run)
     artifacts/<run_id>/completions.jsonl               every completion (real runs only)
+    artifacts/<run_id>/artifact_manifest.json          hash/file manifest (real runs only)
 
 The default runner is the deterministic stub (gold-keyed by task_id), so the
 full pipeline runs anywhere with zero API keys. When LOSSBENCH_API_KEY is set
@@ -48,6 +49,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from lossbench.artifact_manifest import write_manifest
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import list_cost_profiles, load_cost_profile
 from lossbench.eval import EvalHarness, summarize_suite
@@ -1263,6 +1265,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     (run_dir / "contamination_certificate.json").write_text(
         json.dumps(certificate, indent=2)
     )
+    if mode == RUNNER_REAL:
+        # A real artifact is not re-derivable. Seal the file set the run itself
+        # wrote; later annexes (server_calls.jsonl/full_run.log/h1_validity...)
+        # must be followed by an explicit manifest rewrite before commit.
+        write_manifest(run_dir)
 
     print(f"artifacts written to {run_dir}/")
     print(f"  run_id                        {run_id}")

@@ -5,6 +5,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-09: real-artifact manifest gate
+
+- **The real-inference artifact gate now covers the complete committed annex
+  set.** `artifact_manifest.json` binds the exact regular-file set, byte
+  counts and SHA-256 of `server_calls.jsonl`, `completions.jsonl`, model
+  cards, `report.md`, certificates, logs, `format_audit.json`,
+  `h1_validity.json`, `intervals.json`, `leaderboard.json` and
+  `runconfig.json` for the canonical seed-7 artifact and the four committed
+  local real-inference smoke/H1 artifacts. New real runs write an initial
+  manifest for the files `full_run` itself emits; later external annexes must
+  be followed by an explicit manifest rewrite before commit. `make
+  artifact-check` verifies the manifest before replay and fails closed on a
+  missing, extra, mutated or malformed covered file.
+  `scripts/artifact_manifest.py` writes/checks the additive manifest metadata.
+- **The manifest boundary is explicit.** A manifest cannot hash itself, so in
+  a git checkout the gate anchors `artifact_manifest.json` byte-for-byte
+  against HEAD; outside git it can check internal consistency only. The
+  gitignored binary `workload.duckdb`/WAL ledgers remain runtime artifacts
+  outside committed manifest coverage. No frozen measurement byte was edited:
+  the manifest files are additive integrity metadata, and regression tests
+  mutate only temporary copies.
+
 ### 2026-12-09: redistribution governance
 
 - **The HF payload builder now fails closed on redistribution hygiene.**

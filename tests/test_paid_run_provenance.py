@@ -46,6 +46,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import scripts.full_run as full_run  # noqa: E402
+from lossbench.artifact_manifest import verify_manifest  # noqa: E402
 from lossbench.eval.h1_protocol import (  # noqa: E402
     D005_N_TASKS,
     declared_models,
@@ -298,6 +299,26 @@ def test_no_credential_is_written_to_the_run_directory(real_run):
     for path in run_dir.rglob("*"):
         if path.is_file() and path.suffix in (".json", ".jsonl", ".md"):
             assert SECRET not in path.read_text(), path.name
+
+
+def test_a_new_real_run_writes_a_valid_manifest(real_run):
+    run_dir, _calls = real_run
+    errors, _warnings = verify_manifest(run_dir)  # tmp dir: no git HEAD anchor exists
+    assert errors == []
+    manifest = json.loads((run_dir / "artifact_manifest.json").read_text())
+    paths = {entry["path"] for entry in manifest["files"]}
+    assert {
+        "completions.jsonl",
+        "contamination_certificate.json",
+        "intervals.json",
+        "leaderboard.json",
+        "report.md",
+        "runconfig.json",
+        "model_cards/probe-a.md",
+        "model_cards/probe-b.md",
+    } <= paths
+    assert "artifact_manifest.json" not in paths
+    assert "workload.duckdb" not in paths
 
 
 def test_every_call_is_persisted_with_its_outcome(real_run):

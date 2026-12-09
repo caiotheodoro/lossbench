@@ -1,0 +1,78 @@
+{
+  "schema": "lossbench.artifact-manifest.v1",
+  "hash_algorithm": "sha256",
+  "coverage": {
+    "covered": "every regular file under the run directory except artifact_manifest.json, workload.duckdb and workload.duckdb.wal",
+    "not_covered": [
+      {
+        "path": "artifact_manifest.json",
+        "reason": "a file cannot contain its own hash; in a git checkout the artifact gate compares this file byte-for-byte with HEAD, so the git tree is the trust anchor; outside a git checkout only internal consistency is checked"
+      },
+      {
+        "path": "workload.duckdb",
+        "reason": "binary audit ledger is a runtime artifact excluded by .gitignore; its bytes are outside the committed manifest"
+      },
+      {
+        "path": "workload.duckdb.wal",
+        "reason": "binary audit-ledger write-ahead log is a runtime artifact excluded by .gitignore; its bytes are outside the committed manifest"
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "completions.jsonl",
+      "sha256": "c99a3c4a13b15657d9c0376809deb5d5ac3d658b60d91fbb0cb4d28637ac9469",
+      "bytes": 135861
+    },
+    {
+      "path": "contamination_certificate.json",
+      "sha256": "c8b2a85ae4114e254ba37d636adc77c4610aeb4f5358c35f50bdedd42d7b85b3",
+      "bytes": 402
+    },
+    {
+      "path": "format_audit.json",
+      "sha256": "1481c17291b9b4319c99bde4ecf0e9f1e5c0aae3917daa340560ba64675a7986",
+      "bytes": 754
+    },
+    {
+      "path": "full_run.log",
+      "sha256": "3abe7f756b3dc291194a1540a9dba6c61b837dfba6cf1f509f7c20e68152eeb9",
+      "bytes": 1851
+    },
+    {
+      "path": "intervals.json",
+      "sha256": "40042b4cddf3e8bdb9608c6f02cfbac82efe910ea5f4f2754879a01c89aeeac0",
+      "bytes": 45074
+    },
+    {
+      "path": "leaderboard.json",
+      "sha256": "f531ea45817d46defa2075a436e753fd1d749e13368547ac2cf93332fab33b5a",
+      "bytes": 3544
+    },
+    {
+      "path": "model_cards/qwen2.5-1.5b-instruct-q4_k_m.md",
+      "sha256": "1ec3aaf73ea55fbfbabdbc6dc4cdefee1bcf33fcb541ae05ebee94fd95451187",
+      "bytes": 494
+    },
+    {
+      "path": "model_cards/qwen2.5-3b-instruct-q4_k_m.md",
+      "sha256": "8f290635210fd0686c3599ec85e5b7ef6ba4322a8323afda438fe0b94b131343",
+      "bytes": 492
+    },
+    {
+      "path": "report.md",
+      "sha256": "b249def3bfd8a8dc1e5ac2e7b8c28648a80f3877fd9cb3416bcb7920d1dfbbb9",
+      "bytes": 4855
+    },
+    {
+      "path": "runconfig.json",
+      "sha256": "7db95698322c3b2d08a75e8d600edf455ddd28efddf5907ffa3687e054b1664f",
+      "bytes": 1933
+    },
+    {
+      "path": "server_calls.jsonl",
+      "sha256": "1ce811027aee13188708866531e8aa359259bf21d3f8df9549a8c05ba2dc71ff",
+      "bytes": 52873
+    }
+  ]
+}
