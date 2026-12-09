@@ -1,0 +1,41 @@
+# LossBench
+
+Expected-loss evaluation and control for agents that touch money. Public
+repository: https://github.com/caiotheodoro/lossbench
+
+## Start here
+
+- `README.md` — argument, measured seed-7 result, reproduction commands.
+- `docs/CLAIMS.md` — machine-gated claim ledger; check status before citing.
+- `docs/PLAN-STATUS.md` — what is done, partial, open, or blocked.
+- `docs/DECISIONS.md` — dated governance decisions and reversal clauses.
+- `docs/DECISIONS-INDEX.md` — generated index of those decisions.
+- `docs/SEVERITY.md` — finance-v1 severity-construct limitation.
+- `AGENTS.md` — operating rules for agents and reviewers.
+
+## Measured headline boundary
+
+The pre-registered seed-7 H1 measurement used two small quantized local
+open-weight models, one suite seed, and one generation per task. Its verdict
+is `not_observed`; it is conditional on frozen stored task-severity labels.
+A post hoc exposure-aligned sensitivity reverses the loss ordering but is
+construct-fragility evidence, not a new H1 verdict. Never cite the stub run
+as model evidence.
+
+## Reproduce offline
+
+```sh
+make install
+make validate
+make reproduce
+```
+
+`make reproduce` performs zero model calls. Linux is required for the hidden
+state experiment drivers that read `/proc`; their two procfs tests skip with
+a reason on non-Linux hosts.
+
+## Citation caution
+
+Numbers in prose must be tied to committed artifacts. Human labels, expert
+review, live external adoption, production tenant evidence, and a multi-seed
+finance-v2 measurement remain open unless `docs/PLAN-STATUS.md` says otherwise.

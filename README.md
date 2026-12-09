@@ -283,7 +283,8 @@ print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
   construct fragility, not H1 evidence (`docs/SEVERITY.md`).
 - No hidden-state model result exists. The pilot is incomplete and the successor was
   infeasible under its CPU cap.
-- No results tag exists yet. `docs/CLAIMS.md` lists what is and is not measured.
+- No results tag exists yet. `docs/CLAIMS.md` lists what is and is not measured;
+  `docs/PLAN-STATUS.md` lists open delivery commitments and their exact triggers.
 - The control plane is not for production use. See [SECURITY.md](SECURITY.md).
 
 ## Artifacts
@@ -341,6 +342,9 @@ No results tag exists yet. What is and is not measured is listed in
 | `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
 | `docs/AUTHORING.md` | Exact third-party domain, runner, and custom cost-YAML authoring contract |
+| `docs/PLAN-STATUS.md` | Honest delivery status: done, partial, open, and blocked triggers |
+| `docs/DECISIONS-INDEX.md` | Generated index of the dated decision log |
+| `docs/RED-TEAM.md` | Attacks on this repository's claims with the exact checks run |
 | `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
 | `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |

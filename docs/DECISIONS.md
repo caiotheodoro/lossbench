@@ -1674,3 +1674,13 @@ Written before any finance-v2 outcome exists and before any registered-run pre-r
 **Regression requirement.** `tests/test_usd_profile.py` requires every band to name an existing sourced registry entry, requires monotonic band costs, verifies the YAML values against the registry range endpoints, and proves the shipped relative profile list is unchanged. `tests/test_stakes_usd.py` requires byte-exact regeneration of the derived stakes artifact and binds the README dollar figure to the JSON field.
 
 **Reversal.** A band-to-entry change after any finance-v2 outcome is seen is post hoc and must be marked as such wherever used. Before outcome inspection it may be changed only by a new dated decision entry; silently editing the mapping is not authorized.
+
+## D046 (2026-12-09): project and artifact naming
+
+Written as a documentation/naming decision only. It changes no measurement, protocol, seed, artifact byte, scorer, claim status, or distribution outcome.
+
+**Decision.** The repository, Python package, CLI, and public project name are `lossbench`. Dataset identifiers are `lossbench-finance-v1` for the existing finance suite and `lossbench-finance-v2` for any future registered successor. The historical design-spec filename `docs/superpowers/specs/2026-08-14-regretbench-design.md` is retained unchanged for provenance, with documentation treating `regretbench` as the historical design name rather than the current project name. No PyPI publication, Hugging Face publication, tag creation, namespace dispute, or external distribution decision is made by this entry.
+
+**Boundary.** If a package or dataset namespace is occupied or requires a owner-level distribution choice, that choice remains open and must be made explicitly by the maintainer. This entry does not claim external adoption, publication, or availability of a live dataset/Space.
+
+**Reversal.** None retroactively. A future renaming requires a dated maintainer decision before publication metadata or external references are changed.
