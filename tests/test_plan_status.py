@@ -159,8 +159,9 @@ def test_cli_record_is_not_inflated_and_routing_is_not_overintegrated():
 def test_cost_sensitivity_and_external_rows_remain_honest():
     rows = _rows()
     cost = next(row for row in rows if row["promise"].startswith("cost-sensitivity frontier"))
-    assert cost["status"] == "partial"
-    assert "not merged in the current integrated tree" in cost["trigger"]
+    assert cost["status"] == "delivered"
+    assert "metric-v2 report surface" in cost["trigger"]
+    assert "committed historical artifact remains v1 replay evidence" in cost["trigger"]
     for phrase in (
         "at least five model baselines",
         "HF dataset/leaderboard/Space",
