@@ -187,6 +187,34 @@ def test_explicit_shipped_domain_replacement_is_order_independent() -> None:
         )
 
 
+def test_shipped_verifier_stays_reserved_after_explicit_domain_replacement() -> None:
+    _run_consumer(
+        """
+        import lossbench
+
+        lossbench.register_domain(
+            "reconciliation",
+            generator=None,
+            verifier=lambda task, outcome: True,
+            verifier_name="verifier_custom_reconciliation",
+            replace=True,
+        )
+        try:
+            lossbench.register_domain(
+                "post_replacement_shadow_probe",
+                generator=None,
+                verifier=lambda task, outcome: True,
+                verifier_name="verifier_reconciliation",
+                replace=True,
+            )
+        except ValueError as exc:
+            assert "reserved for a shipped verifier" in str(exc)
+        else:
+            raise AssertionError("shipped verifier escaped its reservation after replacement")
+        """
+    )
+
+
 def test_reserved_lazy_vnext_verifier_cannot_be_claimed() -> None:
     for domain_name in ("shadow_probe", "hidden_reconciliation_v0"):
         _run_consumer(
