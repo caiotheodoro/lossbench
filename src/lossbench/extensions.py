@@ -37,6 +37,25 @@ _VERIFIERS: dict[str, Callable[[Task, dict[str, Any]], bool]] = {}
 _VERIFIER_OWNERS: dict[str, str] = {}
 _RUNNER_FACTORIES: dict[str, Callable[..., Any]] = {}
 
+# Names backed by shipped code must have the same collision behavior no
+# matter which lossbench module a consumer happened to import first. The
+# finance-v1 domains are registered below before this module finishes
+# importing; the vNext verifier is reserved because its harness fallback is
+# lazy and it is not part of the extension registry's generation contract.
+_RESERVED_VERIFIER_NAMES = frozenset(
+    {
+        "verifier_reconciliation",
+        "verifier_payment_repair",
+        "verifier_settlement",
+        "verifier_hidden_reconciliation_v0",
+    }
+)
+_REPLACEABLE_SHIPPED_VERIFIER_DOMAINS = {
+    "verifier_reconciliation": "reconciliation",
+    "verifier_payment_repair": "payment_repair",
+    "verifier_settlement": "settlement",
+}
+
 
 def register_domain(
     name: str,
@@ -69,6 +88,9 @@ def register_domain(
         raise ValueError(
             f"verifier '{verifier_name}' is already registered for domain '{owner}'"
         )
+    replaceable_owner = _REPLACEABLE_SHIPPED_VERIFIER_DOMAINS.get(verifier_name)
+    if verifier_name in _RESERVED_VERIFIER_NAMES and name != replaceable_owner:
+        raise ValueError(f"verifier '{verifier_name}' is reserved for a shipped verifier")
     spec = DomainSpec(
         name=name,
         generator=generator,
@@ -220,3 +242,108 @@ def _validate_name(value: str, *, kind: str) -> None:
         raise ValueError(
             f"{kind} name must be lowercase snake_case matching {_NAME_RE.pattern!r}; got {value!r}"
         )
+
+
+def _generate_reconciliation_builtin(
+    seed: int,
+    n_tasks: int,
+    severity_mix: dict[str, float] | None,
+    difficulty: tuple[float, float],
+    verifier: Callable[[Task, dict[str, Any]], bool],
+) -> list[Task]:
+    from lossbench.generate.reconciliation import generate_suite_internal
+
+    return generate_suite_internal(
+        seed=seed,
+        n_tasks=n_tasks,
+        severity_mix=severity_mix,
+        difficulty=difficulty,
+        verifier=verifier,
+    )
+
+
+def _generate_payment_repair_builtin(
+    seed: int,
+    n_tasks: int,
+    severity_mix: dict[str, float] | None,
+    difficulty: tuple[float, float],
+    verifier: Callable[[Task, dict[str, Any]], bool],
+) -> list[Task]:
+    from lossbench.generate.payment_repair import generate_payment_repair_suite_internal
+
+    return generate_payment_repair_suite_internal(
+        seed=seed,
+        n_tasks=n_tasks,
+        severity_mix=severity_mix,
+        difficulty=difficulty,
+        verifier=verifier,
+    )
+
+
+def _generate_settlement_builtin(
+    seed: int,
+    n_tasks: int,
+    severity_mix: dict[str, float] | None,
+    difficulty: tuple[float, float],
+    verifier: Callable[[Task, dict[str, Any]], bool],
+) -> list[Task]:
+    from lossbench.generate.settlement import generate_settlement_suite_internal
+
+    return generate_settlement_suite_internal(
+        seed=seed,
+        n_tasks=n_tasks,
+        severity_mix=severity_mix,
+        difficulty=difficulty,
+        verifier=verifier,
+    )
+
+
+def _verifier_reconciliation_builtin(task: Task, outcome: dict[str, Any]) -> bool:
+    from lossbench.generate.reconciliation import verifier_reconciliation
+
+    return verifier_reconciliation(task, outcome)
+
+
+def _verifier_payment_repair_builtin(task: Task, outcome: dict[str, Any]) -> bool:
+    from lossbench.generate.payment_repair import verifier_payment_repair
+
+    return verifier_payment_repair(task, outcome)
+
+
+def _verifier_settlement_builtin(task: Task, outcome: dict[str, Any]) -> bool:
+    from lossbench.generate.settlement import verifier_settlement
+
+    return verifier_settlement(task, outcome)
+
+
+# Register the shipped finance-v1 domains before any consumer can call the
+# public registration API. The wrappers defer importing generator modules
+# until use, but ownership of their names does not depend on import order.
+# Replacing one of these domains still requires the same explicit replace=True
+# as replacing any other registered domain.
+for _name, _generator, _verifier, _verifier_name in (
+    (
+        "reconciliation",
+        _generate_reconciliation_builtin,
+        _verifier_reconciliation_builtin,
+        "verifier_reconciliation",
+    ),
+    (
+        "payment_repair",
+        _generate_payment_repair_builtin,
+        _verifier_payment_repair_builtin,
+        "verifier_payment_repair",
+    ),
+    (
+        "settlement",
+        _generate_settlement_builtin,
+        _verifier_settlement_builtin,
+        "verifier_settlement",
+    ),
+):
+    register_domain(
+        _name,
+        generator=_generator,
+        verifier=_verifier,
+        verifier_name=_verifier_name,
+    )

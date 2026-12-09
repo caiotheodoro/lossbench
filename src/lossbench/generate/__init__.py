@@ -17,19 +17,18 @@ from lossbench.extensions import (
     validate_domain,
 )
 from lossbench.generate.payment_repair import (
-    generate_payment_repair_suite_internal,
-    verifier_payment_repair,
+    generate_payment_repair_suite_internal as generate_payment_repair_suite_internal,
+)
+from lossbench.generate.payment_repair import (
+    verifier_payment_repair as verifier_payment_repair,
 )
 from lossbench.generate.reconciliation import (
-    generate_suite_internal as _generate_reconciliation_suite,
-)
-from lossbench.generate.reconciliation import (
-    verifier_reconciliation,
+    verifier_reconciliation as verifier_reconciliation,
 )
 from lossbench.generate.settlement import (
-    generate_settlement_suite_internal,
-    verifier_settlement,
+    generate_settlement_suite_internal as generate_settlement_suite_internal,
 )
+from lossbench.generate.settlement import verifier_settlement as verifier_settlement
 from lossbench.generate.taxonomy import task_signature
 from lossbench.schema import Task
 
@@ -72,21 +71,12 @@ def verifier_for(domain: str) -> Callable[[Task, dict[str, Any]], bool]:
         raise ValueError(f"no verifier registered for domain '{domain}'") from exc
 
 
-# The shipped finance-v1 domains enter the same registry as third-party
-# domains. DOMAINS remains the frozen canonical trio for backwards-compatible
+# The shipped finance-v1 domains are registered by lossbench.extensions before
+# any public registration can occur. This module deliberately does not claim
+# them again: importing lossbench.generate must not overwrite an explicit
+# replace=True registration or make collision behavior depend on import order.
+# DOMAINS remains the frozen canonical trio for backwards-compatible
 # measurement selection; use registered_domains() when extension names matter.
-for _name, _generator, _verifier in (
-    ("reconciliation", _generate_reconciliation_suite, verifier_reconciliation),
-    ("payment_repair", generate_payment_repair_suite_internal, verifier_payment_repair),
-    ("settlement", generate_settlement_suite_internal, verifier_settlement),
-):
-    register_domain(
-        _name,
-        generator=_generator,
-        verifier=_verifier,
-        verifier_name=_verifier.__name__,
-    )
-
 
 __all__ = [
     "DOMAINS",

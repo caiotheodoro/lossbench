@@ -7,10 +7,13 @@ externally valid, or scientifically meaningful.
 ## Versioning and scope
 
 The extension API follows the `lossbench` package version. While the package
-is `0.x`, incompatible API changes may occur in a future minor release; this
-change is additive and does not remove a public API. Registration is
-process-local Python registration only. LossBench does not scan entry points,
-import plugins implicitly, persist registrations, or sandbox third-party code.
+is `0.x`, incompatible API changes may occur in a future minor release. This
+change adds the registration API without removing one; relative to the first
+unreleased implementation of that API, shipped-name collision behavior was
+deliberately corrected as described below and in `CHANGELOG.md`. Registration
+is process-local Python registration only. LossBench does not scan entry
+points, import plugins implicitly, persist registrations, or sandbox
+third-party code.
 
 `lossbench.generate.DOMAINS` remains the frozen canonical finance-v1 tuple
 `("reconciliation", "payment_repair", "settlement")` for compatibility with
@@ -33,11 +36,23 @@ register_domain(
 checks = validate_domain("my_domain", seed=0, n_tasks=3)
 ```
 
-Names must match `^[a-z][a-z0-9_]*$`. Re-registering the same domain raises
-`ValueError` unless `replace=True` is passed explicitly. Verifier names are
-globally unique: a verifier already owned by another domain always raises
-`ValueError`. Replacement changes the meaning of the domain name, so results
-before and after it are not comparable.
+Names must match `^[a-z][a-z0-9_]*$`. The shipped finance-v1 domains
+(`reconciliation`, `payment_repair`, `settlement`) and their verifier names
+(`verifier_reconciliation`, `verifier_payment_repair`, `verifier_settlement`)
+are already registered when the extension module is imported, before any
+public registration call can run. Their collision behavior therefore does not
+depend on whether `lossbench.generate` has been imported. The lazy harness
+fallback name `verifier_hidden_reconciliation_v0` is reserved as well; it
+cannot be claimed through the extension API.
+
+Re-registering the same domain raises `ValueError` unless `replace=True` is
+passed explicitly. This includes the shipped finance-v1 domains: replacement
+is possible only through that explicit flag, never silently or because of
+import order. Verifier names are globally unique: a verifier already owned by
+another domain always raises `ValueError`, and a shipped verifier name cannot
+be transferred to a different domain even after the shipped domain itself has
+been explicitly replaced. Replacement changes the meaning of the domain name,
+so results before and after it are not comparable.
 
 The generator must accept these keyword arguments because `generate_suite`
 supplies all of them:

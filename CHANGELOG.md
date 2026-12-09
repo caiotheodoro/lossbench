@@ -13,6 +13,14 @@ All notable changes to this project are documented here. The format is based on
   for measurement compatibility; `registered_domains()` and
   `registered_runner_kinds()` expose deterministic extension-aware ordering.
   `EvalHarness` resolves custom verifier names through the same registry.
+  Shipped finance-v1 domain/verifier ownership is initialized before any
+  public registration call, and the lazy vNext verifier name is reserved, so
+  verifier-name collision behavior is independent of `lossbench.generate`
+  import order. Registering over a shipped finance-v1 domain requires explicit
+  `replace=True`; results across such a replacement are not comparable. This
+  is a deliberate breaking correction to the initially introduced extension
+  behavior, in which a verifier-only registration could claim a shipped
+  verifier name before `lossbench.generate` was imported.
 - **Custom YAML is strict.** Cost-profile and policy YAML loading rejects
   missing files, malformed or multi-document YAML, duplicate keys, unknown
   top-level/nested fields, schema errors and invalid severity-cost mappings;

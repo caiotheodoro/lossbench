@@ -55,10 +55,11 @@ class TrialResult:
 def domain_verifier(task: Task, outcome: dict[str, Any]) -> bool:
     """Dispatch to the verifier registered under ``task.verifier``.
 
-    Third-party verifiers registered through ``lossbench.register_domain`` are
-    resolved first. The shipped and vNext names retain their lazy-import
-    fallback for backwards compatibility with callers that never import the
-    generating module.
+    Verifiers registered through ``lossbench.register_domain`` are resolved
+    first. Shipped finance-v1 names are pre-registered by the extension module;
+    the shipped and vNext names retain their lazy-import fallback for
+    backwards compatibility with tasks whose verifier is not currently in the
+    registry (including after an explicit domain replacement).
     """
     try:
         registered = verifier_by_name(task.verifier)

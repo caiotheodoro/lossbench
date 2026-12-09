@@ -156,7 +156,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
 | `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry; strict custom YAML loading |
-| `lossbench.extensions` | `extensions.py` | Explicit in-process registry for third-party domains, verifier dispatch names and model-runner kinds |
+| `lossbench.extensions` | `extensions.py` | Explicit in-process registry for third-party domains, verifier dispatch names and model-runner kinds; shipped finance-v1 ownership is pre-registered so collisions are import-order independent |
 | `lossbench.generate` | `reconciliation.py`, `payment_repair.py`, `settlement.py`, `taxonomy.py` | Seeded generators with verifier-as-oracle, task signatures |
 | `lossbench.contamination` | `monitor.py` | exact and content (prompt-independent) signature overlap, leak detection in train, digit-masked template-twin rate |
 | `lossbench.cache` | `store.py` | Byte-identical response cache (DuckDB), hit-rate accounting |
