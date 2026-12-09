@@ -31,6 +31,15 @@ def test_claims_table_parses_and_uses_known_statuses():
         assert row["status"] in STATUSES, row
 
 
+def test_claim_rows_are_one_contiguous_markdown_table():
+    positions = []
+    for index, line in enumerate(CLAIMS.read_text(encoding="utf-8").splitlines()):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and re.fullmatch(r"[HC]\d+", cells[0]):
+            positions.append(index)
+    assert positions == list(range(positions[0], positions[-1] + 1))
+
+
 def test_every_evidenced_claim_points_at_files_that_exist():
     for row in _rows():
         paths = re.findall(r"`([^`]+)`", row["evidence"])

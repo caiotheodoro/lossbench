@@ -58,19 +58,21 @@ def prose_occurrences(readme: Path = README) -> list[dict[str, Any]]:
             if raw.startswith("|"):
                 continue
             in_generated_table = False
-        if raw.lstrip().startswith("<"):
-            continue
-        without_inline_code = re.sub(r"`[^`]*`", "", raw)
-        if re.match(r"\s*\d+\.\s", without_inline_code):
-            continue
-        for match in NUMBER_RE.finditer(without_inline_code):
+        # HTML markup and attributes are presentation; visible text inside a
+        # simple HTML paragraph/heading is still prose and remains scannable.
+        scan_source = re.sub(r"<[^>]+>", " ", raw) if raw.lstrip().startswith("<") else raw
+        without_inline_code = re.sub(r"`[^`]*`", "", scan_source)
+        # Remove only the ordered-list marker. The rest of the line is prose:
+        # a measurement must not become invisible merely because it is itemized.
+        without_list_marker = re.sub(r"^\s*\d+\.\s+", " ", without_inline_code)
+        for match in NUMBER_RE.finditer(without_list_marker):
             token = match.group(0).rstrip(".-")
             occurrences.append(
                 {
                     "line": line_number,
                     "number": token,
                     "raw_line": raw,
-                    "text_line": without_inline_code,
+                    "text_line": without_list_marker,
                 }
             )
     return occurrences

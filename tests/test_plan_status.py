@@ -152,7 +152,7 @@ def test_cli_record_is_not_inflated_and_routing_is_not_overintegrated():
     )
     if not (ROOT / "experiments/related_work_h2h/results/h2h_seed7_llm.json").exists():
         assert routing["status"] == "open"
-        assert "in this branch stack" in routing["evidence"]
+        assert "in the current integrated tree" in routing["evidence"]
     assert "tested-not-met" in routing["trigger"]
 
 
@@ -160,7 +160,7 @@ def test_cost_sensitivity_and_external_rows_remain_honest():
     rows = _rows()
     cost = next(row for row in rows if row["promise"].startswith("cost-sensitivity frontier"))
     assert cost["status"] == "partial"
-    assert "not in this branch stack" in cost["trigger"]
+    assert "not merged in the current integrated tree" in cost["trigger"]
     for phrase in (
         "at least five model baselines",
         "HF dataset/leaderboard/Space",

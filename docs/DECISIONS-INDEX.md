@@ -50,5 +50,6 @@ are display facts, not renumbering or approval to edit history.
 | 41 | D041 | 2026-12-08 | amended HSR v1.3 terminal analytic stop; zero inference | 1610 | no |
 | 42 | D042 | 2026-12-08 | frozen loss-severity schema v1; semantic correction only, no outcome inspection | 1628 | no |
 | 43 | D043 | 2026-12-09 | real-artifact hash/file manifest gate; additive integrity metadata, no measurement change | 1640 | no |
-| 44 | D044 | 2026-12-09 | sourced per-band USD back-office cost profile; descriptive stakes only | 1652 | no |
-| 45 | D046 | 2026-12-09 | project and artifact naming | 1664 | no |
+| 44 | D044 | 2026-12-09 | HSR frozen-closure correction; extension dispatch outside frozen bytes | 1652 | no |
+| 45 | D045 | 2026-12-09 | sourced per-band USD back-office cost profile; descriptive stakes only | 1666 | no |
+| 46 | D046 | 2026-12-09 | project and artifact naming | 1678 | no |

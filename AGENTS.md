@@ -31,7 +31,7 @@
 make validate       # ruff plus the full pytest suite
 make determinism    # two seeded full runs compared modulo runtime metadata
 make artifact-check # committed artifact regeneration/replay gates
-make reproduce      # artifact-check plus committed headline annex/figure/table checks
+make reproduce      # artifact-check plus committed headline annex/figure/table/USD-stakes checks
 ```
 
 Use focused pytest invocations while iterating, then run the relevant full

@@ -4,9 +4,10 @@ Date: 2026-12-09. This page is keyed by the immutable claim ids in
 `docs/CLAIMS.md`; it is not a decorative list of generic attacks. Each row has
 one attack, one dated disposition, and the exact check or artifact evidence
 used for that disposition. These checks are complements to the full suite, not replacements for it.
-The pytest checks named below were run during the 2026-12-09 correction
-validation and passed; the combined evidence matrix collected 352 tests and
-exited 0, and the final documentation structural matrix exited 0.
+The pytest checks named below are the exact focused evidence commands for
+their rows. On 2026-12-09 this integrated tree ran one pytest matrix over the
+test files named in those rows; it collected 348 tests and exited 0. The
+post-integration documentation/frozen-gate matrix listed below also exited 0.
 
 Disposition vocabulary is fixed:
 
@@ -30,7 +31,7 @@ than being laundered through this table.
 | C3 | Publish model numbers without floor/ceiling context | 2026-12-09 | withstood | `uv run pytest -q tests/test_readme_numbers.py`; generated README table includes oracle, lookup, and modal floor values from the validity annex |
 | C4 | Replay a lower threshold and claim loss reduction without checking which cases are reviewed | 2026-12-09 | withstood | `uv run pytest -q tests/test_probability_semantics.py`; constructed replay semantics pass and remain `control only` |
 | C5 | Assume contamination certificates transfer across train/eval seeds or prompt versions | 2026-12-09 | narrowed | `uv run pytest -q tests/test_p1_02_contamination.py tests/test_p3_03_finetune_and_run.py`; certificate gates pass, while CLAIMS warns that verbatim checks do not bridge prompt versions |
-| C6 | Treat ECE as accuracy, or hide which run and confidence semantics produced it (#13 calibration/provenance concern) | 2026-12-09 | residual | `uv run pytest -q tests/test_metrics.py tests/test_local_smoke_evidence.py`; seed-7 ECE values are artifact-backed, but richer metric provenance/type-version work is not integrated in this branch stack |
+| C6 | Treat ECE as accuracy, or hide which run and confidence semantics produced it (#13 calibration/provenance concern) | 2026-12-09 | residual | `uv run pytest -q tests/test_metrics.py tests/test_local_smoke_evidence.py`; seed-7 ECE values are artifact-backed, but richer metric provenance/type-version work is not merged in the current integrated tree |
 | C7 | Treat pass/loss ranks as stable across seeds, severity constructs, stronger models, or false-success scope (#12 outcome-scope concern) | 2026-12-09 | narrowed | `uv run pytest -q tests/test_check_artifact.py tests/test_severity_construct.py`; exact seed-7 replay passes, while C21/severity evidence bounds construct fragility |
 | C8 | Use the trained input-reading control as model evidence | 2026-12-09 | withstood | `uv run pytest -q tests/test_h1_control.py`; control artifact banner and CLAIMS keep it `control only` |
 | C9 | Read a zero-observed null tail as a proof of the five-percent false-positive bound | 2026-12-09 | narrowed | `uv run pytest -q tests/test_h1_rule.py`; simulation passes, but CLAIMS keeps the zero-observed-tail limitation explicit |
@@ -49,11 +50,13 @@ than being laundered through this table.
 | C22 | Treat terminal HSR arithmetic as a measurement of hidden-state capability | 2026-12-09 | narrowed | `uv run pytest -q tests/test_hsr_v13_terminal_power.py`; zero-inference terminal arithmetic reproduces and does not overwrite prior frozen evidence |
 | C23 | Read post hoc USD stakes as confirmatory H1 evidence or as a universal production saving | 2026-12-09 | narrowed | `uv run pytest -q tests/test_stakes_usd.py tests/test_usd_profile.py`; artifact reproduces byte-exactly and remains descriptive post hoc evidence outside the H1 rule |
 
-Additional branch-level adversarial checks run on 2026-12-09:
+Additional post-integration checks run on 2026-12-09:
 
 - `uv run python scripts/decisions_index.py --check` — reproduced, exit 0.
-- `uv run pytest -q tests/test_decisions_index.py tests/test_red_team.py tests/test_plan_status.py tests/test_claims.py tests/test_readme_numbers.py` — 27 passed, exit 0.
+- `uv run pytest -q tests/test_decisions_index.py tests/test_red_team.py tests/test_plan_status.py tests/test_claims.py tests/test_readme_numbers.py tests/test_frozen_harness_bytes.py tests/test_usd_profile.py tests/test_stakes_usd.py` — 44 passed, exit 0.
 - `uv run python scripts/check_readme_numbers.py` — README numeric literals artifact-bound or declared, exit 0.
+- `make lint` — Ruff passed, exit 0.
+- `make reproduce` — artifact replay, README table/figure, and USD-stakes checks reproduced, exit 0.
 
 A future failure requires narrowing or retracting the corresponding claim, or
 fixing the defect, before the branch is presented as validated.
