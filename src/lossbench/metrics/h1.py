@@ -221,18 +221,18 @@ def _pair_statistics(
         # Tail guard (D007). The arm with the lower loss is the one whose
         # unobserved errors would shrink or reverse the difference.
         lower = None if point_loss == 0.0 else ("arm_b" if point_loss > 0.0 else "arm_a")
-        zero_sevs = []
+        zero_sevs: list[str] = []
         for sev_name in _SEVERITIES:
             n_tasks_at_sev = int(by_severity[sev_name]["n_tasks"])
             lower_errors = float(by_severity[sev_name]["errors_" + lower[-1]]) if lower else 1.0
             if lower is not None and n_tasks_at_sev > 0 and lower_errors == 0.0:
-                zero_sevs.append((sev_name, n_tasks_at_sev))
+                zero_sevs.append(sev_name)
         margin = float(
             sum(
                 profile.severity_costs[sev_name]
                 * trials
-                * zero_count_upper_bound(n_tasks_at_sev)
-                for sev_name, n_tasks_at_sev in zero_sevs
+                * zero_count_upper_bound(int(by_severity[sev_name]["n_tasks"]))
+                for sev_name in zero_sevs
             )
         )
         clears = margin == 0.0 or (lo > margin if point_loss > 0.0 else hi < -margin)
@@ -577,7 +577,7 @@ def h1_report(
                     row["verdict_reason"] = (
                         f"all tasks: {primary}; with the {sensitivity['dropped_tasks']} "
                         f"{as_ties}: "
-                        f"{sens['verdict']} ({sens['verdict_reason']}). The two must "
+                        f"{sensitivity['verdict']} ({sensitivity['verdict_reason']}). The two must "
                         f"agree ({entry})"
                     )
                     row["verdict"] = VERDICT_NO_VERDICT
