@@ -27,8 +27,4 @@ def test_mypy_exemptions_are_exactly_the_matching_frozen_src_files():
         and hashlib.sha256((REPO / path).read_bytes()).hexdigest() == rec["sha256"]
     }
     as_modules = {p[len("src/") : -len(".py")].replace("/", ".") for p in matching}
-    # audit_verifier_v1 is the post hoc D036 successor prototype rather than a
-    # byte-matching HSR freeze file. It is excluded under the same do-not-edit
-    # governance hold because mypy reports four errors there (recorded in the
-    # implementation report) and a maintainer must decide whether to repair it.
-    assert exempt == as_modules | {"lossbench.vnext.audit_verifier_v1"}
+    assert exempt == as_modules

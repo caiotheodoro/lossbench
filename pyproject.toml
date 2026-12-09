@@ -75,14 +75,13 @@ check_untyped_defs = true
 module = ["sklearn.*", "scipy.*", "duckdb.*", "huggingface_hub.*", "gradio.*"]
 ignore_missing_imports = true
 
-# Byte-frozen harness files (HSR r45 protocol_freeze.json harness_files; D038),
-# plus the post hoc D036 successor audit prototype. Type errors in these files
-# are recorded, not fixed: editing them needs a dated maintainer decision.
+# Byte-frozen harness files (HSR r45 protocol_freeze.json harness_files; D038).
+# Type errors in these files are recorded, not fixed: editing them needs a
+# dated maintainer decision.
 [[tool.mypy.overrides]]
 module = [
     "lossbench.eval.harness",
     "lossbench.schema",
-    "lossbench.vnext.audit_verifier_v1",
     "lossbench.vnext.controls",
     "lossbench.vnext.hidden_state",
     "lossbench.vnext.hsr_micro",

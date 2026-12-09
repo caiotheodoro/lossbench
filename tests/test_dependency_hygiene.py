@@ -23,7 +23,7 @@ def test_duckdb_stays_runtime_because_full_run_writes_the_audit_ledger():
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text())
     runtime = set(pyproject["project"]["dependencies"])
     assert any(dep.startswith("duckdb") for dep in runtime)
-    full_run = (REPO / "scripts/full_run.py").read_text()
+    full_run = (REPO / "src/lossbench/run/cli.py").read_text()
     assert "AuditLedger" in full_run
     assert "workload.duckdb" in full_run
 

@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   validate:
-    name: lint + tests (${{ matrix.os }})
+    name: validate (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,11 +35,8 @@ jobs:
       - name: Install
         run: make install
 
-      - name: Lint
-        run: make lint
-
-      - name: Tests
-        run: uv run pytest -rs
+      - name: Lint, typecheck, and test
+        run: make validate
 
       - name: Procfs tests ran on Linux
         if: runner.os == 'Linux'
