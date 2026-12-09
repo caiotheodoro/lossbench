@@ -357,7 +357,7 @@ is not measured is listed in `docs/CLAIMS.md`.
 | `docs/PLAN-STATUS.md` | Honest delivery status: delivered, partial, open, or tested-not-met, with triggers |
 | `docs/DECISIONS-INDEX.md` | Generated index of the dated decision log |
 | `docs/RED-TEAM.md` | Attacks on this repository's claims with the exact checks run |
-| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package; filename retains historical working title `regretbench` (D046) |
+| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package; filename retains historical working title `regretbench` (D048) |
 | `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
 

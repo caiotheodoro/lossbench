@@ -35,7 +35,8 @@ class StubRunner:
         """
         start = time.perf_counter()
         task_id = params.get("task_id")
-        text = self._responses.get(task_id, self._responses.get(prompt, self._default_text))
+        key = task_id if isinstance(task_id, str) else prompt
+        text = self._responses.get(key, self._responses.get(prompt, self._default_text))
         latency_ms = (time.perf_counter() - start) * 1000.0
         token_usage = {
             "prompt_tokens": max(1, len(prompt.split())),

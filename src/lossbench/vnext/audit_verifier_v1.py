@@ -314,11 +314,15 @@ def audit_calibration_statistics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         hi = (index + 1) / 10
         members = [pair for pair in usable if lo <= pair[0] < hi or (index == 9 and pair[0] == 1.0)]
         count = len(members)
-        mean_conf = sum(pair[0] for pair in members) / count if count else None
-        accuracy = sum(float(pair[1]) for pair in members) / count if count else None
-        gap = accuracy - mean_conf if count else None
         if count:
+            mean_conf = sum(pair[0] for pair in members) / count
+            accuracy = sum(float(pair[1]) for pair in members) / count
+            gap = accuracy - mean_conf
             ece += count / n * abs(gap)
+        else:
+            mean_conf = None
+            accuracy = None
+            gap = None
         bins.append(
             {
                 "bin": index,

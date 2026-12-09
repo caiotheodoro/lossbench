@@ -90,7 +90,7 @@ Semantic rules:
 ## 2. Repo layout (final)
 
 ```
-lossbench/  # renamed from the historical regretbench working title under D046
+lossbench/  # renamed from the historical regretbench working title under D048
 ├── pyproject.toml            (P0)
 ├── Makefile                  (P0)
 ├── README.md                 (P0 skeleton, P3 content)

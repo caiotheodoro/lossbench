@@ -1675,7 +1675,27 @@ Written before any finance-v2 outcome exists and before any registered-run pre-r
 
 **Reversal.** A band-to-entry change after any finance-v2 outcome is seen is post hoc and must be marked as such wherever used. Before outcome inspection it may be changed only by a new dated decision entry; silently editing the mapping is not authorized.
 
-## D046 (2026-12-09): project and artifact naming
+## D046 (2026-12-09): metric version 2 for new runs; v1 replay semantics preserved
+
+Written as a scoring-semantics version decision. This entry changes no seed, task byte, prompt, verifier, cost profile, stored completion, frozen evidence byte, H1 rule, or historical artifact. It does not re-score the committed seed-7 artifact as a new measurement and does not alter what its stored numbers meant under the scorer in force when they were written.
+
+**Decision.** New `full_run` executions write `metric_version: 2`. Under version 2, headline severity-weighted loss and paired loss differences are mean loss per trial rather than the version-1 total over trials; paired comparisons fail loudly unless every arm has the same tasks in the same order and complete same-sample trial coverage; report output includes cost-ratio ranking stability alongside the actual per-arm error/severity sensitivity curves. Version 1 remains executable through `--metric-version 1` solely for replay and compatibility. Absence of `metric_version` in a historical run configuration means version 1. `scripts/check_artifact.py` passes the recorded version, defaulting to 1 when absent, so a committed version-1 real artifact is replayed with version-1 semantics and is never regenerated.
+
+**Boundary.** This is not a new H1 estimand and does not make a single-seed or single-trial roster more replicable than it is. TPS version 2 is mean-per-step for the same length-invariance reason; TPS version 1 sum-over-steps remains available only as replay-compatible semantics. A retry-assisted run remains outside pass@1 and H1 evidence regardless of metric version.
+
+**Reversal.** None retroactively. Any future scoring change must use a new `metric_version`, preserve replay behavior for prior versions, and be recorded before affected outcome inspection. Reinterpreting a version-1 artifact as if it had been produced under version 2 is prohibited.
+
+## D047 (2026-12-09): exact mypy exemption restoration and type-only audit prototype repair
+
+Written before the type-only edit it authorizes and after the wave-1 exemption defect was identified. This entry changes no seed, task byte, prompt, verifier, cost profile, stored completion, frozen HSR byte, D030 byte, D034 byte, measurement outcome, calibration value, or artifact. It does not make the D036 audit prototype a frozen measurement harness and does not authorize any model inference.
+
+**Decision.** The mypy `ignore_errors` override list must equal exactly the `src/lossbench` modules that both appear in the HSR r45 freeze record and still match their frozen bytes, as `tests/test_typing_scope.py` asserts. `src/lossbench/vnext/audit_verifier_v1.py` is not in that byte-matching frozen set and therefore must not be added to the exemption list. The exact mypy findings in that file were: line 319 unsupported subtraction involving `float | None` operands (three operator errors), and line 321 `abs()` receiving `float | Any | None`. The authorized repair is limited to type-preserving control flow inside the existing fixed ten-bin calibration loop: compute `mean_confidence`, `empirical_accuracy`, their difference, and the ECE contribution only in the branch where the bin count is nonzero; leave empty-bin values as `None` exactly as before. No numeric result, schema, output key, rounding, ordering, bin boundary, missing-data rule, or governance status may change.
+
+**Boundary.** This is a post hoc prototype repair under the D036 boundary, not a D034 amendment, not a new frozen protocol, not validation evidence, and not measurement evidence. Any future use of the prototype still requires a new decision entry, a new freeze/protocol generation, fresh mock evidence, and fresh first-completion evidence. The byte-frozen HSR modules remain exempt and unedited.
+
+**Reversal.** None for preserved frozen artifacts. If this control-flow edit changes any output behavior, the edit is unauthorized and must be reverted rather than absorbed. Any further semantic change to `audit_verifier_v1.py` requires its own dated decision before affected outcome inspection.
+
+## D048 (2026-12-09): project and artifact naming
 
 Written as a documentation/naming decision only. It changes no measurement, protocol, seed, artifact byte, scorer, claim status, or distribution outcome.
 

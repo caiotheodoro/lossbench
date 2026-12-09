@@ -64,6 +64,7 @@ def build_report(
     sensitivities: dict[str, list[dict[str, float]]] | None = None,
     ece_results: dict[str, dict] | None = None,
     deferral_results: dict[str, float] | None = None,
+    ranking_stability: dict[str, Any] | None = None,
     metadata: dict[str, str] | None = None,
     honest_limits: list[str] | None = None,
     extra_sections: list[dict[str, Any]] | None = None,
@@ -89,16 +90,18 @@ def build_report(
         report["calibration"] = _checked_calibration(ece_results)
     if deferral_results is not None:
         report["deferral"] = _checked_deferral(deferral_results)
+    if ranking_stability is not None:
+        report["ranking_stability"] = ranking_stability
     if extra_sections:
         report["extra_sections"] = list(extra_sections)
     return report
 
 
-def _sections(report: dict[str, Any]) -> list[_templates._templates.Section]:
+def _sections(report: dict[str, Any]) -> list[_templates.Section]:
     sections: list[_templates.Section] = []
     metadata = report.get("metadata") or {}
     if metadata:
-        rows = tuple(
+        rows: tuple[tuple[str, ...], ...] = tuple(
             (str(key), str(value))
             for key, value in sorted(metadata.items())
             if key != "title"
@@ -140,6 +143,24 @@ def _sections(report: dict[str, Any]) -> list[_templates._templates.Section]:
         )
         sections.append(
             _templates.Section("calibration", "Calibration", "table", ("Model", "ECE", "n"), rows)
+        )
+    stability = report.get("ranking_stability")
+    if stability:
+        rows = tuple(
+            (
+                _templates.format_number(ratio),
+                " < ".join(str(model) for model in ranked),
+            )
+            for ratio, ranked in sorted(stability.get("rankings", {}).items())
+        )
+        sections.append(
+            _templates.Section(
+                "ranking-stability",
+                f"Ranking Stability ({stability.get('flips', 0)} ranking flips)",
+                "table",
+                ("cost ratio", "loss ranking, best first"),
+                rows,
+            )
         )
     deferral = report.get("deferral")
     if deferral:

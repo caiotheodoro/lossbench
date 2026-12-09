@@ -1,4 +1,4 @@
-.PHONY: validate lint test install determinism artifact-check severity-construct reproduce stakes
+.PHONY: validate lint typecheck test test-core install determinism artifact-check severity-construct reproduce stakes
 
 RUN := artifacts/2026-12-05T003713-openai_compat-seed7-steps1
 
@@ -16,8 +16,14 @@ install:
 lint:
 	uv run ruff check src tests scripts packaging examples
 
+typecheck:
+	uv run mypy
+
 test:
 	uv run pytest
+
+test-core:
+	uv run pytest -m "not frozen_experiment"
 
 determinism:
 	@# Two full runs from the same seed must produce byte-identical report.md,
@@ -55,4 +61,4 @@ reproduce: artifact-check
 stakes:
 	uv run python scripts/stakes_usd.py
 
-validate: lint test
+validate: lint typecheck test

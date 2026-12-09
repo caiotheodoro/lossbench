@@ -182,7 +182,7 @@ class DriftMonitor:
 
         reports: list[DriftReport] = []
 
-        psi_stat = psi(self._baseline_expected_loss, window_loss)
+        psi_stat = psi(self._baseline_expected_loss.tolist(), window_loss.tolist())
         loss_alert = psi_stat > self.psi_threshold
         reports.append(
             DriftReport(
@@ -195,7 +195,9 @@ class DriftMonitor:
         )
 
         if self._baseline_calibrated_p.size and window_p.size:
-            ks_stat, ks_p = ks_drift(self._baseline_calibrated_p, window_p)
+            ks_stat, ks_p = ks_drift(
+                self._baseline_calibrated_p.tolist(), window_p.tolist()
+            )
             p_alert = ks_p < self.ks_p_threshold
             reports.append(
                 DriftReport(

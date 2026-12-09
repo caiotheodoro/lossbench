@@ -91,10 +91,10 @@ def normalize_outcome(domain: str, outcome: Mapping[str, Any]) -> dict[str, Any]
 def classify(task: Task, text: Any) -> str:
     """One of CATEGORIES for one completion of one task."""
     strict = None if is_blank_completion(text) else parse_outcome(text)
-    if is_answer(strict) and domain_verifier(task, strict):
+    if isinstance(strict, dict) and is_answer(strict) and domain_verifier(task, strict):
         return "pass_strict"
     lenient = lenient_parse(text)
-    if not is_answer(lenient):
+    if not isinstance(lenient, dict) or not is_answer(lenient):
         return "no_answer"
     if domain_verifier(task, normalize_outcome(task.domain, lenient)):
         return "format_only"
