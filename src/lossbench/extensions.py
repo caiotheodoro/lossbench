@@ -7,9 +7,12 @@ otherwise discover third-party code implicitly.
 
 from __future__ import annotations
 
+import importlib
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Any
 
 from lossbench.schema import Task
@@ -56,6 +59,20 @@ _REPLACEABLE_SHIPPED_VERIFIER_DOMAINS = {
     "verifier_settlement": "settlement",
 }
 
+# EvalHarness is part of the frozen HSR measurement closure, so it must keep
+# its frozen bytes. Its dispatch table is nevertheless process-local mutable
+# Python state. Registration bridges non-shipped verifiers through that seam
+# by installing one synthetic module outside the frozen closure and pointing
+# only explicitly registered verifier names at it. The shipped names are not
+# bridged while they use their shipped implementations: they continue through
+# the harness's original lazy-import path byte-for-byte. An explicit
+# replace=True of a shipped verifier is bridged only for the life of that
+# replacement, and restoring the shipped implementation restores the original
+# table entry.
+_EXTENSION_VERIFIER_MODULE_NAME = "lossbench._registered_extension_verifiers"
+_BRIDGED_VERIFIERS: set[str] = set()
+_HARNESS_VERIFIER_BASELINE: dict[str, str] | None = None
+
 
 def register_domain(
     name: str,
@@ -101,9 +118,12 @@ def register_domain(
     if old is not None:
         _VERIFIERS.pop(old.verifier_name, None)
         _VERIFIER_OWNERS.pop(old.verifier_name, None)
+        if old.verifier_name != verifier_name:
+            _unbridge_harness_verifier(old.verifier_name)
     _DOMAINS[name] = spec
     _VERIFIERS[verifier_name] = verifier
     _VERIFIER_OWNERS[verifier_name] = name
+    _bridge_harness_verifier(verifier_name, verifier)
     return spec
 
 
@@ -242,6 +262,64 @@ def _validate_name(value: str, *, kind: str) -> None:
         raise ValueError(
             f"{kind} name must be lowercase snake_case matching {_NAME_RE.pattern!r}; got {value!r}"
         )
+
+
+def _harness_verifier_table() -> dict[str, str]:
+    """Return the frozen harness's verifier-module table and snapshot its baseline."""
+    global _HARNESS_VERIFIER_BASELINE
+    harness = importlib.import_module("lossbench.eval.harness")
+    if _HARNESS_VERIFIER_BASELINE is None:
+        _HARNESS_VERIFIER_BASELINE = dict(harness._VERIFIER_MODULES)
+    return harness._VERIFIER_MODULES
+
+
+def _extension_verifier_module() -> ModuleType:
+    module = sys.modules.get(_EXTENSION_VERIFIER_MODULE_NAME)
+    if module is None:
+        module = ModuleType(_EXTENSION_VERIFIER_MODULE_NAME)
+        module.__doc__ = "Process-local verifier attributes installed by register_domain."
+        sys.modules[_EXTENSION_VERIFIER_MODULE_NAME] = module
+    return module
+
+
+def _is_shipped_builtin_verifier(
+    verifier_name: str, verifier: Callable[[Task, dict[str, Any]], bool]
+) -> bool:
+    shipped = {
+        "verifier_reconciliation": _verifier_reconciliation_builtin,
+        "verifier_payment_repair": _verifier_payment_repair_builtin,
+        "verifier_settlement": _verifier_settlement_builtin,
+    }
+    return shipped.get(verifier_name) is verifier
+
+
+def _bridge_harness_verifier(
+    verifier_name: str, verifier: Callable[[Task, dict[str, Any]], bool]
+) -> None:
+    if _is_shipped_builtin_verifier(verifier_name, verifier):
+        _unbridge_harness_verifier(verifier_name)
+        return
+    table = _harness_verifier_table()
+    module = _extension_verifier_module()
+    setattr(module, verifier_name, verifier)
+    table[verifier_name] = _EXTENSION_VERIFIER_MODULE_NAME
+    _BRIDGED_VERIFIERS.add(verifier_name)
+
+
+def _unbridge_harness_verifier(verifier_name: str) -> None:
+    if verifier_name not in _BRIDGED_VERIFIERS:
+        return
+    table = _harness_verifier_table()
+    assert _HARNESS_VERIFIER_BASELINE is not None
+    original_module = _HARNESS_VERIFIER_BASELINE.get(verifier_name)
+    if original_module is None:
+        table.pop(verifier_name, None)
+    else:
+        table[verifier_name] = original_module
+    module = sys.modules.get(_EXTENSION_VERIFIER_MODULE_NAME)
+    if module is not None and hasattr(module, verifier_name):
+        delattr(module, verifier_name)
+    _BRIDGED_VERIFIERS.discard(verifier_name)
 
 
 def _generate_reconciliation_builtin(
