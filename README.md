@@ -270,7 +270,9 @@ size, and `null` where a comparison is not a measurement), `report.md`, `contami
 and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
 `uv.lock` hash; for a real run also the endpoint, sampling parameters,
 prices, spend and provider-reported model ids, with every completion kept in
-`completions.jsonl`). The run also writes a `workload.duckdb` ledger next to them;
+`completions.jsonl`). A real run also writes `artifact_manifest.json` for the
+files emitted at that point; external annexes added later require a manifest
+rewrite before commit. The run also writes a `workload.duckdb` ledger next to them;
 it is gitignored and not part of the committed evidence. Stub runs carry an
 unmissable banner in every file.
 
@@ -287,8 +289,16 @@ labelled retry-assisted and reports no pass@1.
 
 `make artifact-check` reruns the committed stub artifact's configuration and
 re-scores the committed real-run completions; it fails if the output differs
-or if a recorded git revision is not an ancestor of HEAD. No results tag
-exists yet. What is and is not measured is listed in `docs/CLAIMS.md`.
+or if a recorded git revision is not an ancestor of HEAD. Before that replay
+it verifies the real artifact's `artifact_manifest.json`: exact file set,
+byte counts and SHA-256 for every committed regular evidence file, including
+`server_calls.jsonl`, model cards, reports, certificates, logs and annexes.
+A missing, extra or mutated covered file fails closed. The manifest cannot
+hash itself, so in a git checkout the gate also compares it byte-for-byte
+with HEAD; outside git it is internal consistency only. The gitignored binary
+`workload.duckdb`/WAL ledger remains outside committed manifest coverage.
+No results tag exists yet. What is and is not measured is listed in
+`docs/CLAIMS.md`.
 
 </details>
 

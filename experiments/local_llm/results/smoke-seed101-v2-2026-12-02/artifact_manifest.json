@@ -1,0 +1,83 @@
+{
+  "schema": "lossbench.artifact-manifest.v1",
+  "hash_algorithm": "sha256",
+  "coverage": {
+    "covered": "every regular file under the run directory except artifact_manifest.json, workload.duckdb and workload.duckdb.wal",
+    "not_covered": [
+      {
+        "path": "artifact_manifest.json",
+        "reason": "a file cannot contain its own hash; in a git checkout the artifact gate compares this file byte-for-byte with HEAD, so the git tree is the trust anchor; outside a git checkout only internal consistency is checked"
+      },
+      {
+        "path": "workload.duckdb",
+        "reason": "binary audit ledger is a runtime artifact excluded by .gitignore; its bytes are outside the committed manifest"
+      },
+      {
+        "path": "workload.duckdb.wal",
+        "reason": "binary audit-ledger write-ahead log is a runtime artifact excluded by .gitignore; its bytes are outside the committed manifest"
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "completions.jsonl",
+      "sha256": "42d36c99b0f81bf463cf9357f796551a4b5818a0416c5b478ff40d01881e760f",
+      "bytes": 135324
+    },
+    {
+      "path": "contamination_certificate.json",
+      "sha256": "c8b2a85ae4114e254ba37d636adc77c4610aeb4f5358c35f50bdedd42d7b85b3",
+      "bytes": 402
+    },
+    {
+      "path": "format_audit.json",
+      "sha256": "d41dd8e70f0361b8fc21b4036e168b0b3f90037288dc60fb604a053b7ff7a805",
+      "bytes": 759
+    },
+    {
+      "path": "full_run.log",
+      "sha256": "ec4de1766aa200fcdb925b90aa38a6202e56702cc6e0e1d94fc15f7a84478343",
+      "bytes": 893
+    },
+    {
+      "path": "h1_validity.json",
+      "sha256": "514e5fac3366cd47cc3216db60226f4ce5778a841f6bc5e6ff8e7ed1934f5b4f",
+      "bytes": 5285
+    },
+    {
+      "path": "intervals.json",
+      "sha256": "57431142c8b24e389c8bd2935f74c5d131c247bf33dbfde0e1c442bec6790ee3",
+      "bytes": 44832
+    },
+    {
+      "path": "leaderboard.json",
+      "sha256": "9bff5b0b35e893f64b49b865cd7244afd249b7b59f9af6241fd12772c73bbc37",
+      "bytes": 3554
+    },
+    {
+      "path": "model_cards/llama-3.2-3b-instruct-q4_k_m.md",
+      "sha256": "71e3b601ebe65c7db9ebbadc8ddfbf5b6c3a364fa07e3012d2e2e22292b3657f",
+      "bytes": 494
+    },
+    {
+      "path": "model_cards/qwen2.5-1.5b-instruct-q4_k_m.md",
+      "sha256": "6e93a0e37ad0e79b6cec26ad13a9f0c037719963eaecdd630d214b59e8e5c77d",
+      "bytes": 495
+    },
+    {
+      "path": "report.md",
+      "sha256": "1711c96ba3900a96c014d3456ed4b7d41466ee8a3312dda78bca3175208a0d2d",
+      "bytes": 4873
+    },
+    {
+      "path": "runconfig.json",
+      "sha256": "779e1da39e4bca9747aff4ff7974a62ef9012537a44a4234c924cca75181e17b",
+      "bytes": 1966
+    },
+    {
+      "path": "server_calls.jsonl",
+      "sha256": "d7d58361ded2f67d7e2b87779dcfd6afa281af80af10a953b932d8b9c83deb36",
+      "bytes": 193889
+    }
+  ]
+}
