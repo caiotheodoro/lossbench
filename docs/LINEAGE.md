@@ -4,6 +4,17 @@ This file records code or decision rules inherited from upstream work. It is
 not a complete bibliography; `docs/paper/lossbench-draft.md` carries the
 scholarly references.
 
+| Idea | Predates LossBench (source opened) | LossBench adds |
+|---|---|---|
+| Reject option / selective prediction | Chow 1970 (bibliographic record; publisher text unavailable) | review priced per case and errors priced per severity band, in one replayable policy |
+| Conformal risk control | Angelopoulos et al. 2022, arXiv:2208.02814; code commit `3eff946390a8f188b1e5ab700fce21a66a215e7c` | used as a comparator; LossBench does not claim a distribution-free guarantee |
+| Learning to defer | Mozannar & Sontag 2020, arXiv:2006.01862 | not reproduced; named as prior. LossBench prices review and unreviewed errors in a replayable policy rather than learning a deferral loss jointly with a predictor |
+| Cost-quality routing | Ong et al. 2024 (RouteLLM), arXiv:2406.18665; code commit `0b64fdafe049e596a3f5657c219329f24af24198` | prices the routed mistake, not only the call |
+| Reliability over trials | Yao et al. 2024 (tau-bench pass^k), arXiv:2406.12045 | pass^k kept; loss added beside it |
+| Cost-weighted ranking disagreement | Madeyski, Kitchenham, Shepperd 2025 (WMCC, arXiv:2511.12635): MCC and WMCC pick different best LLMs in 55% of evaluable reanalysis studies | the same question, asked of multi-step agent decisions with versioned cost profiles |
+
+The sections below give the copied/comparator provenance in more detail.
+
 ## conformal-risk
 
 - Upstream: `https://github.com/aangelopoulos/conformal-risk`

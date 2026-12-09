@@ -338,6 +338,48 @@ def apply_lossbench_rule(
     )
 
 
+def decision_time_severity(record: dict[str, Any], severity_seen: str) -> Severity:
+    """Extract the severity input a policy is registered to see.
+
+    ``predicted`` is the primary decision-time input: the band of the arm's
+    own predicted class. ``gold`` exists only for explicitly labelled leak
+    sensitivity analysis. Keeping this extraction in one function gives the
+    adversarial tests the same policy-input boundary the generator uses.
+    """
+    if severity_seen == "predicted":
+        return record["pred_severity"]
+    if severity_seen == "gold":
+        return record["task"].severity
+    raise ValueError(f"unknown severity_seen mode: {severity_seen}")
+
+
+def apply_lossbench_rule_to_records(
+    records: list[dict[str, Any]],
+    probabilities,
+    threshold: float,
+    profile: CostProfile,
+    *,
+    severity_seen: str = "predicted",
+) -> np.ndarray:
+    """Apply the guarded rule through the same record-input boundary as the run."""
+    return apply_lossbench_rule(
+        probabilities,
+        [decision_time_severity(record, severity_seen) for record in records],
+        threshold,
+        profile,
+    )
+
+
+def top_k_decisions(scores, k: int) -> np.ndarray:
+    """Exactly k decisions by descending decision-time score, stable ties."""
+    scores = np.asarray(scores, dtype=float)
+    out = np.zeros(len(scores), dtype=bool)
+    order = np.argsort(-scores, kind="stable")
+    for rank, pos in enumerate(order):
+        out[int(pos)] = rank < int(k)
+    return out
+
+
 def matched_threshold(p_error, target_load: float) -> float:
     """Smallest t whose escalation share is <= target_load (reject option)."""
     qs = np.sort(np.asarray(p_error, dtype=float))[::-1]
@@ -403,18 +445,20 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                     grid=40,
                 )
                 tau = float(fit["best_threshold"])
-                lb_train = apply_lossbench_rule(
+                lb_train = apply_lossbench_rule_to_records(
+                    [records[int(train[j])] for j in range(len(train))],
                     [float(p_train[j]) for j in range(len(train))],
-                    [pred_sev[int(train[j])] for j in range(len(train))],
                     tau,
                     profile,
+                    severity_seen="predicted",
                 )
                 target_load = float(lb_train.mean())
-                lb_test_arr = apply_lossbench_rule(
+                lb_test_arr = apply_lossbench_rule_to_records(
+                    [records[int(idx)] for idx in test],
                     [float(p_test[pos]) for pos in range(len(test))],
-                    [pred_sev[int(idx)] for idx in test],
                     tau,
                     profile,
+                    severity_seen="predicted",
                 )
                 lb_test = [bool(v) for v in lb_test_arr]
                 for pos, idx in enumerate(test):
@@ -426,9 +470,9 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                 # no gold outcome enters the ordering. This is stronger and
                 # more exact than carrying a train quantile across a fold.
                 k_review = int(sum(lb_test))
-                order = np.argsort(-p_test, kind="stable")
-                for rank, pos in enumerate(order):
-                    decisions["reject"][int(test[pos])] = rank < k_review
+                reject_test = top_k_decisions(p_test, k_review)
+                for pos, idx in enumerate(test):
+                    decisions["reject"][int(idx)] = bool(reject_test[pos])
                 if k_review:
                     chosen = rng.choice(len(test), size=k_review, replace=False)
                     for pos in chosen:
@@ -526,12 +570,12 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
         # simple sensitivity applies unknown-risk severity substitution only.
         leak = []
         for profile_id, profile in profiles.items():
-            esc = np.asarray(
-                [
-                    should_escalate(p, st, 0.5, profile, expected_loss_guard=True)
-                    for p, st in zip(risk["p_error"], true_sev, strict=True)
-                ],
-                dtype=bool,
+            esc = apply_lossbench_rule_to_records(
+                records,
+                risk["p_error"],
+                0.5,
+                profile,
+                severity_seen="gold",
             )
             loss = policy_losses(esc, errors, true_sev, profile)
             leak.append(
@@ -601,24 +645,37 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any]:
-    tasks = w1["tasks"]
-    strata = [t.domain for t in tasks]
-    true_sev = [t.severity for t in tasks]
-    arms = list(w1["arms"])
-    n = len(tasks)
-    domains = [t.domain for t in tasks]
-    folds = []
-    splitter = StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED)
-    for train, test in splitter.split(np.zeros(n), domains):
-        folds.append({"train": train, "test": test})
+def routing_fold_score_arrays(
+    risks: dict[str, Any], strong: str, weak: str, fold_index: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Training/test routing scores for one outer fold.
 
-    # The strong/weak arm identity is a per-fold training measurement: for
-    # each outer fold the pass rates are computed on that fold's training
-    # rows only, and the fold's own assignment governs every routing quantity
-    # fitted or applied inside it. Unioning training indices across outer
-    # folds would cover every one of the 3,000 tasks (the folds partition
-    # the dataset), leaking held-out outcomes into arm selection.
+    The training score must come from that fold's inner training-fold risk
+    probabilities (``p_train``), never the concatenated out-of-fold
+    ``p_error`` vector: rows in the concatenated vector were scored when they
+    were held out in a *different* outer fold, so using them here can leak
+    the current fold's held-out outcomes into threshold calibration.
+    """
+    strong_fold = risks[strong]["folds"][fold_index]
+    weak_fold = risks[weak]["folds"][fold_index]
+    if not np.array_equal(strong_fold["train"], weak_fold["train"]):
+        raise ValueError("strong/weak risk folds have different training rows")
+    if not np.array_equal(strong_fold["test"], weak_fold["test"]):
+        raise ValueError("strong/weak risk folds have different held-out rows")
+    score_train = weak_fold["p_train"] - strong_fold["p_train"]
+    score_test = weak_fold["p_test"] - strong_fold["p_test"]
+    return strong_fold["train"], strong_fold["test"], score_train, score_test
+
+
+def select_fold_arms(
+    w1: dict[str, Any], arms: list[str], folds: list[dict[str, np.ndarray]]
+) -> list[dict[str, Any]]:
+    """Select strong/weak arms inside each outer fold from its training rows.
+
+    The union of outer-fold training indices is the entire dataset because the
+    folds partition it. Arm identity is therefore never a union measurement:
+    every fold gets rates computed only on that fold's training rows.
+    """
     per_fold = []
     for fold in folds:
         train = fold["train"]
@@ -633,6 +690,26 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
                 "train_pass_rates": rates,
             }
         )
+    return per_fold
+
+
+def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any]:
+    tasks = w1["tasks"]
+    strata = [t.domain for t in tasks]
+    true_sev = [t.severity for t in tasks]
+    arms = list(w1["arms"])
+    n = len(tasks)
+    domains = [t.domain for t in tasks]
+    folds = []
+    splitter = StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED)
+    for train, test in splitter.split(np.zeros(n), domains):
+        folds.append({"train": train, "test": test})
+
+    # The strong/weak arm identity is a per-fold training measurement; the
+    # fold's own assignment governs every routing quantity fitted or applied
+    # inside it. Unioning training indices across outer folds would cover all
+    # rows because the folds partition the dataset.
+    per_fold = select_fold_arms(w1, arms, folds)
     pass_rate = {
         arm: float(np.mean([pf["train_pass_rates"][arm] for pf in per_fold]))
         for arm in arms
@@ -649,8 +726,11 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
         train, test = fold["train"], fold["test"]
         strong_f = per_fold[fi]["strong"]
         weak_f = per_fold[fi]["weak"]
-        score_train = risks[weak_f]["p_error"][train] - risks[strong_f]["p_error"][train]
-        score_test = risks[weak_f]["p_error"][test] - risks[strong_f]["p_error"][test]
+        risk_train, risk_test, score_train, score_test = routing_fold_score_arrays(
+            risks, strong_f, weak_f, fi
+        )
+        if not np.array_equal(risk_train, train) or not np.array_equal(risk_test, test):
+            raise ValueError("routing strong-arm fold does not match risk fold")
         b_train = float((score_train >= 0.5).mean())
         train_shares.append(b_train)
         threshold = threshold_for_share(score_train, b_train)
@@ -691,14 +771,16 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
             # comparison exactly fixed-budget rather than approximately so.
             k_strong = int(cost_decisions[test].sum())
             gaps_test = []
-            for i in test:
+            strong_p_test = risks[strong_f]["folds"][fi]["p_test"]
+            weak_p_test = risks[weak_f]["folds"][fi]["p_test"]
+            for pos, i in enumerate(test):
                 i = int(i)
                 ps = (
-                    risks[strong_f]["p_error"][i]
+                    float(strong_p_test[pos])
                     * profile.cost(w1["arms"][strong_f][i]["pred_severity"])
                 )
                 pw = (
-                    risks[weak_f]["p_error"][i]
+                    float(weak_p_test[pos])
                     * profile.cost(w1["arms"][weak_f][i]["pred_severity"])
                 )
                 gaps_test.append(ps - pw)
@@ -782,10 +864,7 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
 def build_results() -> dict[str, Any]:
     w1 = load_w1()
     escalation = evaluate_escalation(w1)
-    risks = {
-        arm: {"p_error": escalation["arms"][arm]["_risk"]["p_error"]}
-        for arm in w1["arms"]
-    }
+    risks = {arm: escalation["arms"][arm]["_risk"] for arm in w1["arms"]}
     routing = evaluate_routing(w1, risks)
     llm = {
         "schema": "lossbench.related-work-h2h.v1",
@@ -807,8 +886,7 @@ def build_results() -> dict[str, Any]:
     w2 = load_w2()
     control_escalation = evaluate_escalation(w2)
     control_risks = {
-        arm: {"p_error": control_escalation["arms"][arm]["_risk"]["p_error"]}
-        for arm in w2["arms"]
+        arm: control_escalation["arms"][arm]["_risk"] for arm in w2["arms"]
     }
     control_routing = evaluate_routing(w2, control_risks)
     control = {

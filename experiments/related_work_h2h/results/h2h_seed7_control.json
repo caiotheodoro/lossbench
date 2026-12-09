@@ -11594,7 +11594,7 @@
   ],
   "risk_model": "same 5-fold stratified-by-domain logistic regression protocol as W1; stated confidence is the classifier's top class probability",
   "routing": {
-    "budget_b": 0.011333333333333334,
+    "budget_b": 0.015833333333333335,
     "comparisons": [
       {
         "loss_aware_beats_cost_only": false,
@@ -11635,7 +11635,7 @@
     ],
     "rows": [
       {
-        "budget_b_train_mean": 0.011333333333333334,
+        "budget_b_train_mean": 0.015833333333333335,
         "cost_only": {
           "loss_per_1000": 757.8000000000001,
           "strong_share": 0.011
@@ -11705,7 +11705,7 @@
         "weak_arm": "flat_tree"
       },
       {
-        "budget_b_train_mean": 0.011333333333333334,
+        "budget_b_train_mean": 0.015833333333333335,
         "cost_only": {
           "loss_per_1000": 72905.66666666666,
           "strong_share": 0.011
@@ -11775,7 +11775,7 @@
         "weak_arm": "flat_tree"
       },
       {
-        "budget_b_train_mean": 0.011333333333333334,
+        "budget_b_train_mean": 0.015833333333333335,
         "cost_only": {
           "loss_per_1000": 283156.1666666666,
           "strong_share": 0.011

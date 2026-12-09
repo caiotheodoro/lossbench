@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -11,9 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.run import (
-    apply_lossbench_rule,
+    apply_lossbench_rule_to_records,
     matched_threshold,
     policy_losses,
+    routing_fold_score_arrays,
+    select_fold_arms,
+    top_k_decisions,
 )
 from lossbench.costs.registry import load_cost_profile
 from lossbench.schema import Severity
@@ -58,17 +62,16 @@ def test_matched_load_is_matched():
 
 
 def test_policies_see_no_gold():
-    """Gold bands permuted through the real policy path leave decisions unchanged.
+    """Permuted gold bands pass through policy records and do not move decisions.
 
-    This exercises the actual decision objects the pipeline uses: the guarded
-    LossBench rule (`apply_lossbench_rule`, which calls the shared
-    `should_escalate`) and the matched-load reject ordering. Gold severity
-    bands and gold error labels are permuted across the held-out tasks; every
-    escalation decision must be bit-identical, because the decision path only
-    reads decision-time P(error) and the predicted band. The permutation is
-    proven non-vacuous by pricing: realised losses under the permuted gold DO
-    change, so the permuted gold genuinely passed through the evaluation
-    surface and only the decisions are invariant.
+    The unit under test is the same record-input boundary used by the result
+    generator: ``apply_lossbench_rule_to_records`` extracts the severity the
+    policy is registered to see, then calls the shared guarded escalation
+    predicate. Gold bands are permuted inside those records. The primary
+    ``predicted`` mode must be bit-invariant, while explicit ``gold`` mode and
+    realised pricing must move; those moving controls prove the records and
+    permutation are not vacuous. The matched-load reject comparator is also
+    exercised through the production top-k decision object.
     """
     profile = load_cost_profile("reconciliation")
     rng = np.random.default_rng(20261209)
@@ -77,42 +80,137 @@ def test_policies_see_no_gold():
     pred_sev = [Severity.HIGH if i % 3 else Severity.LOW for i in range(n)]
     true_sev = [Severity((["LOW", "MEDIUM", "HIGH", "CRITICAL"])[i % 4]) for i in range(n)]
     errors = (p_error > 0.5).astype(bool)
-    threshold = 0.35
+    threshold = 0.9
 
-    before = apply_lossbench_rule(p_error, pred_sev, threshold, profile)
+    def records_with_gold(bands):
+        return [
+            {"pred_severity": pred_sev[i], "task": SimpleNamespace(severity=bands[i])}
+            for i in range(n)
+        ]
+
+    records = records_with_gold(true_sev)
+    before = apply_lossbench_rule_to_records(
+        records, p_error, threshold, profile, severity_seen="predicted"
+    )
     loss_before = policy_losses(before, errors, true_sev, profile)
 
     permutation = rng.permutation(n)
     # A permutation is only a permutation test if it moves some rows.
     assert not np.array_equal(permutation, np.arange(n))
     true_sev_permuted = [true_sev[i] for i in permutation]
-    errors_permuted = errors[permutation]
+    permuted_records = records_with_gold(true_sev_permuted)
 
-    after = apply_lossbench_rule(p_error, pred_sev, threshold, profile)
-    loss_after = policy_losses(after, errors_permuted, true_sev_permuted, profile)
+    after = apply_lossbench_rule_to_records(
+        permuted_records, p_error, threshold, profile, severity_seen="predicted"
+    )
+    loss_after = policy_losses(after, errors, true_sev_permuted, profile)
 
-    # Decisions through the real policy objects are invariant to the gold
-    # permutation; pricing is not, proving the permutation was exercised.
+    # The same records, with permuted gold, go through the real policy-input
+    # boundary. Primary decisions are invariant; pricing is not.
     assert np.array_equal(before, after)
     assert not np.allclose(loss_before, loss_after)
 
-    # The matched-load reject comparator is a pure function of decision-time
-    # P(error) ordering; the same gold permutation cannot enter it either.
-    t = matched_threshold(p_error, 0.4)
-    reject_before = p_error >= t
-    reject_after = p_error >= matched_threshold(p_error, 0.4)
-    assert np.array_equal(reject_before, reject_after)
-    reject_loss_before = policy_losses(reject_before, errors, true_sev, profile)
-    reject_loss_after = policy_losses(reject_before, errors_permuted, true_sev_permuted, profile)
+    # Non-vacuity controls on the same boundary: gold mode does observe the
+    # permuted bands, and the primary mode is not a constant policy because
+    # permuting its legitimate P(error) input moves decisions.
+    gold_before = apply_lossbench_rule_to_records(
+        records, p_error, threshold, profile, severity_seen="gold"
+    )
+    gold_after = apply_lossbench_rule_to_records(
+        permuted_records, p_error, threshold, profile, severity_seen="gold"
+    )
+    assert not np.array_equal(gold_before, gold_after)
+    moved = apply_lossbench_rule_to_records(
+        records, p_error[permutation], threshold, profile, severity_seen="predicted"
+    )
+    assert not np.array_equal(before, moved)
+
+    # The reject comparator used in the run is exact top-k over decision-time
+    # P(error). Gold is absent from that decision object; permuted gold still
+    # changes its realised pricing, showing the adversarial input was live.
+    k = int(np.floor(0.4 * n))
+    reject = top_k_decisions(p_error, k)
+    reject_loss_before = policy_losses(reject, errors, true_sev, profile)
+    reject_loss_after = policy_losses(reject, errors, true_sev_permuted, profile)
+    assert int(reject.sum()) == k
     assert not np.allclose(reject_loss_before, reject_loss_after)
 
-    # Sensitivity control: the decisions ARE responsive to their legitimate
-    # decision-time inputs, so the invariance above is not a degenerate
-    # constant policy. Permuting P(error) itself must move at least one
-    # decision through the same policy objects.
-    p_permuted = p_error[permutation]
-    moved = apply_lossbench_rule(p_permuted, pred_sev, threshold, profile)
-    assert not np.array_equal(before, moved)
+    # Keep the public threshold helper pinned as well: it is the documented
+    # quantile form of the same cost-blind reject rule.
+    t = matched_threshold(p_error, 0.4)
+    assert abs(float((p_error >= t).mean()) - 0.4) <= 1 / n
+
+
+def test_strong_arm_selection_is_per_fold_not_union():
+    """A union measurement would pick A here; the registered procedure does not."""
+    passes = {
+        "a": [True, True, False, True],
+        "b": [False, False, True, True],
+    }
+    w1 = {
+        "arms": {
+            arm: [{"error": not passed} for passed in values]
+            for arm, values in passes.items()
+        }
+    }
+    folds = [
+        {"train": np.array([0, 1]), "test": np.array([2, 3])},
+        {"train": np.array([2, 3]), "test": np.array([0, 1])},
+    ]
+    selected = select_fold_arms(w1, ["a", "b"], folds)
+    assert [row["strong"] for row in selected] == ["a", "b"]
+    assert [row["weak"] for row in selected] == ["b", "a"]
+    assert selected[0]["train_pass_rates"] == {"a": 1.0, "b": 0.0}
+    assert selected[1]["train_pass_rates"] == {"a": 0.5, "b": 1.0}
+    # The rejected union-of-all-outer-training-folds procedure sees every row
+    # and would select a single global strong arm here.
+    union_rates = {arm: float(np.mean(values)) for arm, values in passes.items()}
+    assert union_rates == {"a": 0.75, "b": 0.5}
+    assert max(union_rates, key=union_rates.get) == "a"
+
+
+def test_routing_training_scores_use_inner_fold_probabilities():
+    """Router calibration cannot read the concatenated outer OOF vector.
+
+    Rows in ``p_error`` are produced when they are held out in another outer
+    fold; using them as the current fold's training signal can leak the
+    current held-out labels. This regression test poisons that concatenated
+    vector and requires the production fold-score helper to be invariant.
+    """
+    train = np.array([2, 0])
+    test = np.array([1])
+
+    def risk(p_train, p_test, poison):
+        return {
+            "p_error": np.asarray(poison),
+            "folds": [
+                {
+                    "train": train,
+                    "test": test,
+                    "p_train": np.asarray(p_train),
+                    "p_test": np.asarray(p_test),
+                }
+            ],
+        }
+
+    clean = {
+        "strong": risk([0.2, 0.3], [0.4], [99.0, 99.0, 99.0]),
+        "weak": risk([0.5, 0.8], [0.7], [99.0, 99.0, 99.0]),
+    }
+    poisoned = {
+        "strong": risk([0.2, 0.3], [0.4], [0.0, 1.0, 0.0]),
+        "weak": risk([0.5, 0.8], [0.7], [1.0, 0.0, 1.0]),
+    }
+    expected_train = np.array([0.3, 0.5])
+    expected_test = np.array([0.3])
+    for risks in (clean, poisoned):
+        got_train, got_test, score_train, score_test = routing_fold_score_arrays(
+            risks, "strong", "weak", 0
+        )
+        assert np.array_equal(got_train, train)
+        assert np.array_equal(got_test, test)
+        assert np.allclose(score_train, expected_train)
+        assert np.allclose(score_test, expected_test)
 
 
 def test_results_regenerate():
@@ -124,6 +222,21 @@ def test_results_regenerate():
         text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_lineage_separates_required_prior_work_rows():
+    text = (REPO / "docs/LINEAGE.md").read_text()
+    assert "| Idea | Predates LossBench (source opened) | LossBench adds |" in text
+    required = {
+        "Learning to defer": ("Mozannar & Sontag 2020", "not reproduced"),
+        "Reliability over trials": ("tau-bench pass^k", "loss added beside it"),
+        "Cost-weighted ranking disagreement": ("WMCC", "multi-step agent decisions"),
+    }
+    for idea, fragments in required.items():
+        row = next((line for line in text.splitlines() if line.startswith(f"| {idea} |")), None)
+        assert row, f"missing lineage table row for {idea}"
+        for fragment in fragments:
+            assert fragment in row
 
 
 def test_paper_cites_committed_h2h():

@@ -54,8 +54,11 @@ labelled leak sensitivity, never as the headline.
 Review load and strong-arm budget are exact up to integer k. k is computed
 from decision-time escalation/routing choices on each held-out fold, never
 from gold outcomes. Risk models and the LossBench threshold are fitted on
-training folds; the comparator's top-k operation is budget enforcement, not
-label fitting. Random comparators choose exactly k deterministic seeded rows.
+training folds; router calibration uses the inner training-fold probabilities
+for the same outer fold, never the concatenated outer out-of-fold vector
+(rows in that vector were held out in a different fold). The comparator's
+top-k operation is budget enforcement, not label fitting. Random comparators
+choose exactly k deterministic seeded rows.
 
 ## Workloads
 

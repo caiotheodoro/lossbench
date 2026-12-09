@@ -2654,7 +2654,7 @@
   ],
   "risk_model": "5-fold stratified-by-domain logistic regression (liblinear, standardized); features: domain, predicted class, predicted severity, stated confidence, prompt/completion tokens; inner training-fold probabilities fit thresholds/CRC, outer probabilities price held-out folds",
   "routing": {
-    "budget_b": 0.17133333333333334,
+    "budget_b": 0.16091666666666665,
     "comparisons": [
       {
         "loss_aware_beats_cost_only": false,
@@ -2695,10 +2695,10 @@
     ],
     "rows": [
       {
-        "budget_b_train_mean": 0.17133333333333334,
+        "budget_b_train_mean": 0.16091666666666665,
         "cost_only": {
           "loss_per_1000": 667.2666666666667,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "fold_arm_selection": [
           {
@@ -2749,12 +2749,12 @@
         ],
         "loss_aware": {
           "loss_per_1000": 1138.0666666666666,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "profile": "reconciliation",
         "random_floor": {
-          "loss_per_1000": 1122.0,
-          "strong_share": 0.171
+          "loss_per_1000": 1129.3999999999999,
+          "strong_share": 0.17133333333333334
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
         "strong_arm_selection": "unanimous across outer folds",
@@ -2765,10 +2765,10 @@
         "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
       },
       {
-        "budget_b_train_mean": 0.17133333333333334,
+        "budget_b_train_mean": 0.16091666666666665,
         "cost_only": {
           "loss_per_1000": 53409.666666666664,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "fold_arm_selection": [
           {
@@ -2819,12 +2819,12 @@
         ],
         "loss_aware": {
           "loss_per_1000": 113459.66666666666,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "profile": "principal_risk",
         "random_floor": {
-          "loss_per_1000": 97806.66666666667,
-          "strong_share": 0.171
+          "loss_per_1000": 98480.33333333333,
+          "strong_share": 0.17133333333333334
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
         "strong_arm_selection": "unanimous across outer folds",
@@ -2835,10 +2835,10 @@
         "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
       },
       {
-        "budget_b_train_mean": 0.17133333333333334,
+        "budget_b_train_mean": 0.16091666666666665,
         "cost_only": {
           "loss_per_1000": 207608.1666666667,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "fold_arm_selection": [
           {
@@ -2889,12 +2889,12 @@
         ],
         "loss_aware": {
           "loss_per_1000": 440793.1666666666,
-          "strong_share": 0.171
+          "strong_share": 0.17133333333333334
         },
         "profile": "usd_back_office_v1",
         "random_floor": {
-          "loss_per_1000": 380046.3333333333,
-          "strong_share": 0.171
+          "loss_per_1000": 382662.5,
+          "strong_share": 0.17133333333333334
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
         "strong_arm_selection": "unanimous across outer folds",
