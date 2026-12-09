@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-09: domain and runner reusability hardening
+
+- **One explicit extension seam.** `lossbench.extensions` now provides the
+  supported in-process `register_domain` / `validate_domain` and
+  `register_runner_kind` APIs. The canonical `DOMAINS` tuple remains frozen
+  for measurement compatibility; `registered_domains()` and
+  `registered_runner_kinds()` expose deterministic extension-aware ordering.
+  `EvalHarness` resolves custom verifier names through the same registry.
+- **Custom YAML is strict.** Cost-profile and policy YAML loading rejects
+  missing files, malformed or multi-document YAML, duplicate keys, unknown
+  top-level/nested fields, schema errors and invalid severity-cost mappings;
+  paths are exact rather than implicitly appending `.yaml`. Diagnostics are
+  path-bearing and fail-closed. `decide` and `simulate` accept
+  exactly one of `--cost-model` or `--cost-model-file`.
+- **Executable third-party fixture.** `examples/minimal-third-party/` adds a
+  deterministic network-free toy domain, rule-runner adapter and cost YAML;
+  its test proves registration, validation, generation, harness execution and
+  YAML loading without network access or model inference. The fixture is an
+  interface check only, not a model-quality or external-validity result.
+
 ### 2026-12-09: real-artifact manifest gate
 
 - **The real-inference artifact gate now covers the complete committed annex

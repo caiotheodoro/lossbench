@@ -188,3 +188,67 @@ def test_cli_entrypoint_subprocess():
     )
     assert result.returncode == 0, result.stderr
     assert re.search(r"\d+\.\d+\.\d+", result.stdout)
+
+
+def test_decide_accepts_custom_cost_model_file(tmp_path: Path):
+    policy = _write(tmp_path / "policy.yaml", POLICY_YAML)
+    request = _write(tmp_path / "request.json", _request(0.9))
+    cost_file = _write(
+        tmp_path / "custom_costs.yaml",
+        "id: cli_custom\n"
+        "description: CLI custom profile\n"
+        "severity_costs:\n"
+        "  LOW: 1.0\n"
+        "  MEDIUM: 2.0\n"
+        "  HIGH: 4.0\n"
+        "  CRITICAL: 8.0\n"
+        "escalate_cost: 0.5\n",
+    )
+    result = _invoke_decide(
+        "--request",
+        str(request),
+        "--policy",
+        str(policy),
+        "--cost-model-file",
+        str(cost_file),
+    )
+    assert result.exit_code == 0
+    response = DecisionResponse.model_validate(json.loads(result.output))
+    assert response.decision is DecisionKind.ESCALATE
+
+
+def test_decide_requires_exactly_one_cost_model_source(tmp_path: Path):
+    policy = _write(tmp_path / "policy.yaml", POLICY_YAML)
+    request = _write(tmp_path / "request.json", _request(0.9))
+    neither = _invoke_decide("--request", str(request), "--policy", str(policy))
+    assert neither.exit_code == 1
+    assert "exactly one" in neither.output
+    both = _invoke_decide(
+        "--request",
+        str(request),
+        "--policy",
+        str(policy),
+        "--cost-model",
+        "flat",
+        "--cost-model-file",
+        str(policy),
+    )
+    assert both.exit_code == 1
+    assert "exactly one" in both.output
+
+
+def test_decide_missing_custom_cost_model_file_fails_closed(tmp_path: Path):
+    policy = _write(tmp_path / "policy.yaml", POLICY_YAML)
+    request = _write(tmp_path / "request.json", _request(0.9))
+    missing = tmp_path / "missing.yaml"
+    result = _invoke_decide(
+        "--request",
+        str(request),
+        "--policy",
+        str(policy),
+        "--cost-model-file",
+        str(missing),
+    )
+    assert result.exit_code == 1
+    assert "does not exist" in result.output
+    assert str(missing) in result.output

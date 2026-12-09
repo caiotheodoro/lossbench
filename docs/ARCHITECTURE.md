@@ -155,7 +155,8 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `lossbench.severity_v1` | `severity_v1.py` | Frozen `lossbench.loss-severity.v1` construct schema, exact forward mappings, and legacy-evidence provenance boundary |
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
-| `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry |
+| `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry; strict custom YAML loading |
+| `lossbench.extensions` | `extensions.py` | Explicit in-process registry for third-party domains, verifier dispatch names and model-runner kinds |
 | `lossbench.generate` | `reconciliation.py`, `payment_repair.py`, `settlement.py`, `taxonomy.py` | Seeded generators with verifier-as-oracle, task signatures |
 | `lossbench.contamination` | `monitor.py` | exact and content (prompt-independent) signature overlap, leak detection in train, digit-masked template-twin rate |
 | `lossbench.cache` | `store.py` | Byte-identical response cache (DuckDB), hit-rate accounting |
@@ -173,7 +174,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `lossbench.adapters` | `langgraph.py`, `dsh/plugin.py` | LangGraph middleware; dsh plugin bridge + manifest |
 | `lossbench.report` | `generator.py`, `templates.py`, `frontier.py` | Markdown/HTML report rendering; frontier report assembly |
 | `lossbench.server` | `app.py`, `store.py` | Multitenant FastAPI decision service |
-| `lossbench.util` | `canonical.py`, `determinism.py` | Canonical JSON, hashing, seed policy |
+| `lossbench.util` | `canonical.py`, `determinism.py`, `yaml_config.py` | Canonical JSON, hashing, seed policy, fail-closed YAML model loading |
 | `packaging/hf` | `exporter.py`, `eval.yaml` | HF Community Evals registration + dataset card packaging |
 | `packaging/dsh` | `plugin.manifest.json` | dsh plugin manifest template |
 

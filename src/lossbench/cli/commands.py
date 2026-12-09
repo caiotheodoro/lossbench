@@ -15,10 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import click
-import yaml
 from pydantic import ValidationError
 
-from lossbench.costs.registry import list_cost_profiles, load_cost_profile
+from lossbench.costs.registry import (
+    list_cost_profiles,
+    load_cost_profile,
+    load_cost_profile_file,
+)
 from lossbench.metrics.calibration import ece
 from lossbench.metrics.loss import severity_weighted_loss
 from lossbench.policy.engine import PolicyEngine
@@ -32,6 +35,7 @@ from lossbench.schema import (
     PolicyBundle,
     Severity,
 )
+from lossbench.util.yaml_config import YamlConfigError, load_yaml_model
 
 
 def _exit_on_error(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -128,13 +132,20 @@ def costs_list() -> None:
     required=True,
     help="PolicyBundle YAML file",
 )
-@click.option("--cost-model", required=True, help="Cost profile id (see 'costs list')")
+@click.option("--cost-model", help="Cost profile id (see 'costs list')")
+@click.option(
+    "--cost-model-file",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Custom CostProfile YAML file",
+)
 @_exit_on_error
-def decide(request: Path, policy: Path, cost_model: str) -> None:
+def decide(
+    request: Path, policy: Path, cost_model: str | None, cost_model_file: Path | None
+) -> None:
     """Decide a single request under a policy; print the DecisionResponse as JSON."""
     request_model = _load_request(request)
     policy_model = _load_policy(policy)
-    profile = _load_profile(cost_model)
+    profile = _load_profile(cost_model, cost_model_file)
     response = _policy_decision(request_model, policy_model, profile)
     click.echo(json.dumps(response.model_dump(mode="json"), sort_keys=True))
 
@@ -149,15 +160,20 @@ def _load_request(path: Path) -> DecisionRequest:
 
 def _load_policy(path: Path) -> PolicyBundle:
     try:
-        raw = yaml.safe_load(path.read_text())
-        return PolicyBundle.model_validate(raw)
-    except (yaml.YAMLError, OSError, ValidationError) as exc:
+        return load_yaml_model(path, PolicyBundle, label="policy bundle")
+    except YamlConfigError as exc:
         raise click.BadParameter(f"invalid policy bundle in {path}: {exc}") from exc
 
 
-def _load_profile(profile_id: str) -> CostProfile:
+def _load_profile(profile_id: str | None, profile_path: Path | None = None) -> CostProfile:
+    if (profile_id is None) == (profile_path is None):
+        raise click.BadParameter(
+            "exactly one of --cost-model or --cost-model-file is required"
+        )
     try:
-        return load_cost_profile(profile_id)
+        if profile_path is not None:
+            return load_cost_profile_file(profile_path)
+        return load_cost_profile(profile_id or "")
     except ValueError as exc:
         raise click.BadParameter(str(exc)) from exc
 
@@ -183,9 +199,16 @@ def _policy_decision(
     required=True,
     help="PolicyBundle YAML file",
 )
-@click.option("--cost-model", required=True, help="Cost profile id (see 'costs list')")
+@click.option("--cost-model", help="Cost profile id (see 'costs list')")
+@click.option(
+    "--cost-model-file",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Custom CostProfile YAML file",
+)
 @_exit_on_error
-def simulate(trace: Path, policy: Path, cost_model: str) -> None:
+def simulate(
+    trace: Path, policy: Path, cost_model: str | None, cost_model_file: Path | None
+) -> None:
     """Replay a recorded workload under the best escalation threshold (P2.2).
 
     Prints {before, after, review_load_before, review_load_after} as JSON:
@@ -194,7 +217,7 @@ def simulate(trace: Path, policy: Path, cost_model: str) -> None:
     the CLI never re-implements replay math.
     """
     policy_model = _load_policy(policy)
-    profile = _load_profile(cost_model)
+    profile = _load_profile(cost_model, cost_model_file)
     events: list[DecisionEvent] = []
     for line_no, record in enumerate(_read_trace(trace), start=1):
         event = _trace_to_event(record, line_no=line_no, path=trace)

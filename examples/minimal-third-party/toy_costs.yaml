@@ -1,0 +1,11 @@
+id: toy_payment_costs
+description: Deterministic toy severity costs for the executable third-party example.
+version: "0.1.0"
+severity_costs:
+  LOW: 1.0
+  MEDIUM: 2.0
+  HIGH: 4.0
+  CRITICAL: 8.0
+escalate_cost: 0.5
+judge_cost: 0.0
+latency_penalty_per_s: 0.0
