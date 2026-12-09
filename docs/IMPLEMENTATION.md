@@ -18,7 +18,7 @@ Executor: 30 parallel agents, orchestrated from this document and the contract r
 | P2.10 | Buzz collaboration projection (outbox, idempotent enqueues, verified resolution callback, payload builder) | DONE |
 | P3 | Leaderboard Space, interactive demo Space (flagship replay), fine-tune scaffolding (export + mlx skeleton), full-run script + a stub artifact with measured floors (no real-model artifact), launch blog post draft, arXiv paper draft | DONE |
 
-**Evidence rule:** nothing goes on a model/dataset card unless it is regenerable from a recorded repo state plus a committed artifact (`artifacts/<run_id>/`; `runconfig.json` records the full git SHA, a dirty flag and the `uv.lock` hash, and `make artifact-check` reruns the stub or manifest-checks/replays the real artifact). No results tag has been created; an earlier revision of this line named a `results-v0.1.0` tag that does not exist.
+**Evidence rule:** nothing goes on a model/dataset card unless it is regenerable from a recorded repo state plus a committed artifact (`artifacts/<run_id>/`; `runconfig.json` records the full git SHA, a dirty flag and the `uv.lock` hash, and `make artifact-check` reruns the stub or manifest-checks/replays the real artifact). Tag `v0.1.0` exists as a lightweight source tag at commit `6dd23ed762f6ff99c0da30b7ea1ff0d446b5de6f` (2026-08-27). It predates the December seed-7 measurement and is not a results or current-publication tag; an earlier revision of this line incorrectly named a `results-v0.1.0` tag that does not exist.
 
 ### Contract amendments (additive, ratified 2026-08-14)
 
@@ -90,7 +90,7 @@ Semantic rules:
 ## 2. Repo layout (final)
 
 ```
-regretbench/
+lossbench/  # renamed from the historical regretbench working title under D046
 ├── pyproject.toml            (P0)
 ├── Makefile                  (P0)
 ├── README.md                 (P0 skeleton, P3 content)

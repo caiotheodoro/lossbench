@@ -144,3 +144,63 @@ def test_the_published_blog_does_not_state_a_measured_divergence():
     blog = (ROOT / "docs" / "blog" / "why-lossbench-significant.md").read_text(encoding="utf-8")
     assert "our measured divergence is" not in blog
     assert "flips the best model in a majority of studied cases;" not in blog
+
+
+def test_readme_opening_presents_h1_as_a_hypothesis_with_not_observed_status():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    opening = readme.split("## Results", 1)[0]
+    normalized_opening = re.sub(r"\s+", " ", opening)
+    assert "The hypothesis under test" in opening
+    assert "did **not** observe the hypothesized accuracy/loss divergence" in normalized_opening
+    assert "Accuracy and token cost are the wrong objectives for production agents." not in opening
+    assert "not_observed" in readme.split("## The core claim", 1)[1][:2500]
+
+
+def test_tag_statements_are_precise_when_v010_exists():
+    import subprocess
+
+    tags = subprocess.run(
+        ["git", "tag", "--list", "v0.1.0"], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.splitlines()
+    if "v0.1.0" not in tags:
+        return
+    commit = "6dd23ed762f6ff99c0da30b7ea1ff0d446b5de6f"
+    object_type = subprocess.run(
+        ["git", "cat-file", "-t", "v0.1.0"], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.strip()
+    pointed_at = subprocess.run(
+        ["git", "rev-parse", "v0.1.0"], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.strip()
+    assert object_type == "commit"  # lightweight tag, not an annotated tag object
+    assert pointed_at == commit
+    for relative in ("README.md", "docs/IMPLEMENTATION.md", "packaging/hf/README.md"):
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        assert "No results tag exists" not in text
+        assert "There is no release tag yet" not in text
+        assert commit in text, relative
+        assert "lightweight source tag" in text, relative
+        assert "not a results" in text or "**not** a results" in text, relative
+
+
+def test_imported_blog_numbers_are_not_verified_here():
+    blog = (ROOT / "docs" / "blog" / "why-lossbench-significant.md").read_text(encoding="utf-8")
+    assert "We measured exactly this divergence" not in blog
+    assert "NOT_VERIFIED-here" in blog
+    assert "not produced, audited, or reproduced by this repository" in blog
+    assert "must not be cited as a LossBench measurement" in blog
+    assert "our first local judge measured" not in blog
+    calibration_paragraph = next(p for p in blog.split("\n\n") if "local-judge kappa" in p)
+    not_verified_sentence = (
+        "Every figure in this sentence is imported provenance/context and is **NOT_VERIFIED-here**"
+    )
+    assert not_verified_sentence in calibration_paragraph
+
+
+def test_naming_decision_is_carried_into_spec_and_public_docs():
+    spec_path = ROOT / "docs" / "superpowers" / "specs" / "2026-08-14-regretbench-design.md"
+    spec = spec_path.read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    normalized_spec = re.sub(r"\s+", " ", spec)
+    assert "`regretbench` was the historical working title" in normalized_spec
+    assert "public project name are `lossbench`" in normalized_spec
+    assert "historical working title `regretbench`" in readme

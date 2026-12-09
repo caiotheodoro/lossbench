@@ -27,10 +27,13 @@ Expected loss is the probability of an error times the cost of its severity.
 A rare, severe error and a frequent, mild one can carry the same expected loss.
 A pass rate counts each of them as one error.
 
-Accuracy and token cost are the wrong objectives for production agents. The
-useful objective is expected operational loss: severity-weighted, calibrated,
-auditable. LossBench is the open benchmark that scores it and the control
-plane that acts on it — with the same trajectory contracts on both sides.
+The hypothesis under test is that accuracy and token cost are the wrong
+objectives for production agents, and that expected operational loss —
+severity-weighted, calibrated, auditable — is the useful objective. LossBench
+is the open benchmark built to test that hypothesis and the control plane that
+acts on it, with the same trajectory contracts on both sides. The first
+pre-registered real-model measurement did **not** observe the hypothesized
+accuracy/loss divergence; see the H1 status below before citing the claim.
 
 - **Evaluation half**: seeded finance back-office benchmarks (reconciliation,
   payment repair, settlement risk) with verifier-as-oracle ground truth,
@@ -146,7 +149,7 @@ The first model pilot of that extension has also been run under the frozen
 D030 fixed-artifact protocol. It ended as **`INCOMPLETE_NO_MODEL_EVIDENCE`**:
 the exact CPU-generation stop fired after 402 of 600 ordered first evaluation
 completion rows were mirrored as evidence (403 raw eval responses exist in
-server/cache logs when the terminal cap-crossing position-402 response is
+server/cache logs when the terminal cap-crossing response at suite position 402 is
 counted), before any repeat generation, so no accuracy scorer ran and the
 partial completions are preserved only as raw incomplete-run evidence. The CPU
 cap was enforced after an indivisible terminal response: suite position 402
@@ -283,7 +286,9 @@ print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
   construct fragility, not H1 evidence (`docs/SEVERITY.md`).
 - No hidden-state model result exists. The pilot is incomplete and the successor was
   infeasible under its CPU cap.
-- No results tag exists yet. `docs/CLAIMS.md` lists what is and is not measured;
+- Tag `v0.1.0` is a lightweight source tag at commit `6dd23ed762f6ff99c0da30b7ea1ff0d446b5de6f`
+  (2026-08-27); it predates the December seed-7 measurement and is not a results
+  or current-publication tag. `docs/CLAIMS.md` lists what is and is not measured;
   `docs/PLAN-STATUS.md` lists open delivery commitments and their exact triggers.
 - The control plane is not for production use. See [SECURITY.md](SECURITY.md).
 
@@ -315,9 +320,14 @@ prompt: the ceiling). A model number is only meaningful between them.
 
 The scored configuration is **single-shot** (`--max-steps 1`, the default).
 Corrective retries tell the arm its last answer failed the verifier; an arm
-that never reads the input passes 25% of the seed-7 suite in one step and 92%
-in eight (`tests/test_benchmark_validity.py`). A run with `--max-steps > 1` is
-labelled retry-assisted and reports no pass@1.
+that never reads the input passes about one quarter of the seed-7 suite in one
+step and more than four fifths in eight (`tests/test_benchmark_validity.py`).
+A run with more than one step is labelled retry-assisted and reports no pass-at-one result.
+
+Quantitative prose digit literals in this README are either generated with the
+results table, bound to exact JSON pointers in `docs/readme-number-bindings.json`,
+or explicitly declared there as identifiers/metadata; `scripts/check_readme_numbers.py`
+fails on an unbound literal.
 
 `make artifact-check` reruns the committed stub artifact's configuration and
 re-scores the committed real-run completions; it fails if the output differs
@@ -329,8 +339,10 @@ A missing, extra or mutated covered file fails closed. The manifest cannot
 hash itself, so in a git checkout the gate also compares it byte-for-byte
 with HEAD; outside git it is internal consistency only. The gitignored binary
 `workload.duckdb`/WAL ledger remains outside committed manifest coverage.
-No results tag exists yet. What is and is not measured is listed in
-`docs/CLAIMS.md`.
+Tag `v0.1.0` is a lightweight source tag at commit
+`6dd23ed762f6ff99c0da30b7ea1ff0d446b5de6f` (2026-08-27), before the December
+seed-7 measurement; it is not a results or current-publication tag. What is and
+is not measured is listed in `docs/CLAIMS.md`.
 
 </details>
 
@@ -342,10 +354,10 @@ No results tag exists yet. What is and is not measured is listed in
 | `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
 | `docs/AUTHORING.md` | Exact third-party domain, runner, and custom cost-YAML authoring contract |
-| `docs/PLAN-STATUS.md` | Honest delivery status: done, partial, open, and blocked triggers |
+| `docs/PLAN-STATUS.md` | Honest delivery status: delivered, partial, open, or tested-not-met, with triggers |
 | `docs/DECISIONS-INDEX.md` | Generated index of the dated decision log |
 | `docs/RED-TEAM.md` | Attacks on this repository's claims with the exact checks run |
-| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package |
+| `docs/superpowers/specs/2026-08-14-regretbench-design.md` | Full design: thesis, formal model, cost registry, HF release package; filename retains historical working title `regretbench` (D046) |
 | `packaging/hf/README.md` | HF dataset publication procedure, current publication status and the exact external block on republishing |
 | `packaging/dsh/README.md` | DeepSeek Harness plugin publication |
 

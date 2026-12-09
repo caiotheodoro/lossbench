@@ -190,14 +190,18 @@ what the upload writes.
 
 ## Versioned releases
 
-There is no release tag yet — this section is the procedure, not a claim that
-a release exists. When the first publication happens:
+Tag `v0.1.0` already exists as a lightweight source tag at commit
+`6dd23ed762f6ff99c0da30b7ea1ff0d446b5de6f` (2026-08-27). It predates the
+December seed-7 measurement and is **not** a results tag, a dataset-publication
+tag, or evidence that the current payload is live. A future publication must
+therefore use a new immutable tag rather than reusing or moving `v0.1.0`.
+When the first current publication happens:
 
 1. Republish the dataset as above and record the dataset-repo commit SHA the
    Hub reports.
-2. Tag the code revision that produced the payload
-   (`git tag v0.1.0 <sha>`); the payload is a pure function of code revision
-   plus the committed run artifacts, so the tag is the citation unit.
+2. Create a new annotated publication tag for the code revision that produced
+   the payload; the payload is a pure function of code revision plus the
+   committed run artifacts, so that new tag is the citation unit.
 3. Pin that SHA in the dataset card's `dataset.revision` field in place of
    `main` (see `exporter.build_eval_yaml` notes) when Community Evals
    registration unblocks.

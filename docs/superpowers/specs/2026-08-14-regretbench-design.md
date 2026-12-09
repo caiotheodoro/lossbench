@@ -2,6 +2,10 @@
 
 Status: design approved for implementation
 Date: 2026-08-14
+Naming note (added under D046, 2026-12-09): `regretbench` was the historical
+working title preserved in this filename; the repository, package, CLI, and
+public project name are `lossbench`. This note does not narrow or amend the
+plan below.
 
 ## 1. Executive Decision
 
