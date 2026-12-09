@@ -20,7 +20,18 @@ data. The limits below were observed by an independent audit of commit
 ## Data
 
 All benchmark tasks are synthetic and seeded. No personal data, bank data or
-customer data is in the repository or is needed to run it.
+customer data is in the repository or is needed to run it. Benchmark rows are
+not payment instructions, settlement instructions, credentials or
+authorizations. LossBench does not move money and must not be connected to
+payment rails as an autonomous execution loop; any production adaptation must
+preserve human override and require a human operator to authorize every
+payment, settlement or other movement of money.
+
+The Hugging Face payload builder additionally writes and validates
+`artifact_governance.json` and scans the complete staged redistribution for
+secret-shaped and PII-shaped content before replacement or upload. That scan
+is a conservative tripwire, not a proof that every possible form of personal
+data is absent.
 
 ## Model weights used by experiments
 

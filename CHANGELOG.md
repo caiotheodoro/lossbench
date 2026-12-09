@@ -5,6 +5,29 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-09: redistribution governance
+
+- **The HF payload builder now fails closed on redistribution hygiene.**
+  `packaging/hf/artifact_governance.py` scans every redistributed filename and
+  UTF-8 file in the complete staged payload for secret-shaped and PII-shaped
+  content, parses JSONL rows so malformed rows and Unicode-escape-obfuscated
+  values cannot bypass the raw scan, and rejects symlinks, non-regular files
+  and unscannable binary input. Any hit aborts before the staging tree can
+  replace the output or upload; messages carry rule and location but never the
+  matched bytes. This is a conservative tripwire, not a proof that every
+  possible form of personal data is absent.
+- **The redistribution contract is executable.** Every payload now carries
+  `artifact_governance.json` with row and result-artifact SHA-256 provenance,
+  CC-BY-4.0/Apache-2.0 license boundaries, synthetic-fixture provenance, and
+  exact human-override/no-autonomous-money-movement requirements; serialization
+  is validated before the scan. The dataset card is checked for the same use
+  boundary before publication.
+  Negative controls cover secret assignments, bearer/cloud/private-key shapes,
+  email/phone/SSN/IBAN/test-PAN/address/personal-key shapes, non-fixture
+  natural-person-shaped finance entity values, filename leakage,
+  malformed JSONL, Unicode escapes, symlink/binary artifacts, and tampering
+  with the money-movement, license, and provenance contract.
+
 ### Round 13 of the quality campaign (2026-12-05): publication-path repair
 
 - **The HF publisher now finds the real run.** `packaging/hf/publish.py`

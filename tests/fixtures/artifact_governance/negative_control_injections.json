@@ -1,0 +1,51 @@
+[
+  {
+    "name": "secret assignment",
+    "expected_rule": "secret_assignment",
+    "prefix": "token = \"",
+    "value": "negative-control-not-a-real-credential",
+    "suffix": "\""
+  },
+  {
+    "name": "private key boundary",
+    "expected_rule": "pem_private_key",
+    "prefix": "-----BEGIN ",
+    "value": "PRIVATE KEY",
+    "suffix": "-----"
+  },
+  {
+    "name": "email shape",
+    "expected_rule": "email_address",
+    "prefix": "contact: person",
+    "value": "@example",
+    "suffix": ".com"
+  },
+  {
+    "name": "phone shape",
+    "expected_rule": "phone_number",
+    "prefix": "call +1 ",
+    "value": "415 555 ",
+    "suffix": "0132"
+  },
+  {
+    "name": "ssn shape",
+    "expected_rule": "us_ssn",
+    "prefix": "fixture ",
+    "value": "123-45",
+    "suffix": "-6789"
+  },
+  {
+    "name": "test pan shape",
+    "expected_rule": "payment_card_number",
+    "prefix": "card ",
+    "value": "4111 1111 1111 ",
+    "suffix": "1111"
+  },
+  {
+    "name": "personal-data key shape",
+    "expected_rule": "personal_data_key",
+    "prefix": "{\"first",
+    "value": "_name\": \"Synthetic",
+    "suffix": " Person\"}"
+  }
+]
