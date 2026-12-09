@@ -59,7 +59,10 @@ class ResponseCache:
 
     def count(self) -> dict[str, int]:
         """Return hit, miss, and stored-entry counters."""
-        stored = self._conn.execute("SELECT COUNT(*) FROM responses").fetchone()[0]
+        row = self._conn.execute("SELECT COUNT(*) FROM responses").fetchone()
+        if row is None:
+            raise RuntimeError("cache count query returned no row")
+        stored = int(row[0])
         return {"hits": self._hits, "misses": self._misses, "stored": stored}
 
     def close(self) -> None:

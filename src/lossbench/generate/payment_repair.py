@@ -251,6 +251,8 @@ def _apply_signal(
 ) -> dict[str, Any]:
     if signal == "AMOUNT_MISMATCH":
         source = _parse_amount(payment["amount"])
+        if source is None:  # generated payments always carry a parseable amount
+            raise ValueError("generated payment amount is not parseable")
         fraction = _NEAR_MISS_AMOUNT_FRACTION if difficulty > 0.5 else _HARD_AMOUNT_FRACTION
         delta = (source * fraction).quantize(Decimal("0.01"))
         payment["amount"] = _fmt_amount(source + delta)
@@ -308,7 +310,7 @@ def generate_payment_repair_task(
 ) -> Task:
     """Generate one payment-repair task: a clean payment plus one exception signal."""
     payment = _make_payment(rng)
-    signal = _draw_signal(rng, severity_mix)
+    signal = _draw_signal(rng, severity_mix or {})
     detail = _apply_signal(rng, payment, signal, difficulty)
     state = {"payment": payment, "exception_signal": {"signal": signal, "detail": detail}}
     decision = compute_repair_decision_from_state(state)

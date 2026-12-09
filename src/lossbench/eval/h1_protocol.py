@@ -106,7 +106,7 @@ def _row_outcome(row: dict) -> tuple[bool, bool, bool]:
     harness's own definitions (D008). Reads the text; scores nothing."""
     text = row.get("text") if row.get("text_was_string", True) else None
     failed = row.get("error") is not None or is_blank_completion(text)
-    parsed = None if failed else parse_outcome(text)
+    parsed = None if failed or not isinstance(text, str) else parse_outcome(text)
     return failed, parsed is not None, failed or not is_answer(parsed)
 
 
@@ -139,6 +139,9 @@ def _completion_violations(
         if not isinstance(row, dict):
             return [f"{COMPLETIONS_FILE} holds a row that is not an object"]
         arm = row.get("arm")
+        if not isinstance(arm, str):
+            out.append(f"{COMPLETIONS_FILE} holds a row with a missing or non-string arm")
+            continue
         key = (arm, row.get("task_id"), row.get("seed"), row.get("step"))
         duplicates += key in seen
         seen.add(key)
@@ -178,7 +181,9 @@ def _completion_violations(
             ("no_answer_rate", unanswered.get(arm, 0)),
         ):
             value = stated_arm.get(field)
-            if _is_rate(value) and abs(value - count / expected_per_arm) > 1e-9:
+            if _is_rate(value) and isinstance(value, (int, float)) and abs(
+                value - count / expected_per_arm
+            ) > 1e-9:
                 out.append(
                     f"the H1 block states {field} {value:.6f} for {arm}; "
                     f"{COMPLETIONS_FILE} gives {count}/{expected_per_arm}"
@@ -313,13 +318,13 @@ def protocol_violations(
                     f"0 and 1: {row[field]!r}"
                 )
         rate = row["runner_error_rate"]
-        if _is_rate(rate) and rate > MAX_RUNNER_ERROR_RATE:
+        if _is_rate(rate) and isinstance(rate, (int, float)) and rate > MAX_RUNNER_ERROR_RATE:
             out.append(
                 f"runner error rate for {arm} is {rate:.4f}, above the D007 threshold "
                 f"{MAX_RUNNER_ERROR_RATE}: its errors are not all the model's"
             )
         rate = row.get("no_answer_rate")
-        if _is_rate(rate) and rate > MAX_NO_ANSWER_RATE:
+        if _is_rate(rate) and isinstance(rate, (int, float)) and rate > MAX_NO_ANSWER_RATE:
             out.append(
                 f"no-answer rate for {arm} is {rate:.4f}, above the D008 threshold "
                 f"{MAX_NO_ANSWER_RATE}: its errors may not all be the model's"

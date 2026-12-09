@@ -97,12 +97,14 @@ def run_calibration_pipeline(
     fit_mask = [
         marked and p for marked, p in zip(is_labeled, has_p, strict=True)
     ]
-    labeled_confidences = [
-        conf for conf, keep in zip(confidences, fit_mask, strict=True) if keep
-    ]
-    labeled_correct = [
-        label for label, keep in zip(correct, fit_mask, strict=True) if keep
-    ]
+    labeled_confidences: list[float] = []
+    labeled_correct: list[bool] = []
+    for conf, label, keep in zip(confidences, correct, fit_mask, strict=True):
+        if keep:
+            if conf is None:  # fit_mask includes has_p, so this cannot happen
+                raise AssertionError("labeled calibration row lost its confidence")
+            labeled_confidences.append(conf)
+            labeled_correct.append(label)
     n_labeled = sum(fit_mask)
     if n_labeled >= 2:
         rng = random.Random(0)
@@ -130,8 +132,8 @@ def run_calibration_pipeline(
         )
         report["calibrated_ece_fit"] = report["calibrated_ece"]
         calibrated_labeled = list(labeled_confidences)
-    calibrated = [
-        predict([conf])[0] if keep else conf
+    calibrated: list[float | None] = [
+        predict([conf])[0] if keep and conf is not None else conf
         for conf, keep in zip(confidences, fit_mask, strict=True)
     ]
     threshold = 0.0

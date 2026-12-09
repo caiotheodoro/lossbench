@@ -109,6 +109,11 @@ CLASS_LLM = "llm_endpoint"
 CLASS_LLM_RETRY = "llm_endpoint_retry_assisted"
 CLASS_REPLAY = "replayed_completions"
 
+# Metric semantics written by new runs. Version 1 is the historical total-loss
+# scoring of the committed seed-7 artifact; version 2 is mean-loss-per-trial,
+# same-sample validated comparisons, and ranking-stability reporting.
+METRIC_VERSION = 2
+
 
 def parse_prices(specs: Sequence[str]) -> dict[str, tuple[float, float]]:
     """``MODEL=IN,OUT`` in USD per 1,000,000 tokens -> {model: (in, out)}.
@@ -283,20 +288,35 @@ def _evaluate_model(
     )
 
 
-def _severity_weighted_loss(tasks, results, trials: int, profile_id: str = "reconciliation"):
+def _severity_weighted_loss(
+    tasks,
+    results,
+    trials: int,
+    profile_id: str = "reconciliation",
+    metric_version: int = METRIC_VERSION,
+):
     profile = load_cost_profile(profile_id)
     errors = [not r.success for r in results]
     severities = [t.severity for t in tasks for _ in range(trials)]
-    return severity_weighted_loss(errors, severities, profile)
+    loss = severity_weighted_loss(errors, severities, profile)
+    return loss if metric_version == 1 else loss / trials
 
 
-def _per_task(tasks, results, trials: int, profile_id: str):
-    """Per-task loss (summed over trials) and error fraction: the bootstrap unit."""
+def _per_task(
+    tasks, results, trials: int, profile_id: str, metric_version: int = METRIC_VERSION
+):
+    """Per-task loss and error fraction: the bootstrap unit.
+
+    Version 1 preserves the historical sum over trials. Version 2 is mean loss
+    per trial, so a run with more repetitions does not mechanically report a
+    larger operational loss for identical per-trial behavior.
+    """
     profile = load_cost_profile(profile_id)
     losses, error_fracs = [], []
+    scale = 1.0 if metric_version == 1 else 1.0 / trials
     for i, task in enumerate(tasks):
         n_err = sum(not r.success for r in results[i * trials : (i + 1) * trials])
-        losses.append(n_err * profile.cost(task.severity))
+        losses.append(n_err * profile.cost(task.severity) * scale)
         error_fracs.append(n_err / trials)
     return losses, error_fracs
 
@@ -476,6 +496,7 @@ def _paired_intervals(
     alpha: float = 0.05,
     model_class: str | None = None,
     runner_label: str | None = None,
+    metric_version: int = METRIC_VERSION,
 ) -> dict:
     """Paired task-bootstrap for every pair of arms under every cost profile.
 
@@ -508,6 +529,23 @@ def _paired_intervals(
     no family, and never flagged.
     """
     arm_ids = list(arms)
+    if metric_version >= 2:
+        expected = None
+        for arm_id in arm_ids:
+            tasks, results = arms[arm_id]
+            ids = [task.id for task in tasks]
+            if expected is None:
+                expected = ids
+            elif ids != expected:
+                raise ValueError(
+                    "metric v2 requires identical same-sample task order for every arm; "
+                        f"{arm_id} differs"
+                )
+            if len(results) != len(tasks) * trials:
+                raise ValueError(
+                    f"metric v2 requires complete same-sample trials for {arm_id}: "
+                    f"{len(results)} results for {len(tasks)} tasks x {trials} trials"
+                )
     references = set(reference_arms)
     stub_arms = [a for a in arm_ids if a not in references] if use_stub else []
     strata = [t.domain for t in arms[arm_ids[0]][0]] if arm_ids else []
@@ -533,7 +571,10 @@ def _paired_intervals(
 
     comparisons = []
     for profile_id in profiles:
-        per = {a: _per_task(arms[a][0], arms[a][1], trials, profile_id) for a in arm_ids}
+        per = {
+            a: _per_task(arms[a][0], arms[a][1], trials, profile_id, metric_version)
+            for a in arm_ids
+        }
         for a, b in pairs:
             stats = paired_task_bootstrap(
                 per[a][0], per[b][0], per[a][1], per[b][1], strata,
@@ -586,7 +627,11 @@ def _paired_intervals(
     doc = {
         "runner": runner_label or (RUNNER_STUB if use_stub else RUNNER_REAL),
         "unit": "task (trials clustered within task; resampling stratified by domain)",
-        "statistic": "arm_a minus arm_b; total severity-weighted loss and mean error rate",
+        "statistic": (
+            "arm_a minus arm_b; total severity-weighted loss and mean error rate"
+            if metric_version == 1
+            else "arm_a minus arm_b; mean severity-weighted loss per trial and mean error rate"
+        ),
         "n_resamples": n_resamples,
         "n_resamples_rule": (
             f"max({DEFAULT_RESAMPLES}, smallest n with m * 2/(n+1) <= alpha/"
@@ -594,6 +639,7 @@ def _paired_intervals(
         ),
         "p_value_floor": p_value_floor(n_resamples),
         "bootstrap_seed": DEFAULT_SEED,
+        **({"metric_version": metric_version} if metric_version >= 2 else {}),
         "n_comparisons": len(comparisons),
         "n_measurements": sum(c["measurement"] for c in comparisons),
         "reference_arms": [a for a in arm_ids if a in references],
@@ -873,6 +919,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="real run against an endpoint that costs nothing: no spend ceiling",
     )
     parser.add_argument(
+        "--metric-version",
+        type=int,
+        choices=(1, 2),
+        default=METRIC_VERSION,
+        help=(
+            "scoring semantics to write: 1 replays historical total-loss artifacts; "
+            "2 (default) is mean-loss-per-trial with same-sample validation"
+        ),
+    )
+    parser.add_argument(
         "--temperature",
         type=float,
         default=None,
@@ -991,6 +1047,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "trials": args.trials,
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
+        **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
         "n_tasks": args.n_tasks,
         "cost_model": args.cost_model,
         # D011: which prompt text the tasks carried (generate/prompt.py).
@@ -1056,7 +1113,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.trials,
             args.max_steps,
         )
-        loss = _severity_weighted_loss(tasks, results, args.trials, args.cost_model)
+        loss = _severity_weighted_loss(
+                tasks, results, args.trials, args.cost_model, args.metric_version
+            )
         losses[arm] = round(loss, 4)
         ece_results[arm] = _calibration(results)
         arms[arm] = (tasks, results)
@@ -1089,7 +1148,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         for trial in results:
             for event in trial.events:
                 ledger.append(event)
-        loss = _severity_weighted_loss(tasks, results, args.trials, args.cost_model)
+        loss = _severity_weighted_loss(
+                tasks, results, args.trials, args.cost_model, args.metric_version
+            )
         losses[model_id] = round(loss, 4)
         ece_results[model_id] = _calibration(results)
         arms[model_id] = (tasks, results)
@@ -1156,6 +1217,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     intervals = _paired_intervals(
         arms, args.trials, FLOOR_ARMS, use_stub,
         model_class=model_class, runner_label=runner_slug,
+        metric_version=args.metric_version,
     )
     pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
     floor_section = {
@@ -1212,6 +1274,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         suite="finance-v1",
         cost_model=args.cost_model,
         extra_sections=[floor_section, interval_section],
+        include_ranking_stability=args.metric_version >= 2,
     )
 
     certificate = _certificate(args, use_stub, runner_slug)
@@ -1230,6 +1293,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "trials": args.trials,
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
+        **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
         "models": model_rows,
         "floors": floor_rows,
         "floors_note": (

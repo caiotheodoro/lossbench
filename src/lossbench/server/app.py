@@ -26,7 +26,12 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
     ) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": "invalid request"})
 
-    app.add_exception_handler(RequestValidationError, _validation_error_handler)
+    def _exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        if not isinstance(exc, RequestValidationError):
+            raise TypeError("wrong exception type routed to validation handler")
+        return _validation_error_handler(request, exc)
+
+    app.add_exception_handler(RequestValidationError, _exception_handler)
 
     def _require_tenant(tenant_id: str) -> TenantConfig:
         try:

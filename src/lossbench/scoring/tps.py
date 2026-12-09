@@ -35,22 +35,31 @@ def trajectory_success_probs(events: Sequence[DecisionEvent]) -> list[float]:
 
 
 def trajectory_proper_score(
-    events: Sequence[DecisionEvent], final_success: bool
+    events: Sequence[DecisionEvent], final_success: bool, *, metric_version: int = 2
 ) -> float:
-    """TPS: sum over steps of Brier penalties (q_t - y)^2.
+    """TPS: mean per-step Brier penalty (q_t - y)^2 at metric version 2.
 
     y = 1 if final_success else 0 is the observed prefix outcome, applied
     to every step: the trajectory outcome is only known at the end, so each
     prefix forecast is scored against it. The per-step Brier penalty is
-    strictly proper for the binary outcome, hence the sum is strictly proper
+    strictly proper for the binary outcome, hence the mean is strictly proper
     for the q_t process: a well-calibrated forecaster minimizes it in
     expectation. Lower is better. Returns 0.0 for empty trajectories.
+
+    ``metric_version=1`` preserves the historical sum-over-steps scoring for
+    replay compatibility. Version 2 is mean-per-step so adding a step cannot
+    mechanically inflate the score of an otherwise identical forecast path.
     """
+    if metric_version not in (1, 2):
+        raise ValueError(f"unknown TPS metric_version {metric_version}; expected 1 or 2")
     q = trajectory_success_probs(events)
     if not q:
         return 0.0
     y = 1.0 if final_success else 0.0
-    return float(np.sum((np.asarray(q) - y) ** 2))
+    penalties = (np.asarray(q) - y) ** 2
+    if metric_version == 1:
+        return float(np.sum(penalties))
+    return float(np.mean(penalties))
 
 
 def tps_report(

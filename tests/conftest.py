@@ -13,13 +13,19 @@ import sys
 import pytest
 from _platform import LINUX_PROCFS_TESTS
 
+FROZEN_EXPERIMENT_MODULES = {
+    "tests/test_vnext_hidden_hsr_micro.py",
+    "tests/test_vnext_hidden_pilot_v1.py",
+}
+
 
 def pytest_collection_modifyitems(config, items):
-    if sys.platform.startswith("linux"):
-        return
+    linux = sys.platform.startswith("linux")
     for item in items:
+        if item.nodeid.split("::", 1)[0] in FROZEN_EXPERIMENT_MODULES:
+            item.add_marker(pytest.mark.frozen_experiment)
         module = LINUX_PROCFS_TESTS.get(item.nodeid)
-        if module is not None:
+        if module is not None and not linux:
             item.add_marker(
                 pytest.mark.skip(
                     reason=f"reads Linux /proc via {module}; Linux-only measurement driver"

@@ -35,7 +35,7 @@ def _sha(payload: Any) -> str:
 def task_signature(task: Task) -> str:
     """SHA-256 hex over sorted (field, value) pairs of content fields, metadata excluded."""
     payload = json.dumps(
-        task.model_dump(exclude=_METADATA_FIELDS),
+        task.model_dump(exclude=set(_METADATA_FIELDS)),
         sort_keys=True,
         separators=(",", ":"),
     )

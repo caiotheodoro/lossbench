@@ -1674,3 +1674,13 @@ Written before any finance-v2 outcome exists and before any registered-run pre-r
 **Regression requirement.** `tests/test_usd_profile.py` requires every band to name an existing sourced registry entry, requires monotonic band costs, verifies the YAML values against the registry range endpoints, and proves the shipped relative profile list is unchanged. `tests/test_stakes_usd.py` requires byte-exact regeneration of the derived stakes artifact and binds the README dollar figure to the JSON field.
 
 **Reversal.** A band-to-entry change after any finance-v2 outcome is seen is post hoc and must be marked as such wherever used. Before outcome inspection it may be changed only by a new dated decision entry; silently editing the mapping is not authorized.
+
+## D046 (2026-12-09): metric version 2 for new runs; v1 replay semantics preserved
+
+Written as a scoring-semantics version decision. This entry changes no seed, task byte, prompt, verifier, cost profile, stored completion, frozen evidence byte, H1 rule, or historical artifact. It does not re-score the committed seed-7 artifact as a new measurement and does not alter what its stored numbers meant under the scorer in force when they were written.
+
+**Decision.** New `full_run` executions write `metric_version: 2`. Under version 2, headline severity-weighted loss and paired loss differences are mean loss per trial rather than the version-1 total over trials; paired comparisons fail loudly unless every arm has the same tasks in the same order and complete same-sample trial coverage; report output includes cost-ratio ranking stability alongside the actual per-arm error/severity sensitivity curves. Version 1 remains executable through `--metric-version 1` solely for replay and compatibility. Absence of `metric_version` in a historical run configuration means version 1. `scripts/check_artifact.py` passes the recorded version, defaulting to 1 when absent, so a committed version-1 real artifact is replayed with version-1 semantics and is never regenerated.
+
+**Boundary.** This is not a new H1 estimand and does not make a single-seed or single-trial roster more replicable than it is. TPS version 2 is mean-per-step for the same length-invariance reason; TPS version 1 sum-over-steps remains available only as replay-compatible semantics. A retry-assisted run remains outside pass@1 and H1 evidence regardless of metric version.
+
+**Reversal.** None retroactively. Any future scoring change must use a new `metric_version`, preserve replay behavior for prior versions, and be recorded before affected outcome inspection. Reinterpreting a version-1 artifact as if it had been produced under version 2 is prohibited.

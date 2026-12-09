@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from lossbench.metrics.sensitivity import cost_sensitivity_curves
+from lossbench.metrics.sensitivity import cost_sensitivity_curves, ranking_stability
 from lossbench.report.generator import build_report, render_markdown
 from lossbench.schema import Severity
 
@@ -26,6 +26,7 @@ def frontier_report(
     suite: str = "finance-v1",
     cost_model: str = "reconciliation",
     extra_sections: list[dict] | None = None,
+    include_ranking_stability: bool = False,
 ) -> tuple[dict, str]:
     """Build (report_dict, markdown) for the benchmark release.
 
@@ -34,11 +35,17 @@ def frontier_report(
     note that rankings depend on the cost regime. model_losses must contain
     at least one model.
     """
+    curves = (
+        cost_sensitivity_curves(model_error_patterns, severities, cost_ratios)
+        if model_error_patterns
+        else None
+    )
     report = build_report(
         model_losses=model_losses,
-        sensitivities=(
-            cost_sensitivity_curves(model_error_patterns, severities, cost_ratios)
-            if model_error_patterns
+        sensitivities=curves,
+        ranking_stability=(
+            ranking_stability(model_error_patterns, severities, cost_ratios)
+            if include_ranking_stability and model_error_patterns
             else None
         ),
         ece_results=ece_results,

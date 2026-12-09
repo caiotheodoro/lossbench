@@ -75,8 +75,10 @@ def strict_pass(task: Task, row: Mapping[str, Any]) -> tuple[bool, bool]:
     text = row.get("text") if row.get("text_was_string", True) else None
     if row.get("error") is not None or is_blank_completion(text):
         return False, True
+    if not isinstance(text, str):  # is_blank_completion already excludes this
+        return False, True
     parsed = parse_outcome(text)
-    if not is_answer(parsed):
+    if not isinstance(parsed, dict) or not is_answer(parsed):
         return False, True
     return bool(domain_verifier(task, parsed)), False
 
@@ -89,9 +91,11 @@ def lenient_pass(task: Task, row: Mapping[str, Any]) -> tuple[bool, bool]:
     text = row.get("text") if row.get("text_was_string", True) else None
     if row.get("error") is not None or is_blank_completion(text):
         return False, True
+    if not isinstance(text, str):  # is_blank_completion already excludes this
+        return False, True
     for candidate in (text, quote_bare_words(text)):
         parsed = lenient_parse(candidate)
-        if is_answer(parsed):
+        if isinstance(parsed, dict) and is_answer(parsed):
             return bool(domain_verifier(task, normalize_outcome(task.domain, parsed))), False
     return False, unanswered
 
@@ -205,7 +209,10 @@ def annex(run_dir: Path) -> dict[str, Any]:
     for name, reader in (("strict", strict_pass), ("lenient", lenient_pass)):
         errors, unanswered = {}, {}
         for arm, arm_rows in rows.items():
-            scored = [reader(t, r) for t, r in zip(tasks, arm_rows, strict=True)]
+            if any(row is None for row in arm_rows):  # completeness checked above
+                raise AssertionError("completion coverage check was bypassed")
+            complete_rows = [row for row in arm_rows if row is not None]
+            scored = [reader(t, r) for t, r in zip(tasks, complete_rows, strict=True)]
             errors[arm] = [not ok for ok, _ in scored]
             unanswered[arm] = [na for _, na in scored]
         readings[name] = {"errors": errors, "no_answer": unanswered}

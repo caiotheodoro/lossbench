@@ -85,6 +85,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -195,7 +196,7 @@ def _pair_statistics(
     err_samples = _resampled(d_err, idx, mean=True)
     err_p = _two_sided_p(err_samples)
     point_err = float(d_err.mean())
-    by_severity = {}
+    by_severity: dict[str, dict[str, Any]] = {}
     for sev in _SEVERITIES:
         mask = (severities == sev) & keep
         d_count = np.where(mask, d_err * trials, 0.0)
@@ -207,7 +208,7 @@ def _pair_statistics(
             "diff": float(d_count.sum()),
             "diff_ci": [lo, hi],
         }
-    signs = {np.sign(v["diff"]) for v in by_severity.values()} - {0.0}
+    signs = {np.sign(float(v["diff"])) for v in by_severity.values()} - {0.0}
     per_profile = {}
     for profile_id, profile in profiles.items():
         k = np.asarray([profile.severity_costs[s] for s in severities.tolist()], dtype=float)
@@ -220,19 +221,18 @@ def _pair_statistics(
         # Tail guard (D007). The arm with the lower loss is the one whose
         # unobserved errors would shrink or reverse the difference.
         lower = None if point_loss == 0.0 else ("arm_b" if point_loss > 0.0 else "arm_a")
-        zero_sevs = [
-            s
-            for s in _SEVERITIES
-            if lower is not None
-            and by_severity[s]["n_tasks"] > 0
-            and by_severity[s]["errors_" + lower[-1]] == 0.0
-        ]
+        zero_sevs = []
+        for sev_name in _SEVERITIES:
+            n_tasks_at_sev = int(by_severity[sev_name]["n_tasks"])
+            lower_errors = float(by_severity[sev_name]["errors_" + lower[-1]]) if lower else 1.0
+            if lower is not None and n_tasks_at_sev > 0 and lower_errors == 0.0:
+                zero_sevs.append((sev_name, n_tasks_at_sev))
         margin = float(
             sum(
-                profile.severity_costs[s]
+                profile.severity_costs[sev_name]
                 * trials
-                * zero_count_upper_bound(by_severity[s]["n_tasks"])
-                for s in zero_sevs
+                * zero_count_upper_bound(n_tasks_at_sev)
+                for sev_name, n_tasks_at_sev in zero_sevs
             )
         )
         clears = margin == 0.0 or (lo > margin if point_loss > 0.0 else hi < -margin)
@@ -514,10 +514,14 @@ def h1_report(
             info = arm_rows[arm]
             if floor_pass_rate is None:
                 gates.append((VERDICT_NO_VERDICT, "no modal-floor arm on this suite"))
+            elif not isinstance(info["pass_rate"], (int, float)):
+                gates.append((VERDICT_NO_VERDICT, f"{arm} has no pass rate"))
             elif info["pass_rate"] <= floor_pass_rate:
                 gates.append(
                     (VERDICT_INELIGIBLE, f"{arm} does not pass more tasks than the modal floor")
                 )
+            elif not isinstance(info["erring_tasks"], (int, float)):
+                gates.append((VERDICT_NO_VERDICT, f"{arm} has no erring-task count"))
             elif info["erring_tasks"] < MIN_ERRING_TASKS:
                 gates.append(
                     (VERDICT_NO_VERDICT, f"{arm} has fewer than {MIN_ERRING_TASKS} erring tasks")
@@ -550,23 +554,28 @@ def h1_report(
             row["verdict"], row["verdict_reason"] = _outcome(row["profiles"])
             primary = row["verdict"]
             for key, set_aside, as_ties, entry in _SENSITIVITIES:
-                sens = row.get(key)
-                if sens is None:
+                sensitivity = row.get(key)
+                if not isinstance(sensitivity, dict):
                     continue
-                if min(sens["erring_tasks_a"], sens["erring_tasks_b"]) < MIN_ERRING_TASKS:
-                    sens["verdict"] = VERDICT_NO_VERDICT
-                    sens["verdict_reason"] = (
+                min_erring = min(
+                    sensitivity["erring_tasks_a"], sensitivity["erring_tasks_b"]
+                )
+                if min_erring < MIN_ERRING_TASKS:
+                    sensitivity["verdict"] = VERDICT_NO_VERDICT
+                    sensitivity["verdict_reason"] = (
                         f"fewer than {MIN_ERRING_TASKS} erring tasks for an arm once "
                         f"{set_aside}"
                     )
                 else:
-                    sens["verdict"], sens["verdict_reason"] = _outcome(sens["profiles"])
+                    sensitivity["verdict"], sensitivity["verdict_reason"] = _outcome(
+                        sensitivity["profiles"]
+                    )
                 if (
                     row["verdict"] in (VERDICT_SUPPORTED, VERDICT_NOT_OBSERVED)
-                    and sens["verdict"] != primary
+                    and sensitivity["verdict"] != primary
                 ):
                     row["verdict_reason"] = (
-                        f"all tasks: {primary}; with the {sens['dropped_tasks']} "
+                        f"all tasks: {primary}; with the {sensitivity['dropped_tasks']} "
                         f"{as_ties}: "
                         f"{sens['verdict']} ({sens['verdict_reason']}). The two must "
                         f"agree ({entry})"

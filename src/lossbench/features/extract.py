@@ -65,8 +65,16 @@ def extract_trajectory_features(events: Sequence[DecisionEvent]) -> dict[str, fl
     events without one, count of ESCALATE/ABSTAIN/DENY decisions, total model
     cost, total latency, mean input_length_tokens."""
     per_event = [extract_risk_features(event) for event in events]
-    p_errors = [feats["p_error"] for feats in per_event if feats["p_error"] is not None]
-    input_lengths = [feats["input_length_tokens"] for feats in per_event]
+    p_errors: list[float] = [
+        value
+        for feats in per_event
+        if (value := feats["p_error"]) is not None
+    ]
+    input_lengths: list[float] = [
+        value
+        for feats in per_event
+        if (value := feats["input_length_tokens"]) is not None
+    ]
     n = len(events)
     return {
         "p_error_mean": sum(p_errors) / len(p_errors) if p_errors else None,

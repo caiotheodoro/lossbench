@@ -54,14 +54,12 @@ class PolicyEngine:
         threshold is fitted, replayed and run under one rule.
         """
         raw_p = p_error_or_none(request.risk_features.get("calibrated_p"))
-        risk_unknown = raw_p is None
-        calibrated_p = 0.0 if risk_unknown else raw_p
-        severity = self._severity(request)
-        unknown_severity = severity is None
-        if unknown_severity:
-            # Priced at the worst band so the figure on a DENY is an upper
-            # bound; the request itself is escalated below, never routed.
-            severity = Severity.CRITICAL
+        calibrated_p = raw_p if raw_p is not None else 0.0
+        parsed_severity = self._severity(request)
+        unknown_severity = parsed_severity is None
+        # Priced at the worst band so the figure on a DENY is an upper
+        # bound; the request itself is escalated below, never routed.
+        severity = parsed_severity if parsed_severity is not None else Severity.CRITICAL
         k = self.cost_profile.cost(severity)
         expected_loss = calibrated_p * k
         tool = request.proposed_action.get("tool")

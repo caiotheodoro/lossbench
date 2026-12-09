@@ -62,6 +62,15 @@ class AuditLedger:
             [GENESIS],
         )
 
+
+    def _previous_chain_hash(self, seq: int) -> str:
+        row = self._conn.execute(
+            "SELECT chain_hash FROM events WHERE seq = ?", [seq - 1]
+        ).fetchone()
+        if row is None:
+            raise RuntimeError(f"ledger chain row missing for seq {seq - 1}")
+        return str(row[0])
+
     def append(self, event: DecisionEvent) -> str:
         """Append an event atomically and return the new chain head hash.
 
@@ -81,16 +90,17 @@ class AuditLedger:
                 ).fetchone()
                 if exists is not None:
                     raise ValueError(f"event_id already exists: {event.event_id}")
-                max_seq = self._conn.execute(
+                max_row = self._conn.execute(
                     "SELECT COALESCE(MAX(seq), 0) FROM events"
-                ).fetchone()[0]
+                ).fetchone()
+                if max_row is None:
+                    raise RuntimeError("ledger sequence query returned no row")
+                max_seq = int(max_row[0])
                 seq = max_seq + 1
                 prev_hash = (
                     GENESIS
                     if seq == 1
-                    else self._conn.execute(
-                        "SELECT chain_hash FROM events WHERE seq = ?", [seq - 1]
-                    ).fetchone()[0]
+                    else self._previous_chain_hash(seq)
                 )
                 chain_hash = _chain_hash(event_json, prev_hash)
                 self._conn.execute(
