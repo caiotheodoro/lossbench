@@ -81,7 +81,7 @@ def _covered_files(run_dir: Path) -> tuple[list[Path], list[str], list[str]]:
             continue
         if rel == MANIFEST_FILE:
             continue
-        if path.name in RUNTIME_LEDGER_FILES:
+        if rel in RUNTIME_LEDGER_FILES:
             excluded.append(rel)
             continue
         covered.append(path)
@@ -155,7 +155,7 @@ def _validate_document(doc: object, errors: list[str]) -> list[dict]:
         if not _safe_relative_path(rel):
             errors.append(f"artifact manifest entry {index} has an unsafe path: {rel!r}")
             continue
-        if rel == MANIFEST_FILE or PurePosixPath(rel).name in RUNTIME_LEDGER_FILES:
+        if rel == MANIFEST_FILE or rel in RUNTIME_LEDGER_FILES:
             errors.append(f"artifact manifest entry {rel} names an excluded file")
             continue
         if rel in seen:
