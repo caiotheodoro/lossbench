@@ -1,0 +1,260 @@
+{
+  "schema": "readme-number-bindings-v1",
+  "excluded_classes": [
+    {
+      "class": "generated_results_table",
+      "declaration": "the results table is not hand-bound row by row because tests/test_readme_numbers.py requires the exact generated table from the validity annex"
+    },
+    {
+      "class": "fenced_code",
+      "declaration": "commands and executable examples are syntax/examples, not measured result prose"
+    },
+    {
+      "class": "inline_code_identifiers",
+      "declaration": "inline code is treated as an identifier/path/command; quantitative prose must appear outside inline code to be scanned"
+    },
+    {
+      "class": "html_presentation",
+      "declaration": "badge/image widths, colors, and markup attributes are presentation metadata, not measured result prose"
+    },
+    {
+      "class": "ordered_list_markers",
+      "declaration": "ordered-list enumeration digits are document structure, not measured result prose"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "number": "0",
+      "context": "supported 0, not observed",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/intervals.json",
+      "json_pointer": "/h1/n_supported"
+    },
+    {
+      "number": "1",
+      "context": "supported 0, not observed",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/intervals.json",
+      "json_pointer": "/h1/n_not_observed"
+    },
+    {
+      "number": "74,767.83",
+      "context": "that gap is",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/pick_by_accuracy_vs_loss/usd_per_1000_tasks"
+    },
+    {
+      "number": "28,230.95",
+      "context": "[$28,230.95, $122,705.55]",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/pick_by_accuracy_vs_loss/ci95_per_1000_tasks/0"
+    },
+    {
+      "number": "122,705.55",
+      "context": "[$28,230.95, $122,705.55]",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/pick_by_accuracy_vs_loss/ci95_per_1000_tasks/1"
+    },
+    {
+      "number": "600",
+      "context": "All four registered gates pass on 600 fixed synthetic tasks",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/explicit_lookup/tasks"
+    },
+    {
+      "number": "0.2867",
+      "context": "strongest trivial control passes 0.2867",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/explicit_lookup/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "402",
+      "context": "stop fired after 402 of 600 first evaluation rows",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json",
+      "json_pointer": "/cost/eval/mirrored_completion_rows"
+    },
+    {
+      "number": "600",
+      "context": "stop fired after 402 of 600 first evaluation rows",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/run_manifest.json",
+      "json_pointer": "/generator/eval_tasks"
+    },
+    {
+      "number": "110,149.48775",
+      "context": "The screen requires 110,149.48775 generation CPU-seconds",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json",
+      "json_pointer": "/conservative_feasibility/conservative_generation_cpu_seconds"
+    },
+    {
+      "number": "100,800",
+      "context": "against the 100,800-second hard cap",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json",
+      "json_pointer": "/conservative_feasibility/generation_cpu_cap_seconds"
+    },
+    {
+      "number": "600",
+      "context": "600 fixed synthetic tasks, zero model calls",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/explicit_lookup/tasks"
+    },
+    {
+      "number": "0.2867",
+      "context": "lookup/shallow-copy control passes 0.2867",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/explicit_lookup/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "0.1000",
+      "context": "train-fitted constant 0.1000",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/modal_constant/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "0.0000",
+      "context": "schema-only 0.0000",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/schema_only/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "0.5300",
+      "context": "reading 0.5300",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/naive_latest/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "1.0000",
+      "context": "self-oracle ceiling 1.0000",
+      "path": "experiments/vnext_hidden/results/floor_measurement_v0.json",
+      "json_pointer": "/controls/evidence_oracle/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "402",
+      "context": "stop fired after 402 of 600 ordered first evaluation",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json",
+      "json_pointer": "/cost/eval/mirrored_completion_rows"
+    },
+    {
+      "number": "600",
+      "context": "stop fired after 402 of 600 ordered first evaluation",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/run_manifest.json",
+      "json_pointer": "/generator/eval_tasks"
+    },
+    {
+      "number": "403",
+      "context": "403 raw eval responses",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json",
+      "json_pointer": "/cost/eval/calls"
+    },
+    {
+      "number": "402",
+      "context": "suite position 402",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/summary.json",
+      "json_pointer": "/cost/eval/terminal_unmirrored_suite_positions/0"
+    },
+    {
+      "number": "57.7900",
+      "context": "pushed observed CPU 57.7900 seconds",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/cap_crossing_row.json",
+      "json_pointer": "/cpu_seconds_over_cap",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "41,400",
+      "context": "nominal 41,400-second cap",
+      "path": "experiments/vnext_hidden/results/model_pilot_v0_phi4mini/cap_crossing_row.json",
+      "json_pointer": "/cpu_cap_seconds"
+    },
+    {
+      "number": "110,149.48775",
+      "context": "screen requires 110,149.48775 generation CPU-seconds against",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json",
+      "json_pointer": "/conservative_feasibility/conservative_generation_cpu_seconds"
+    },
+    {
+      "number": "100,800",
+      "context": "against the 100,800-second",
+      "path": "experiments/vnext_hidden_v1/results/model_pilot_v1_phi4mini/summary.json",
+      "json_pointer": "/conservative_feasibility/generation_cpu_cap_seconds"
+    },
+    {
+      "number": "21",
+      "context": "21 consistency checks then implemented",
+      "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/validation_report.json",
+      "json_key_count_pointer": "/checks"
+    }
+  ],
+  "declared_numbers": [
+    {
+      "number": "1,000",
+      "context": "per 1,000 tasks",
+      "declaration": "unit denominator named by the adjacent artifact field usd_per_1000_tasks",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json"
+    },
+    {
+      "number": "95%",
+      "context": "95% interval",
+      "declaration": "confidence-level label for the adjacent paired bootstrap interval; interval endpoints are artifact-bound",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json"
+    },
+    {
+      "number": "2026-08-27",
+      "context": "(2026-08-27); it predates",
+      "declaration": "calendar date metadata for the lightweight v0.1.0 source tag, not a measured result",
+      "path": "docs/DECISIONS.md"
+    },
+    {
+      "number": "2026-08-27",
+      "context": "(2026-08-27), before the December",
+      "declaration": "calendar date metadata for the lightweight v0.1.0 source tag, not a measured result",
+      "path": "docs/DECISIONS.md"
+    },
+    {
+      "number": "2.0",
+      "context": "Apache 2.0",
+      "declaration": "license version identifier, not a measured result",
+      "path": "LICENSE"
+    }
+  ],
+  "declared_identifier_patterns": [
+    {
+      "pattern": "H[01]",
+      "declaration": "hypothesis identifier; the verdict counts themselves are artifact-bound separately"
+    },
+    {
+      "pattern": "C\\d+",
+      "declaration": "claim-ledger identifier, not a measured quantity"
+    },
+    {
+      "pattern": "D\\d+",
+      "declaration": "decision-log identifier, not a measured quantity"
+    },
+    {
+      "pattern": "seed-\\d+",
+      "declaration": "experiment seed identifier; quantitative measurements conditioned on it are artifact-bound separately"
+    },
+    {
+      "pattern": "finance-v\\d+",
+      "declaration": "benchmark suite version identifier, not a measured quantity"
+    },
+    {
+      "pattern": "v\\d+",
+      "declaration": "experiment or artifact version identifier, not a measured quantity"
+    },
+    {
+      "pattern": "phi-4-mini",
+      "declaration": "model-arm identifier; its measurements are bound in the generated artifact table or explicit prose bindings"
+    },
+    {
+      "pattern": "SHA-256",
+      "declaration": "cryptographic hash algorithm identifier, not a measured quantity"
+    },
+    {
+      "pattern": "P\\d+",
+      "declaration": "implementation-wave identifier, not a measured quantity"
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 # The metric nobody owns: expected loss for agents that touch money
 
-Last year I fine-tuned a 1.7B model on a laptop to run financial reconciliation, and wrote down why the scoreboard everyone was using was the wrong one. That post ended with a claim I couldn't yet prove at system scale: severity-weighted expected loss, not accuracy and not token price, is the objective that matters for agents that touch money. LossBench is the attempt to make that claim measurable, auditable, and usable. This post is the launch writeup: what we built, the numbers we're anchoring to, and the parts that are still honestly open.
+Last year a separate project reported a 1.7B model fine-tuned on a laptop for financial reconciliation, and wrote down why the scoreboard everyone was using was the wrong one. Those prior-project figures are **NOT_VERIFIED-here** unless independently opened and cited. That post ended with a claim I couldn't yet prove at system scale: severity-weighted expected loss, not accuracy and not token price, is the objective that matters for agents that touch money. LossBench is the attempt to make that claim measurable, auditable, and usable. This post is the launch writeup: what we built, the numbers we're anchoring to, and the parts that are still honestly open.
 
 ## The hook: Switchyard's formula has no error-cost term
 
-NVIDIA's Switchyard benchmark is the cleanest current example of what the routing industry optimizes. On their flagship demo workload, 93% of calls get routed to a 30B open model — which handles 10.4% of the spend — and the whole scheme costs 74% less for a 6-point accuracy hit against the frontier model. The numbers are good. The framing is where the problem lives.
+NVIDIA's Switchyard benchmark is the cleanest current example of what the routing industry optimizes. NVIDIA's reported flagship-workload figures — 93% of calls routed to a 30B open model, 10.4% of spend, 74% lower cost, and a 6-point accuracy hit against the frontier model — are external figures marked **NOT_VERIFIED-here** unless the primary source is opened and cited. If accurate, the numbers are stark. The framing is where the problem lives.
 
 Switchyard's viability formula accounts for judge cost and for the price gap between models. It never accounts for the consequence of a wrong answer. Read the formula again and you'll find what's missing: a `K`, a cost-of-being-wrong term, multiplied by the probability of an error. Their scoreboard answers "how cheaply can I keep accuracy acceptable." For an agent that routes a wire transfer, mints a settlement entry, or files a repair against a live ledger, the question the operator actually asks is "how much money does my agent's mistake cost me, after review?" Those are different questions, and when errors have asymmetric costs, they rank policies differently.
 
@@ -64,7 +64,7 @@ Keeping the negative results, as before:
 
 - **All data is synthetic.** There is no production financial data in the benchmark. The methodology is the subject; the claim is that the measurement is defensible, not that synthetic severity equals real financial loss. That equivalence is explicitly out of scope and we will not pretend otherwise.
 - **Severity costs are contested inputs.** The registry anchors are public and sourced, but "the cost of a misposted ACH" is not a physical constant. This is why every conclusion is shown across a K range.
-- **The local judge calibration gap carries forward.** In ReconForge, a rubric fix took the DeepSeek judge from kappa 0.74 to 0.90 while the local fine-tuned judge regressed from 0.74 to 0.37 — extra rules pushed it off its training distribution. That gap stays open until a judge-specific fine-tune exists. LossBench inherits it.
+- **The local judge calibration gap carries forward.** In the separate ReconForge project, a rubric fix was reported to take the DeepSeek judge from kappa 0.74 to 0.90 while the local fine-tuned judge regressed from 0.74 to 0.37; those imported figures are **NOT_VERIFIED-here** — extra rules pushed it off its training distribution. That gap stays open until a judge-specific fine-tune exists. LossBench inherits it.
 - **No production deployment data yet.** The replay lab runs on recorded traces from our own harnesses and the control plane's adapters. The 12-month goal — a finance operator or fintech team running the control plane on real workload — is a milestone, not an achievement.
 - **Small-n statistics.** Where runs use few seeds or few tasks, the reports say so and pair per-seed deltas with confidence intervals instead of hiding variance behind a single number. (As implemented today: paired task-bootstrap intervals within one suite seed; per-seed deltas are not implemented.)
 
@@ -84,15 +84,15 @@ lossbench simulate --trace traces.parquet --policy policy-v2.yaml
 
 flip a threshold in the policy YAML, and read the counterfactual cost and review load.
 
-The twelve-week plan has the release artifacts staged: the Hugging Face dataset with a machine-readable eval configuration and contamination certificate, the leaderboard Space, the interactive control-plane demo — flip a threshold slider over a recorded month of workload and watch the counterfactual loss move — model baselines including the 1.7B continuity run and a Qwen3.8-27B finance adapter, the arXiv paper on trajectory-level severity-weighted loss, and a Switchyard issue proposing a loss-aware evaluation term.
+The twelve-week plan named release artifacts, but they are not delivered or live merely because this draft mentions them: the Hugging Face dataset, leaderboard Space, interactive demo, full baseline matrix, arXiv paper, and Switchyard issue remain subject to the explicit statuses and triggers in `docs/PLAN-STATUS.md`. No external publication or adoption is claimed here.
 
 I don't expect anyone to adopt our specific K values. I expect the point that K belongs in the formula to become hard to argue with. Nobody owns the metric yet. That's why we're publishing it.
 
 ## Links
 
-- Repository: `https://github.com/your-org/regretbench` (placeholder — repo URL)
-- Architecture and design docs: `https://github.com/your-org/regretbench/blob/main/docs/ARCHITECTURE.md`
-- Hugging Face dataset + leaderboard: `https://huggingface.co/datasets/your-org/lossbench` (placeholder — to be published)
-- Interactive demo Space: `https://huggingface.co/spaces/your-org/lossbench-control-demo` (placeholder — to be published)
-- arXiv draft: `https://arxiv.org/abs/xxxx.xxxxx` (placeholder — to be published)
-- Previous post, ReconForge: `https://huggingface.co/blog/your-org/reconforge` (placeholder)
+- Repository: `https://github.com/caiotheodoro/lossbench`
+- Architecture and design docs: `https://github.com/caiotheodoro/lossbench/blob/main/docs/ARCHITECTURE.md`
+- Hugging Face dataset + leaderboard: not currently published; D048 names the intended dataset id `lossbench-finance-v1`, with the namespace/owner publication decision still open
+- Interactive demo Space: not currently published; no live URL is claimed
+- arXiv paper: not currently published; no live URL or arXiv identifier is claimed
+- Previous post, ReconForge: separate-project provenance; no repository-verified live URL is claimed here

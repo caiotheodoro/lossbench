@@ -1694,3 +1694,13 @@ Written before the type-only edit it authorizes and after the wave-1 exemption d
 **Boundary.** This is a post hoc prototype repair under the D036 boundary, not a D034 amendment, not a new frozen protocol, not validation evidence, and not measurement evidence. Any future use of the prototype still requires a new decision entry, a new freeze/protocol generation, fresh mock evidence, and fresh first-completion evidence. The byte-frozen HSR modules remain exempt and unedited.
 
 **Reversal.** None for preserved frozen artifacts. If this control-flow edit changes any output behavior, the edit is unauthorized and must be reverted rather than absorbed. Any further semantic change to `audit_verifier_v1.py` requires its own dated decision before affected outcome inspection.
+
+## D048 (2026-12-09): project and artifact naming
+
+Written as a documentation/naming decision only. It changes no measurement, protocol, seed, artifact byte, scorer, claim status, or distribution outcome.
+
+**Decision.** The repository, Python package, CLI, and public project name are `lossbench`. Dataset identifiers are `lossbench-finance-v1` for the existing finance suite and `lossbench-finance-v2` for any future registered successor. The historical design-spec filename `docs/superpowers/specs/2026-08-14-regretbench-design.md` is retained unchanged for provenance, with documentation treating `regretbench` as the historical design name rather than the current project name. No PyPI publication, Hugging Face publication, tag creation, namespace dispute, or external distribution decision is made by this entry.
+
+**Boundary.** If a package or dataset namespace is occupied or requires a owner-level distribution choice, that choice remains open and must be made explicitly by the maintainer. This entry does not claim external adoption, publication, or availability of a live dataset/Space.
+
+**Reversal.** None retroactively. A future renaming requires a dated maintainer decision before publication metadata or external references are changed.
