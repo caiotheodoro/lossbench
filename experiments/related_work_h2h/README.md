@@ -60,9 +60,17 @@ label fitting. Random comparators choose exactly k deterministic seeded rows.
 ## Workloads
 
 W1 is primary: qwen2.5-7b-instruct-q4_k_m and phi-4-mini-instruct-q4_k_m on
-the committed 3,000-task seed-7 workload. W2 control-only output is not yet
-claimed in this branch unless `results/h2h_seed7_control.json` carries
-`status: complete`; the file is machine-readable either way.
+the committed 3,000-task seed-7 workload. W2 is control-only: the D003
+trained-local classifier arms (`tfidf_lr`, `flat_tree`) rebuilt on the same
+seed-7 suite with the frozen helpers in `experiments/h1_control/run.py`
+(train seed 101, zero model calls), run through the same cross-fitted risk
+protocol, matched-load escalation comparators and fixed-budget routing
+comparison. Every W2 number is control-only evidence about the measurement
+path and comparator behaviour; the classifier arms say nothing about language
+models, and W2 is not H1 evidence. `results/h2h_seed7_control.json` carries
+`status: complete` and the same schema family as the W1 file. For W2 the
+severity band the policy sees is the train-seed band of the arm's predicted
+class, exactly as the frozen control defines decision-time severity.
 
 ## Regeneration
 

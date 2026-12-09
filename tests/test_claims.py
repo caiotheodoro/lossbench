@@ -144,3 +144,16 @@ def test_the_published_blog_does_not_state_a_measured_divergence():
     blog = (ROOT / "docs" / "blog" / "why-lossbench-significant.md").read_text(encoding="utf-8")
     assert "our measured divergence is" not in blog
     assert "flips the best model in a majority of studied cases;" not in blog
+
+
+def test_c24_c25_split_w1_measured_w2_control_only():
+    """Issue #52: the head-to-head claim must split status by workload —
+    W1 (real-model completions) is measured; W2 (classifier arms) is control
+    only. Neither row may borrow the other's evidence status."""
+    rows = {r["id"]: r for r in _rows()}
+    assert rows["C24"]["status"] == "measured"
+    assert "h2h_seed7_llm.json" in rows["C24"]["evidence"]
+    assert "h2h_seed7_control.json" not in rows["C24"]["evidence"]
+    assert rows["C25"]["status"] == "control only"
+    assert "h2h_seed7_control.json" in rows["C25"]["evidence"]
+    assert "h2h_seed7_llm.json" not in rows["C25"]["evidence"]

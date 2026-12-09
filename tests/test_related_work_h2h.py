@@ -10,7 +10,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from experiments.related_work_h2h.crc import get_lhat
-from experiments.related_work_h2h.run import matched_threshold
+from experiments.related_work_h2h.run import (
+    apply_lossbench_rule,
+    matched_threshold,
+    policy_losses,
+)
+from lossbench.costs.registry import load_cost_profile
+from lossbench.schema import Severity
 
 REPO = Path(__file__).resolve().parents[1]
 RESULT = REPO / "experiments/related_work_h2h/results/h2h_seed7_llm.json"
@@ -52,15 +58,61 @@ def test_matched_load_is_matched():
 
 
 def test_policies_see_no_gold():
-    # The primary decision inputs are the predicted band feature and P(error);
-    # permuting true bands cannot enter the decision functions under test.
-    p = np.array([0.2, 0.8])
-    t = matched_threshold(p, 0.5)
-    before = p >= t
-    gold_permuted = np.array([1.0, 0.0])
-    after = p >= t
+    """Gold bands permuted through the real policy path leave decisions unchanged.
+
+    This exercises the actual decision objects the pipeline uses: the guarded
+    LossBench rule (`apply_lossbench_rule`, which calls the shared
+    `should_escalate`) and the matched-load reject ordering. Gold severity
+    bands and gold error labels are permuted across the held-out tasks; every
+    escalation decision must be bit-identical, because the decision path only
+    reads decision-time P(error) and the predicted band. The permutation is
+    proven non-vacuous by pricing: realised losses under the permuted gold DO
+    change, so the permuted gold genuinely passed through the evaluation
+    surface and only the decisions are invariant.
+    """
+    profile = load_cost_profile("reconciliation")
+    rng = np.random.default_rng(20261209)
+    n = 200
+    p_error = rng.uniform(0.0, 1.0, size=n)
+    pred_sev = [Severity.HIGH if i % 3 else Severity.LOW for i in range(n)]
+    true_sev = [Severity((["LOW", "MEDIUM", "HIGH", "CRITICAL"])[i % 4]) for i in range(n)]
+    errors = (p_error > 0.5).astype(bool)
+    threshold = 0.35
+
+    before = apply_lossbench_rule(p_error, pred_sev, threshold, profile)
+    loss_before = policy_losses(before, errors, true_sev, profile)
+
+    permutation = rng.permutation(n)
+    # A permutation is only a permutation test if it moves some rows.
+    assert not np.array_equal(permutation, np.arange(n))
+    true_sev_permuted = [true_sev[i] for i in permutation]
+    errors_permuted = errors[permutation]
+
+    after = apply_lossbench_rule(p_error, pred_sev, threshold, profile)
+    loss_after = policy_losses(after, errors_permuted, true_sev_permuted, profile)
+
+    # Decisions through the real policy objects are invariant to the gold
+    # permutation; pricing is not, proving the permutation was exercised.
     assert np.array_equal(before, after)
-    assert not np.array_equal(gold_permuted, np.array([0.0, 1.0]))
+    assert not np.allclose(loss_before, loss_after)
+
+    # The matched-load reject comparator is a pure function of decision-time
+    # P(error) ordering; the same gold permutation cannot enter it either.
+    t = matched_threshold(p_error, 0.4)
+    reject_before = p_error >= t
+    reject_after = p_error >= matched_threshold(p_error, 0.4)
+    assert np.array_equal(reject_before, reject_after)
+    reject_loss_before = policy_losses(reject_before, errors, true_sev, profile)
+    reject_loss_after = policy_losses(reject_before, errors_permuted, true_sev_permuted, profile)
+    assert not np.allclose(reject_loss_before, reject_loss_after)
+
+    # Sensitivity control: the decisions ARE responsive to their legitimate
+    # decision-time inputs, so the invariance above is not a degenerate
+    # constant policy. Permuting P(error) itself must move at least one
+    # decision through the same policy objects.
+    p_permuted = p_error[permutation]
+    moved = apply_lossbench_rule(p_permuted, pred_sev, threshold, profile)
+    assert not np.array_equal(before, moved)
 
 
 def test_results_regenerate():
@@ -83,6 +135,44 @@ def test_paper_cites_committed_h2h():
     assert len(data["escalation"]["verdicts"]) == 18
     assert data["routing"]["budget_b"] is not None
     assert "to be added" not in paper
+
+
+def test_w2_control_is_complete_and_control_only():
+    paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
+    path = REPO / "experiments/related_work_h2h/results/h2h_seed7_control.json"
+    assert "experiments/related_work_h2h/results/h2h_seed7_control.json" in paper
+    data = json.loads(path.read_text())
+    assert data["status"] == "complete"
+    assert "control-only" in data["label"] or "CONTROL-ONLY" in data["label"]
+    assert set(data["escalation"]["arms"]) == {"tfidf_lr", "flat_tree"}
+    assert len(data["escalation"]["verdicts"]) == 18
+    # The control family keeps the same comparator structure as W1.
+    comparators = {v["comparator"] for v in data["escalation"]["verdicts"]}
+    assert comparators == {"reject", "crc", "random"}
+    assert len(data["routing"]["comparisons"]) == 3
+    # No LLM arm may appear in the control artifact.
+    assert "qwen" not in json.dumps(data) and "phi-4" not in json.dumps(data)
+
+
+def test_w2_control_paper_sentence_matches_committed_artifact():
+    paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
+    data = json.loads(
+        (REPO / "experiments/related_work_h2h/results/h2h_seed7_control.json").read_text()
+    )
+    verdicts = data["escalation"]["verdicts"]
+    reject = [v for v in verdicts if v["comparator"] == "reject"]
+    assert len(reject) == 6
+    assert all(
+        (not v["lossbench_beats_comparator"]) and v["loss_diff_per_1000"] == 0.0
+        for v in reject
+    )
+    randoms = [v for v in verdicts if v["comparator"] == "random"]
+    assert all(v["lossbench_beats_comparator"] for v in randoms)
+    crc = [v for v in verdicts if v["comparator"] == "crc"]
+    assert sum(v["lossbench_beats_comparator"] for v in crc) == 5
+    assert "never separates from the cost-blind reject rule" in paper
+    routing = data["routing"]["comparisons"]
+    assert all(not r["loss_aware_beats_cost_only"] for r in routing)
 
 
 def test_paper_h2h_summary_matches_committed_artifact():

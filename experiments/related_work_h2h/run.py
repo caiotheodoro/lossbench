@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from experiments.h1_control.run import ARM_SPECS, FROZEN, _label
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.routers import (
     cost_only_route,
@@ -27,6 +29,7 @@ from experiments.related_work_h2h.routers import (
 from lossbench.costs.registry import load_cost_profile
 from lossbench.costs.usd import load_usd_profile
 from lossbench.eval.harness import parse_outcome
+from lossbench.generate import DOMAINS, generate_suite
 from lossbench.generate.payment_repair import SEVERITY_BY_SIGNAL
 from lossbench.generate.reconciliation import SEVERITY_BY_EXCEPTION
 from lossbench.metrics.bootstrap import (
@@ -132,6 +135,72 @@ def load_w1() -> dict[str, Any]:
             )
         arms[arm] = records
     return {"config": config, "tasks": tasks, "arms": arms}
+
+
+def load_w2() -> dict[str, Any]:
+    """Rebuild the D003 trained-local classifier arms on the same seed-7 suite.
+
+    Zero model calls: the arms are scikit-learn classifiers refitted
+    deterministically with the frozen helpers in
+    ``experiments/h1_control/run.py`` (``ARM_SPECS`` featurizers and
+    pipelines, ``FROZEN`` seeds and sizes, ``_label`` gold serialisation).
+    The frozen file is imported, never edited. Per the frozen control, the
+    severity band the policy sees is the train-seed band of the arm's
+    predicted class — what a deployed policy could know — and the arm's
+    stated confidence is its top class probability.
+    """
+    train = {
+        d: generate_suite(d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"])
+        for d in DOMAINS
+    }
+    evals = {
+        d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
+        for d in DOMAINS
+    }
+    tasks = [t for d in DOMAINS for t in evals[d]]
+    # Severity of each gold class, learned from the TRAIN seed only, exactly
+    # as the frozen control builds it.
+    class_severity = {d: {_label(t.gold): t.severity for t in train[d]} for d in DOMAINS}
+    by_domain_rows = {d: [i for i, t in enumerate(tasks) if t.domain == d] for d in DOMAINS}
+    arms: dict[str, list[dict[str, Any]]] = {}
+    for arm, (make_model, featurize) in ARM_SPECS.items():
+        records: list[dict[str, Any] | None] = [None] * len(tasks)
+        for d in DOMAINS:
+            x_train = featurize([t.prompt for t in train[d]])
+            y_train = [_label(t.gold) for t in train[d]]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fitted = make_model().fit(x_train, y_train)
+            rows = by_domain_rows[d]
+            x_eval = featurize([tasks[i].prompt for i in rows])
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                probas = fitted.predict_proba(x_eval)
+            classes = list(fitted.classes_)
+            for pos, i in enumerate(rows):
+                proba = probas[pos]
+                top = int(np.argmax(proba))
+                label = classes[top]
+                answer = json.loads(label)
+                answer["confidence"] = round(float(proba[top]), 6)
+                records[i] = {
+                    "task": tasks[i],
+                    "error": bool(label != _label(tasks[i].gold)),
+                    "parsed": answer,
+                    "pred_severity": class_severity[d][label],
+                    "confidence": round(float(proba[top]), 6),
+                    "prompt_tokens": 0.0,
+                    "completion_tokens": 0.0,
+                }
+        arms[arm] = [r for r in records if r is not None]
+    return {
+        "config": {
+            "note": "D003 frozen control rebuild; classifier arms, zero model calls",
+            "frozen": dict(FROZEN),
+        },
+        "tasks": tasks,
+        "arms": arms,
+    }
 
 
 def _features(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -247,6 +316,28 @@ def fit_predicted_guard(
     return {"best_cost": best[0], "best_threshold": best[1]}
 
 
+def apply_lossbench_rule(
+    probabilities,
+    predicted_severities,
+    threshold: float,
+    profile: CostProfile,
+) -> np.ndarray:
+    """Decision-time application of the guarded LossBench escalation rule.
+
+    The inputs are exactly what a deployed policy can know: the out-of-fold
+    decision-time P(error) and the band of the arm's own predicted class.
+    Gold labels and true severity bands are not parameters of this function;
+    they enter only the training-fold threshold fit and the ex-post pricing.
+    """
+    return np.asarray(
+        [
+            should_escalate(p, sev, threshold, profile, expected_loss_guard=True)
+            for p, sev in zip(probabilities, predicted_severities, strict=True)
+        ],
+        dtype=bool,
+    )
+
+
 def matched_threshold(p_error, target_load: float) -> float:
     """Smallest t whose escalation share is <= target_load (reject option)."""
     qs = np.sort(np.asarray(p_error, dtype=float))[::-1]
@@ -312,29 +403,22 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                     grid=40,
                 )
                 tau = float(fit["best_threshold"])
-                lb_train = np.asarray(
-                    [
-                        should_escalate(
-                            p_train[j],
-                            pred_sev[train[j]],
-                            tau,
-                            profile,
-                            expected_loss_guard=True,
-                        )
-                        for j in range(len(train))
-                    ],
-                    dtype=bool,
+                lb_train = apply_lossbench_rule(
+                    [float(p_train[j]) for j in range(len(train))],
+                    [pred_sev[int(train[j])] for j in range(len(train))],
+                    tau,
+                    profile,
                 )
                 target_load = float(lb_train.mean())
-                lb_test = []
+                lb_test_arr = apply_lossbench_rule(
+                    [float(p_test[pos]) for pos in range(len(test))],
+                    [pred_sev[int(idx)] for idx in test],
+                    tau,
+                    profile,
+                )
+                lb_test = [bool(v) for v in lb_test_arr]
                 for pos, idx in enumerate(test):
-                    p = float(p_test[pos])
-                    sev = pred_sev[idx]
-                    lb = should_escalate(
-                        p, sev, tau, profile, expected_loss_guard=True
-                    )
-                    decisions["lossbench"][int(idx)] = lb
-                    lb_test.append(lb)
+                    decisions["lossbench"][int(idx)] = bool(lb_test_arr[pos])
                 # The verdict comparator is the reject rule at the same
                 # realised review load on this held-out fold: the top-k
                 # decision-time error probabilities, where k is the number
@@ -529,33 +613,64 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
     for train, test in splitter.split(np.zeros(n), domains):
         folds.append({"train": train, "test": test})
 
-    # The strong label is a training-fold measurement, not the final aggregate.
-    train_mask = np.zeros(n, dtype=bool)
+    # The strong/weak arm identity is a per-fold training measurement: for
+    # each outer fold the pass rates are computed on that fold's training
+    # rows only, and the fold's own assignment governs every routing quantity
+    # fitted or applied inside it. Unioning training indices across outer
+    # folds would cover every one of the 3,000 tasks (the folds partition
+    # the dataset), leaking held-out outcomes into arm selection.
+    per_fold = []
     for fold in folds:
-        train_mask[fold["train"]] = True
+        train = fold["train"]
+        rates = {
+            arm: float(np.mean([not w1["arms"][arm][int(i)]["error"] for i in train]))
+            for arm in arms
+        }
+        per_fold.append(
+            {
+                "strong": max(arms, key=lambda arm: rates[arm]),
+                "weak": min(arms, key=lambda arm: rates[arm]),
+                "train_pass_rates": rates,
+            }
+        )
     pass_rate = {
-        arm: float(np.mean([not w1["arms"][arm][i]["error"] for i in np.where(train_mask)[0]]))
+        arm: float(np.mean([pf["train_pass_rates"][arm] for pf in per_fold]))
         for arm in arms
     }
-    strong = max(arms, key=lambda arm: pass_rate[arm])
-    weak = min(arms, key=lambda arm: pass_rate[arm])
 
     # Protocol score: P(weak errs) - P(strong errs), with no severity cost in
     # the score. Both probabilities are the same cross-fitted risk signal used
     # by the escalation comparison. The RouteLLM-style default threshold is
-    # 0.5; its induced training-fold share is budget b.
-    weak_p = risks[weak]["p_error"]
-    strong_p = risks[strong]["p_error"]
-    score = weak_p - strong_p
+    # 0.5; its induced training-fold share is budget b. Each fold scores with
+    # its own training-selected strong/weak assignment.
     cost_decisions = np.zeros(n, dtype=bool)
     train_shares = []
-    for fold in folds:
+    for fi, fold in enumerate(folds):
         train, test = fold["train"], fold["test"]
-        b_train = float((score[train] >= 0.5).mean())
+        strong_f = per_fold[fi]["strong"]
+        weak_f = per_fold[fi]["weak"]
+        score_train = risks[weak_f]["p_error"][train] - risks[strong_f]["p_error"][train]
+        score_test = risks[weak_f]["p_error"][test] - risks[strong_f]["p_error"][test]
+        b_train = float((score_train >= 0.5).mean())
         train_shares.append(b_train)
-        threshold = threshold_for_share(score[train], b_train)
-        cost_decisions[test] = cost_only_route(score[test], threshold)
+        threshold = threshold_for_share(score_train, b_train)
+        cost_decisions[test] = cost_only_route(score_test, threshold)
     strong_share = float(np.mean(train_shares))
+    fold_selections = [
+        {
+            "fold": fi,
+            "strong_arm": pf["strong"],
+            "weak_arm": pf["weak"],
+            "train_pass_rates": pf["train_pass_rates"],
+        }
+        for fi, pf in enumerate(per_fold)
+    ]
+    strong = per_fold[0]["strong"] if all(
+        pf["strong"] == per_fold[0]["strong"] for pf in per_fold
+    ) else None
+    weak = per_fold[0]["weak"] if all(
+        pf["weak"] == per_fold[0]["weak"] for pf in per_fold
+    ) else None
     errors = {
         arm: np.asarray([r["error"] for r in w1["arms"][arm]], dtype=bool) for arm in arms
     }
@@ -566,8 +681,10 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
         loss_decisions = np.zeros(n, dtype=bool)
         random_decisions = np.zeros(n, dtype=bool)
         rng = np.random.default_rng(SEED)
-        for fold in folds:
+        for fi, fold in enumerate(folds):
             test = fold["test"]
+            strong_f = per_fold[fi]["strong"]
+            weak_f = per_fold[fi]["weak"]
             # Enforce the same strong-call count as the cost-only rule on
             # each held-out fold. This is a budget constraint over
             # decision-time scores, not label access; it is what makes the
@@ -575,11 +692,15 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
             k_strong = int(cost_decisions[test].sum())
             gaps_test = []
             for i in test:
+                i = int(i)
                 ps = (
-                    risks[strong]["p_error"][i]
-                    * profile.cost(w1["arms"][strong][i]["pred_severity"])
+                    risks[strong_f]["p_error"][i]
+                    * profile.cost(w1["arms"][strong_f][i]["pred_severity"])
                 )
-                pw = risks[weak]["p_error"][i] * profile.cost(w1["arms"][weak][i]["pred_severity"])
+                pw = (
+                    risks[weak_f]["p_error"][i]
+                    * profile.cost(w1["arms"][weak_f][i]["pred_severity"])
+                )
                 gaps_test.append(ps - pw)
             # strong-minus-weak loss: lowest (most negative) gaps favor strong.
             order = np.argsort(np.asarray(gaps_test), kind="stable")
@@ -591,7 +712,16 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
                     random_decisions[int(test[pos])] = True
 
         def realise(decisions, profile=profile):
-            chosen_error = np.where(decisions, errors[strong], errors[weak])
+            # Each fold's tasks are realised under that fold's own
+            # training-selected strong/weak assignment.
+            chosen_error = np.zeros(n, dtype=bool)
+            for fi, fold in enumerate(folds):
+                test = fold["test"]
+                s_arm = per_fold[fi]["strong"]
+                w_arm = per_fold[fi]["weak"]
+                chosen_error[test] = np.where(
+                    decisions[test], errors[s_arm][test], errors[w_arm][test]
+                )
             cost = np.asarray([profile.cost(s) for s in true_sev]) * chosen_error.astype(float)
             return cost, chosen_error
 
@@ -620,6 +750,12 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
                 "profile": profile_id,
                 "strong_arm": strong,
                 "weak_arm": weak,
+                "strong_arm_selection": (
+                    "unanimous across outer folds"
+                    if strong is not None
+                    else "per-fold; see fold_arm_selection"
+                ),
+                "fold_arm_selection": fold_selections,
                 "training_pass_rates": pass_rate,
                 "budget_b_train_mean": strong_share,
                 "cost_only": {
@@ -668,14 +804,42 @@ def build_results() -> dict[str, Any]:
         "escalation": escalation,
         "routing": routing,
     }
+    w2 = load_w2()
+    control_escalation = evaluate_escalation(w2)
+    control_risks = {
+        arm: {"p_error": control_escalation["arms"][arm]["_risk"]["p_error"]}
+        for arm in w2["arms"]
+    }
+    control_routing = evaluate_routing(w2, control_risks)
     control = {
         "schema": "lossbench.related-work-h2h-control.v1",
-        "status": "deferred_not_complete",
-        "label": "control-only comparison not executed in this branch",
-        "reason": (
-            "W2 requires rebuilding the frozen classifier control and its cross-fitted policy "
-            "surface; no control-only verdict is claimed. W1 is the primary real-model workload."
+        "status": "complete",
+        "label": (
+            "CONTROL-ONLY comparison on the D003 trained-local classifier arms "
+            "(tfidf_lr, flat_tree), rebuilt with the frozen helpers in "
+            "experiments/h1_control/run.py with zero model calls. The arms are "
+            "scikit-learn classifiers over generator classes: every number here "
+            "is control-only evidence about the measurement path and comparator "
+            "behaviour. It is not model evidence, not H1 evidence, and says "
+            "nothing about language models."
         ),
+        "workload": (
+            "W2 control-only: D003 classifier arms on the same seed-7 suite "
+            "(train seed 101, eval seed 7, 1,000 tasks per domain), same "
+            "cross-fitted risk protocol and matched-load comparators as W1"
+        ),
+        "seed": SEED,
+        "risk_model": (
+            "same 5-fold stratified-by-domain logistic regression protocol as W1; "
+            "stated confidence is the classifier's top class probability"
+        ),
+        "severity_seen_by_policy": (
+            "train-seed band of the arm's predicted class (the frozen control's "
+            "decision-time severity); realised loss always uses the task's true band"
+        ),
+        "profiles": list(PROFILE_IDS),
+        "escalation": control_escalation,
+        "routing": control_routing,
     }
     return {"llm": llm, "control": control}
 
@@ -703,7 +867,7 @@ def write_results(check: bool = False) -> int:
     built = build_results()
     outputs = {
         OUT / "h2h_seed7_llm.json": _strip_loss_arrays(built["llm"]),
-        OUT / "h2h_seed7_control.json": built["control"],
+        OUT / "h2h_seed7_control.json": _strip_loss_arrays(built["control"]),
     }
     ok = True
     for path, doc in outputs.items():

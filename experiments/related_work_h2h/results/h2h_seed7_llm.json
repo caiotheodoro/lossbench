@@ -2700,6 +2700,53 @@
           "loss_per_1000": 667.2666666666667,
           "strong_share": 0.171
         },
+        "fold_arm_selection": [
+          {
+            "fold": 0,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6866666666666666,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 1,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6954166666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.64875
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 2,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6841666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6404166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 3,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6895833333333333,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6470833333333333
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 4,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6891666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6504166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          }
+        ],
         "loss_aware": {
           "loss_per_1000": 1138.0666666666666,
           "strong_share": 0.171
@@ -2710,9 +2757,10 @@
           "strong_share": 0.171
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
+        "strong_arm_selection": "unanimous across outer folds",
         "training_pass_rates": {
-          "phi-4-mini-instruct-q4_k_m": 0.689,
-          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+          "phi-4-mini-instruct-q4_k_m": 0.6890000000000001,
+          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666667
         },
         "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
       },
@@ -2722,6 +2770,53 @@
           "loss_per_1000": 53409.666666666664,
           "strong_share": 0.171
         },
+        "fold_arm_selection": [
+          {
+            "fold": 0,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6866666666666666,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 1,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6954166666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.64875
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 2,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6841666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6404166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 3,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6895833333333333,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6470833333333333
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 4,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6891666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6504166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          }
+        ],
         "loss_aware": {
           "loss_per_1000": 113459.66666666666,
           "strong_share": 0.171
@@ -2732,9 +2827,10 @@
           "strong_share": 0.171
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
+        "strong_arm_selection": "unanimous across outer folds",
         "training_pass_rates": {
-          "phi-4-mini-instruct-q4_k_m": 0.689,
-          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+          "phi-4-mini-instruct-q4_k_m": 0.6890000000000001,
+          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666667
         },
         "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
       },
@@ -2744,6 +2840,53 @@
           "loss_per_1000": 207608.1666666667,
           "strong_share": 0.171
         },
+        "fold_arm_selection": [
+          {
+            "fold": 0,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6866666666666666,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 1,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6954166666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.64875
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 2,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6841666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6404166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 3,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6895833333333333,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6470833333333333
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          },
+          {
+            "fold": 4,
+            "strong_arm": "phi-4-mini-instruct-q4_k_m",
+            "train_pass_rates": {
+              "phi-4-mini-instruct-q4_k_m": 0.6891666666666667,
+              "qwen2.5-7b-instruct-q4_k_m": 0.6504166666666666
+            },
+            "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
+          }
+        ],
         "loss_aware": {
           "loss_per_1000": 440793.1666666666,
           "strong_share": 0.171
@@ -2754,9 +2897,10 @@
           "strong_share": 0.171
         },
         "strong_arm": "phi-4-mini-instruct-q4_k_m",
+        "strong_arm_selection": "unanimous across outer folds",
         "training_pass_rates": {
-          "phi-4-mini-instruct-q4_k_m": 0.689,
-          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666666
+          "phi-4-mini-instruct-q4_k_m": 0.6890000000000001,
+          "qwen2.5-7b-instruct-q4_k_m": 0.6466666666666667
         },
         "weak_arm": "qwen2.5-7b-instruct-q4_k_m"
       }

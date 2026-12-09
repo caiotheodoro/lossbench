@@ -40,3 +40,49 @@ scholarly references.
   LossBench arm's training review load. Its constant is one-half because review
   and error-cost magnitude are not part of the cost-blind comparator; pricing
   occurs only in the shared offline scorer.
+
+## Learning to defer
+
+- Reference: H. Mozannar and D. Sontag, "Consistent Estimators for Learning to
+  Defer to an Expert," ICML 2020, arXiv:2006.01862.
+- Predates LossBench: deferral to an expert as a structured action with
+  consistent surrogate estimators.
+- What LossBench adds: nothing algorithmic — this repo does not reproduce or
+  run learning-to-defer. It is named here as prior art. LossBench's addition
+  relative to it is that review is priced per case and unreviewed errors are
+  priced per severity band in one replayable policy, rather than a deferral
+  loss learned jointly with a predictor.
+- Not run locally: the method needs a trained predictor plus expert-decision
+  samples; neither exists in this repository.
+
+## tau-bench pass^k
+
+- Reference: S. Yao, N. Shinn, P. Razavi, and K. Narasimhan, "tau-bench: A
+  Benchmark for Tool-Agent-User Interaction in Real-World Domains," 2024,
+  arXiv:2406.12045. Upstream: `https://github.com/sierra-research/tau-bench`,
+  MIT license per the repository page.
+- Predates LossBench: reliability-over-trials measurement of agents, with
+  pass^k as the headline reliability statistic, and state-based verification
+  of tool-agent-user interaction.
+- What LossBench adds: pass^k is kept as a reliability statistic; LossBench
+  adds realised loss beside it, pricing each failed task by severity band
+  instead of scoring success as binary. The optional re-scoring of tau-bench's
+  archived historical trajectories under a LossBench cost profile (issue #52,
+  section 4) was not run: pricing those failures needs a per-task dollar
+  mapping written down before the re-score, and the primary head-to-head is
+  the demonstration this branch ships.
+
+## WMCC cost-weighted ranking disagreement
+
+- Reference: L. Madeyski, B. Kitchenham, and M. Shepperd, "LLM4SCREENLIT:
+  Recommendations on assessing the performance of large language models for
+  screening literature in systematic reviews" (introduces the Weighted
+  Matthews Correlation Coefficient, WMCC), arXiv:2511.12635, 2025.
+- Predates LossBench: the observation that accuracy-optimal (MCC) and
+  cost-weighted (WMCC) rankings pick different best LLMs in 55% of evaluable
+  reanalysis studies, in systematic-review screening.
+- What LossBench adds: the same question asked of multi-step agent decisions
+  with versioned cost profiles — the routing comparison in
+  `experiments/related_work_h2h/` prices the routed mistake, not only the
+  call, and makes the accuracy/cost ranking divergence measurable on agent
+  workloads rather than document screening.
