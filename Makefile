@@ -46,7 +46,8 @@ artifact-check:
 	@# its exact configuration and compare (modulo runtime metadata), and
 	@# check that the revision it records is an ancestor of HEAD.
 	@set -e; a=$$(mktemp -d); trap 'rm -rf "$$a"' EXIT; \
-	uv run python -m scripts.check_artifact --regenerate-into "$$a"
+	uv run python -m scripts.check_artifact --regenerate-into "$$a"; \
+	uv run python scripts/operational_loss_replay.py --check
 
 reproduce: artifact-check
 	@# The headline from committed artifacts: replay above, then rebuild the

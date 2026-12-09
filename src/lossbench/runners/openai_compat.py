@@ -16,7 +16,7 @@ from lossbench.runners.base import (
     compute_cost,
 )
 
-FORWARDED_PARAMS = ("reasoning_effort", "temperature", "top_p", "max_tokens")
+FORWARDED_PARAMS = ("reasoning_effort", "temperature", "top_p", "max_tokens", "seed")
 
 # Some OpenAI-compatible gateways reject the default SDK user agent. Sending
 # an explicit one is harmless elsewhere and avoids a 403 on those.
