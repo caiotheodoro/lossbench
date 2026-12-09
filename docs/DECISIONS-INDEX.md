@@ -55,3 +55,4 @@ are display facts, not renumbering or approval to edit history.
 | 46 | D046 | 2026-12-09 | metric version 2 for new runs; v1 replay semantics preserved | 1678 | no |
 | 47 | D047 | 2026-12-09 | exact mypy exemption restoration and type-only audit prototype repair | 1688 | no |
 | 48 | D048 | 2026-12-09 | project and artifact naming | 1698 | no |
+| 49 | D049 | 2026-12-09 | H2H portability correction; frozen W2 control inputs and exact-rational risk estimation | 1708 | no |

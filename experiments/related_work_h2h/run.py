@@ -8,18 +8,16 @@ post hoc; it is demonstration evidence, never H1 evidence.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import warnings
 from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sklearn.feature_extraction import DictVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import StratifiedKFold
 
 from experiments.h1_control.run import ARM_SPECS, FROZEN, _label
 from experiments.related_work_h2h.crc import get_lhat
@@ -51,14 +49,13 @@ SEED = 20261209
 N_FOLDS = 5
 CRC_ALPHA_MULTIPLIERS = (0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0)
 PROFILE_IDS = ("reconciliation", "principal_risk", "usd_back_office_v1")
-# Continuously trained sklearn probabilities that decide this non-frozen
+# Exact rational risk probabilities that decide this non-frozen
 # demonstration artifact are put on an explicit canonical numerical boundary before
 # any threshold, ranking, routing or serialization decision. Binary risk
-# probabilities use a fixed millionths grid. The guard is deliberately small compared
-# with that grid: it rejects an output lying within 1e-12 of a rounding boundary
-# rather than letting platform libm/floating-point noise choose the cell. It is an
-# explicit portability boundary, not a claim that liblinear itself is bit-for-bit
-# portable.
+# probabilities use a fixed millionths grid. The exact estimator has no BLAS,
+# liblinear, threading, CPU-kernel, or libm input, so the boundary is deterministic
+# rather than a hard-coded platform patch. The remaining guard applies to noisy
+# classifier confidence outputs, not to exact rational risk probabilities.
 RISK_PROBABILITY_SCALE = 1_000_000
 RISK_PROBABILITY_GUARD = 1e-12
 CLASS_PROBABILITY_TIE_TOLERANCE = 1e-12
@@ -227,17 +224,13 @@ def load_w1() -> dict[str, Any]:
     return {"config": config, "tasks": tasks, "arms": arms}
 
 
-def load_w2() -> dict[str, Any]:
-    """Rebuild the D003 trained-local classifier arms on the same seed-7 suite.
+def _train_w2_classifier_rows() -> dict[str, Any]:
+    """Fit the D003 trained-local classifier arms once for input freezing.
 
-    Zero model calls: the arms are scikit-learn classifiers refitted
-    deterministically with the frozen helpers in
-    ``experiments/h1_control/run.py`` (``ARM_SPECS`` featurizers and
-    pipelines, ``FROZEN`` seeds and sizes, ``_label`` gold serialisation).
-    The frozen file is imported, never edited. Per the frozen control, the
-    severity band the policy sees is the train-seed band of the arm's
-    predicted class — what a deployed policy could know — and the arm's
-    stated confidence is its top class probability.
+    This helper is intentionally **not** part of artifact reproduction. It is
+    used by ``freeze_w2_inputs.py`` to author the committed control-input file
+    before merge. Reproduction loads that frozen file instead of retraining,
+    because sklearn/liblinear floating-point behavior is platform-dependent.
     """
     train = {
         d: generate_suite(d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"])
@@ -248,8 +241,6 @@ def load_w2() -> dict[str, Any]:
         for d in DOMAINS
     }
     tasks = [t for d in DOMAINS for t in evals[d]]
-    # Severity of each gold class, learned from the TRAIN seed only, exactly
-    # as the frozen control builds it.
     class_severity = {d: {_label(t.gold): t.severity for t in train[d]} for d in DOMAINS}
     by_domain_rows = {d: [i for i, t in enumerate(tasks) if t.domain == d] for d in DOMAINS}
     arms: dict[str, list[dict[str, Any]]] = {}
@@ -269,10 +260,6 @@ def load_w2() -> dict[str, Any]:
             classes = list(fitted.classes_)
             for pos, i in enumerate(rows):
                 proba = probas[pos]
-                # Canonicalize the trained classifier output before either the
-                # predicted class or its confidence can affect a downstream
-                # decision. The tie rule only acts within numerical noise; the
-                # confidence grid is the pre-existing six-decimal contract.
                 top = canonical_top_index(proba)
                 label = classes[top]
                 confidence = canonical_probability(float(proba[top]), allow_exact_half=True)
@@ -288,9 +275,118 @@ def load_w2() -> dict[str, Any]:
                     "completion_tokens": 0.0,
                 }
         arms[arm] = [r for r in records if r is not None]
+    return {"tasks": tasks, "arms": arms, "class_severity": class_severity}
+
+
+def load_w2() -> dict[str, Any]:
+    """Load frozen D003 trained-local classifier outputs on the seed-7 suite.
+
+    Zero model calls and zero classifier training: the committed JSON is a
+    pre-measurement control input. The eval suite is still regenerated only to
+    validate task identity, domain, severity, signature and prompt hash against
+    the frozen rows. This keeps the reproduction path portable across sklearn,
+    liblinear, BLAS and CPU-kernel floating-point differences. The trained
+    classifiers remain control arms only and are not model evidence.
+    """
+    evals = {
+        d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
+        for d in DOMAINS
+    }
+    tasks = [t for d in DOMAINS for t in evals[d]]
+    train = {
+        d: generate_suite(d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"])
+        for d in DOMAINS
+    }
+    class_severity = {d: {_label(t.gold): t.severity for t in train[d]} for d in DOMAINS}
+
+    path = OUT / "w2_d003_frozen_inputs.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("schema") != "lossbench.related-work-h2h-w2-inputs.v1":
+        raise ValueError("W2 frozen input schema mismatch")
+    if payload.get("status") != "frozen_control_inputs":
+        raise ValueError("W2 frozen input status mismatch")
+    if payload.get("frozen") != dict(FROZEN):
+        raise ValueError("W2 frozen input protocol mismatch")
+    if set(payload) != {"schema", "status", "label", "frozen", "generation", "tasks", "rows"}:
+        raise ValueError("W2 frozen input top-level key mismatch")
+
+    frozen_tasks = payload.get("tasks")
+    if not isinstance(frozen_tasks, list) or len(frozen_tasks) != len(tasks):
+        raise ValueError("W2 frozen input task count mismatch")
+    for i, (task, row) in enumerate(zip(tasks, frozen_tasks, strict=True)):
+        expected = {
+            "task_index": i,
+            "task_id": task.id,
+            "domain": task.domain,
+            "severity": task.severity.value,
+            "signature": task.signature,
+            "prompt_sha256": hashlib.sha256(task.prompt.encode("utf-8")).hexdigest(),
+        }
+        if row != expected:
+            raise ValueError(f"W2 frozen input task mismatch at index {i}")
+
+    rows_by_arm: dict[str, dict[int, dict[str, Any]]] = {}
+    for row in payload.get("rows", []):
+        if not isinstance(row, dict):
+            raise ValueError("W2 frozen input row is not an object")
+        if set(row) != {"arm", "task_index", "task_id", "answer", "error", "pred_severity"}:
+            raise ValueError("W2 frozen input row key mismatch")
+        arm = row.get("arm")
+        task_index = row.get("task_index")
+        if arm not in ARM_SPECS or not isinstance(task_index, int):
+            raise ValueError("W2 frozen input row has an unknown arm or task index")
+        if not 0 <= task_index < len(tasks):
+            raise ValueError("W2 frozen input task index out of range")
+        per_arm = rows_by_arm.setdefault(arm, {})
+        if task_index in per_arm:
+            raise ValueError("W2 frozen input duplicate row")
+        per_arm[task_index] = row
+
+    if set(rows_by_arm) != set(ARM_SPECS):
+        raise ValueError("W2 frozen input arm set mismatch")
+
+    arms: dict[str, list[dict[str, Any]]] = {}
+    for arm in ARM_SPECS:
+        per_arm = rows_by_arm[arm]
+        if set(per_arm) != set(range(len(tasks))):
+            raise ValueError(f"W2 frozen input rows missing for {arm}")
+        records = []
+        for i in range(len(tasks)):
+            task = tasks[i]
+            row = per_arm[i]
+            if row.get("task_id") != task.id:
+                raise ValueError("W2 frozen input task id mismatch")
+            answer = row.get("answer")
+            if not isinstance(answer, dict) or "confidence" not in answer:
+                raise ValueError("W2 frozen input answer is malformed")
+            confidence = answer["confidence"]
+            if not isinstance(confidence, int | float) or not 0.0 <= float(confidence) <= 1.0:
+                raise ValueError("W2 frozen input confidence outside [0, 1]")
+            label_answer = dict(answer)
+            label_answer.pop("confidence")
+            label = json.dumps(label_answer, sort_keys=True)
+            expected_error = bool(label != _label(task.gold))
+            if bool(row.get("error")) != expected_error:
+                raise ValueError("W2 frozen input error bit mismatch")
+            pred_severity = row.get("pred_severity")
+            expected_severity = class_severity[task.domain][label].value
+            if pred_severity != expected_severity:
+                raise ValueError("W2 frozen input severity mismatch")
+            records.append(
+                {
+                    "task": task,
+                    "error": expected_error,
+                    "parsed": dict(answer),
+                    "pred_severity": Severity(pred_severity),
+                    "confidence": float(confidence),
+                    "prompt_tokens": 0.0,
+                    "completion_tokens": 0.0,
+                }
+            )
+        arms[arm] = records
     return {
         "config": {
-            "note": "D003 frozen control rebuild; classifier arms, zero model calls",
+            "note": "D003 frozen classifier control inputs; zero model calls and zero retraining",
             "frozen": dict(FROZEN),
         },
         "tasks": tasks,
@@ -313,44 +409,187 @@ def _features(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def _pipeline():
-    return make_pipeline(
-        DictVectorizer(sparse=True),
-        StandardScaler(with_mean=False),
-        LogisticRegression(max_iter=200, solver="liblinear", random_state=SEED),
+def _token_bin(value: float) -> str:
+    """Fixed-width token bucket; boundaries are protocol constants, not data-fit."""
+    x = float(value)
+    for edge in (0, 64, 256, 1024, 4096):
+        if x <= edge:
+            return f"<= {edge}"
+    return "> 4096"
+
+
+def _confidence_bin(value: float) -> str:
+    """Fixed decile for a probability-like confidence value."""
+    x = min(0.999999999, max(0.0, float(value)))
+    return str(int(x * 10))
+
+
+def _discrete_feature_row(row: dict[str, Any]) -> dict[str, str]:
+    """Canonical categorical risk features for the exact portable estimator.
+
+    Continuous confidence/token inputs are decision inputs, but their raw floating
+    representation is not scientifically meaningful at machine epsilon. The protocol
+    therefore bins them on fixed boundaries before estimation rather than letting
+    platform libm noise choose a feature value.
+    """
+    return {
+        "domain": str(row["domain"]),
+        "predicted_verdict": str(row["predicted_verdict"]),
+        "predicted_exception": str(row["predicted_exception"]),
+        "predicted_severity": str(row["predicted_severity"]),
+        "confidence_bin": _confidence_bin(row["stated_confidence"]),
+        "prompt_tokens_bin": _token_bin(row["prompt_tokens"]),
+        "completion_tokens_bin": _token_bin(row["completion_tokens"]),
+    }
+
+
+def _stable_indices(indices, seed: int) -> list[int]:
+    """Platform-independent deterministic ordering for exact stratified folds."""
+    return sorted(
+        (int(i) for i in indices),
+        key=lambda i: hashlib.sha256(f"related-h2h-fold:{seed}:{i}".encode()).digest(),
     )
 
 
+def _exact_stratified_folds(labels, seed: int, n_folds: int = 3):
+    """Small deterministic stratified folds with no floating-point or RNG dependence."""
+    by_label: dict[bool, list[int]] = {False: [], True: []}
+    for i, label in enumerate(labels):
+        by_label[bool(label)].append(i)
+    folds = [[] for _ in range(n_folds)]
+    for label in (False, True):
+        for pos, i in enumerate(_stable_indices(by_label[label], seed + int(label))):
+            folds[pos % n_folds].append(i)
+    for fold in folds:
+        yield sorted(fold)
+
+
+class ExactNaiveBayesRisk:
+    """Exact-rational multinomial naive-Bayes binary risk scorer.
+
+    The estimator is deliberately simpler than the previous sklearn logistic
+    adapter: every count is an integer, every likelihood is an exact Fraction,
+    and there is no BLAS, liblinear, thread-count, CPU-kernel, or libm input.
+    Laplace smoothing uses the training vocabulary plus one unseen category.
+    """
+
+    def __init__(self) -> None:
+        self.class_counts = {False: 0, True: 0}
+        self.vocabulary: dict[str, set[str]] = {}
+        self.counts: dict[tuple[str, str, bool], int] = {}
+
+    def fit(self, rows: list[dict[str, Any]], labels) -> None:
+        self.class_counts = {False: 0, True: 0}
+        self.vocabulary = {}
+        self.counts = {}
+        discrete = [_discrete_feature_row(row) for row in rows]
+        for row in discrete:
+            for name, value in row.items():
+                self.vocabulary.setdefault(name, set()).add(value)
+        for row, label in zip(discrete, labels, strict=True):
+            cls = bool(label)
+            self.class_counts[cls] += 1
+            for name, value in row.items():
+                key = (name, value, cls)
+                self.counts[key] = self.counts.get(key, 0) + 1
+        if min(self.class_counts.values()) == 0:
+            raise NumericalPortabilityError("exact risk model requires both outcome classes")
+        return None
+
+    def predict_one(self, row: dict[str, Any]) -> Fraction:
+        x = _discrete_feature_row(row)
+        n = self.class_counts[False] + self.class_counts[True]
+        weights = {
+            cls: Fraction(self.class_counts[cls] + 1, n + 2)
+            for cls in (False, True)
+        }
+        for name, value in x.items():
+            vocab = self.vocabulary.get(name, set())
+            width = len(vocab) + 1  # one explicit unseen category
+            stored = value if value in vocab else "<UNSEEN>"
+            for cls in (False, True):
+                count = self.counts.get((name, stored, cls), 0)
+                weights[cls] *= Fraction(count + 1, self.class_counts[cls] + width)
+        total = weights[False] + weights[True]
+        return weights[True] / total
+
+
+def canonical_fraction_probability(
+    value: Fraction, *, scale: int = RISK_PROBABILITY_SCALE
+) -> float:
+    """Round an exact rational probability onto the canonical grid deterministically.
+
+    Unlike ``canonical_probability`` for noisy sklearn output, no guard band is
+    needed here: the input is exact, so exact half cells can use the fixed
+    half-even rule without hiding platform noise.
+    """
+    if value < 0 or value > 1:
+        raise NumericalPortabilityError(f"exact probability outside [0, 1]: {value!r}")
+    numerator = value.numerator * scale
+    denominator = value.denominator
+    floor, remainder = divmod(numerator, denominator)
+    twice = remainder * 2
+    if twice < denominator:
+        integer = floor
+    elif twice > denominator:
+        integer = floor + 1
+    else:
+        integer = floor + (floor % 2)
+    integer = min(scale, max(0, integer))
+    return integer / scale
+
+
+def _exact_constant_probability(labels) -> Fraction:
+    ys = [bool(v) for v in labels]
+    return Fraction(sum(ys), len(ys))
+
+
 def _fit_predict(train_x, train_y, test_x, seed: int):
-    """Inner out-of-fold training probabilities and held-out probabilities."""
+    """Inner out-of-fold training probabilities and held-out probabilities.
+
+    This is an exact-rational naive-Bayes risk model. The ``seed`` affects only
+    the deterministic fold assignment; estimator fitting itself has no random
+    or platform-dependent step.
+    """
     train_y = np.asarray(train_y, dtype=bool)
     if len(set(train_y.tolist())) < 2:
-        constant = canonical_probability(float(train_y.mean()))
+        constant = canonical_fraction_probability(_exact_constant_probability(train_y))
         inner = np.full(len(train_y), constant)
         test = np.full(len(test_x), constant)
         return inner, test
+    train_x = list(train_x)
+    inner_fractions: list[Fraction | None] = [None] * len(train_x)
     counts = np.bincount(train_y.astype(int))
     cv = min(3, int(counts.min()))
     if cv >= 2:
-        inner_proba = cross_val_predict(
-            _pipeline(),
-            train_x,
-            train_y,
-            cv=StratifiedKFold(cv, shuffle=True, random_state=seed),
-            method="predict_proba",
-        )
-        # cross_val_predict classes are [False, True] in sorted order for bool labels.
-        # Canonicalize before any downstream threshold, ranking or serialization use.
-        inner = canonical_probabilities(inner_proba[:, 1])
+        fold_lists = list(_exact_stratified_folds(train_y, seed, cv))
+        for heldout in fold_lists:
+            heldout_set = set(heldout)
+            fit_rows = [i for i in range(len(train_x)) if i not in heldout_set]
+            model = ExactNaiveBayesRisk()
+            # Inner classes can in principle be degenerate even when the outer
+            # fold is not; fall back to the exact class frequency in that case.
+            if len(set(bool(train_y[i]) for i in fit_rows)) < 2:
+                constant = _exact_constant_probability([train_y[i] for i in fit_rows])
+                for i in heldout:
+                    inner_fractions[i] = constant
+                continue
+            model.fit([train_x[i] for i in fit_rows], [train_y[i] for i in fit_rows])
+            for i in heldout:
+                inner_fractions[i] = model.predict_one(train_x[i])
     else:
-        constant = canonical_probability(float(train_y.mean()))
-        inner = np.full(len(train_y), constant)
-    model = _pipeline().fit(train_x, train_y)
-    proba = model.predict_proba(test_x)
-    classes = list(model.steps[-1][1].classes_)
-    positive = classes.index(True) if True in classes else len(classes) - 1
-    test = canonical_probabilities(proba[:, positive])
-    return np.asarray(inner, dtype=float), np.asarray(test, dtype=float)
+        constant = _exact_constant_probability(train_y)
+        inner_fractions = [constant] * len(train_x)
+    model = ExactNaiveBayesRisk()
+    model.fit(train_x, train_y)
+    test_fractions = [model.predict_one(row) for row in test_x]
+    inner = np.asarray(
+        [canonical_fraction_probability(v) for v in inner_fractions], dtype=float
+    )
+    test = np.asarray(
+        [canonical_fraction_probability(v) for v in test_fractions], dtype=float
+    )
+    return inner, test
 
 
 def crossfit_risk(records: list[dict[str, Any]], seed: int = SEED) -> dict[str, Any]:
@@ -971,23 +1210,25 @@ def build_results() -> dict[str, Any]:
         "workload": "W1 committed seed-7 completions; zero new model calls",
         "seed": SEED,
         "risk_model": (
-            "5-fold stratified-by-domain logistic regression (liblinear, standardized); "
+            "5-fold stratified-by-domain exact-rational naive-Bayes risk estimation; "
             "features: domain, predicted class, "
             "predicted severity, stated confidence, prompt/completion tokens; inner training-fold "
             "probabilities fit thresholds/CRC, outer probabilities price held-out folds"
         ),
         "numerical_portability": {
             "canonical_boundary": (
-                "binary risk probabilities are rounded onto a fixed millionths grid "
-                "immediately after sklearn predict_proba/cross_val_predict output and "
-                "before every downstream threshold, ranking, routing or serialization decision"
+                "exact-rational binary risk probabilities are rounded onto a fixed "
+                "millionths grid before every downstream threshold, ranking, routing "
+                "or serialization decision"
             ),
             "scale": RISK_PROBABILITY_SCALE,
-            "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+            "rounding": (
+                "nearest grid point by exact integer arithmetic; exact halves use fixed half-even"
+            ),
             "guard": RISK_PROBABILITY_GUARD,
             "guard_meaning": (
-                "regeneration fails closed when a probability is this close to a rounding "
-                "boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable"
+                "the fail-closed guard applies only to noisy non-exact model confidence "
+                "inputs; exact rational risk probabilities need no platform-noise guard"
             ),
         },
         "severity_seen_by_policy": "predicted band (malformed/missing prediction -> CRITICAL)",
@@ -1002,10 +1243,11 @@ def build_results() -> dict[str, Any]:
         "status": "incomplete_control_only",
         "label": (
             "CONTROL-ONLY, NON-PROTOCOL, INCOMPLETE escalation artifact on the "
-            "D003 trained-local classifier arms (tfidf_lr, flat_tree), rebuilt "
-            "with the frozen helpers in experiments/h1_control/run.py with zero "
-            "model calls. The arms are scikit-learn classifiers over generator "
-            "classes: every number here is control-only evidence about the "
+            "D003 trained-local classifier arms (tfidf_lr, flat_tree), using "
+            "committed frozen classifier outputs with zero model calls and zero "
+            "classifier retraining. The arms are scikit-learn classifiers over "
+            "generator classes whose outputs were frozen before this artifact was "
+            "finalized: every number here is control-only evidence about the "
             "measurement path and escalation comparator behaviour. It is not "
             "model evidence, not H1 evidence, and says nothing about language "
             "models. No routing surface is run or claimed here: the registered "
@@ -1013,35 +1255,40 @@ def build_results() -> dict[str, Any]:
             "incomplete as a head-to-head comparison surface."
         ),
         "workload": (
-            "W2 control-only escalation surface: D003 classifier arms on the "
-            "same seed-7 suite (train seed 101, eval seed 7, 1,000 tasks per "
-            "domain), same cross-fitted risk protocol and matched-load "
+            "W2 control-only escalation surface: committed frozen D003 classifier "
+            "outputs on the same seed-7 suite (train seed 101, eval seed 7, 1,000 "
+            "tasks per domain), same cross-fitted risk protocol and matched-load "
             "escalation comparators as W1; routing is absent because the issue "
             "protocol defines routing arms as W1 only"
         ),
         "seed": SEED,
         "risk_model": (
-            "same 5-fold stratified-by-domain logistic regression protocol as W1, "
+            "same 5-fold stratified-by-domain exact-rational naive-Bayes risk protocol as W1, "
             "with the same canonical millionths-grid probability boundary; "
             "stated confidence is the classifier's top class probability"
         ),
         "numerical_portability": {
             "canonical_boundary": (
-                "binary risk probabilities are rounded onto a fixed millionths grid "
-                "immediately after sklearn predict_proba/cross_val_predict output and "
-                "before every downstream threshold, ranking, routing or serialization decision"
+                "exact-rational binary risk probabilities are rounded onto a fixed "
+                "millionths grid before every downstream threshold, ranking, routing "
+                "or serialization decision"
             ),
             "scale": RISK_PROBABILITY_SCALE,
-            "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+            "rounding": (
+                "nearest grid point by exact integer arithmetic; exact halves use fixed half-even"
+            ),
             "guard": RISK_PROBABILITY_GUARD,
             "guard_meaning": (
-                "regeneration fails closed when a probability is this close to a rounding "
-                "boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable"
+                "the fail-closed guard applies only to noisy non-exact model confidence "
+                "inputs; exact rational risk probabilities need no platform-noise guard"
             ),
-            "classifier_output_boundary": (
-                "W2 classifier labels use the first class within a 1e-12 top-probability "
-                "tie band; their confidence is canonicalized on the same millionths grid, "
-                "with exact halves resolved half-even because they can be exact rational ratios"
+            "classifier_input_boundary": (
+                "W2 classifier outputs are committed frozen inputs in "
+                "w2_d003_frozen_inputs.json; reproduction validates suite identity, "
+                "prompt hashes, error bits and severity bands and never refits sklearn. "
+                "The one-time authoring path used the first class within a 1e-12 "
+                "top-probability tie band and canonicalized confidence on the same "
+                "millionths grid with exact halves resolved half-even"
             ),
         },
         "severity_seen_by_policy": (

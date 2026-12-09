@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import experiments.related_work_h2h.run as h2h_run
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.run import (
     RISK_PROBABILITY_GUARD,
@@ -17,6 +19,7 @@ from experiments.related_work_h2h.run import (
     NumericalPortabilityError,
     _fit_predict,
     apply_lossbench_rule_to_records,
+    canonical_fraction_probability,
     canonical_probabilities,
     canonical_probability,
     canonical_top_index,
@@ -59,22 +62,86 @@ def test_canonical_probability_grid_is_exact_and_fail_closed():
     assert canonical_top_index(np.array([0.5, 0.5 + 2e-12, 0.0])) == 1
 
 
-def test_fit_predict_crosses_canonical_boundary_before_returning_probabilities():
-    train_x = [
-        {"signal": float(i), "kind": str(i % 2), "tokens": float(10 + i)}
-        for i in range(12)
-    ]
-    train_y = [i % 2 == 0 for i in range(12)]
-    test_x = [{"signal": 2.5, "kind": "0", "tokens": 11.0}]
+def test_fit_predict_is_exact_rational_and_canonical_before_returning_probabilities():
+    def row(i: int) -> dict[str, object]:
+        return {
+            "domain": f"d{i % 2}",
+            "predicted_verdict": "MATCH" if i % 3 else "MISMATCH",
+            "predicted_exception": f"e{i % 4}",
+            "predicted_severity": "LOW" if i % 2 else "HIGH",
+            "stated_confidence": (i % 10) / 10,
+            "prompt_tokens": float(10 + i),
+            "completion_tokens": float(i % 5),
+        }
+
+    train_x = [row(i) for i in range(24)]
+    train_y = [i % 2 == 0 for i in range(24)]
+    test_x = [row(101), row(102)]
     inner, test = _fit_predict(train_x, train_y, test_x, 123)
+    inner_again, test_again = _fit_predict(train_x, train_y, test_x, 123)
     assert len(inner) == len(train_y)
     assert len(test) == len(test_x)
+    assert np.array_equal(inner, inner_again)
+    assert np.array_equal(test, test_again)
     for value in np.concatenate([inner, test]):
         scaled = float(value) * RISK_PROBABILITY_SCALE
         assert abs(scaled - round(scaled)) < 1e-6
+    assert canonical_fraction_probability(Fraction(1, 4), scale=10) == 0.2
+    assert canonical_fraction_probability(Fraction(3, 4), scale=10) == 0.8
     direct = canonical_probabilities(np.array([[0.1234564, 0.1234566]]))
     assert direct.shape == (1, 2)
     assert direct.tolist() == [[0.123456, 0.123457]]
+
+
+def test_w2_frozen_inputs_are_complete_control_inputs_not_model_evidence():
+    path = REPO / "experiments/related_work_h2h/results/w2_d003_frozen_inputs.json"
+    data = json.loads(path.read_text())
+    assert data["schema"] == "lossbench.related-work-h2h-w2-inputs.v1"
+    assert data["status"] == "frozen_control_inputs"
+    assert "control-only inputs, not model evidence" in data["label"]
+    assert data["generation"]["command"] == (
+        "uv run python -m experiments.related_work_h2h.freeze_w2_inputs"
+    )
+    assert len(data["tasks"]) == 3000
+    assert len(data["rows"]) == 6000
+    assert {row["arm"] for row in data["rows"]} == {"tfidf_lr", "flat_tree"}
+    keys = {(row["arm"], row["task_index"]) for row in data["rows"]}
+    assert len(keys) == 6000
+    assert {
+        arm: {row["task_index"] for row in data["rows"] if row["arm"] == arm}
+        for arm in ("tfidf_lr", "flat_tree")
+    } == {arm: set(range(3000)) for arm in ("tfidf_lr", "flat_tree")}
+    for row in data["rows"][:25] + data["rows"][-25:]:
+        answer = row["answer"]
+        assert 0.0 <= answer["confidence"] <= 1.0
+        scaled = answer["confidence"] * RISK_PROBABILITY_SCALE
+        assert abs(scaled - round(scaled)) < 1e-6
+        assert isinstance(row["error"], bool)
+        assert row["pred_severity"] in {item.value for item in Severity}
+
+
+def test_w2_frozen_input_mutations_fail_closed(tmp_path, monkeypatch):
+    source = REPO / "experiments/related_work_h2h/results/w2_d003_frozen_inputs.json"
+    base = json.loads(source.read_text())
+    mutations = {
+        "extra_top_level": lambda d: d.__setitem__("unexpected", True),
+        "extra_row_key": lambda d: d["rows"][0].__setitem__("unexpected", True),
+        "error_bit": lambda d: d["rows"][0].__setitem__("error", not d["rows"][0]["error"]),
+        "prompt_hash": lambda d: d["tasks"][0].__setitem__("prompt_sha256", "0" * 64),
+    }
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    monkeypatch.setattr(h2h_run, "OUT", out_dir)
+    for name, mutate in mutations.items():
+        payload = json.loads(json.dumps(base))
+        mutate(payload)
+        (out_dir / "w2_d003_frozen_inputs.json").write_text(json.dumps(payload))
+        try:
+            h2h_run.load_w2()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"W2 frozen input mutation accepted: {name}")
 
 
 def test_get_lhat_toy_table():
@@ -335,7 +402,7 @@ def test_w2_control_is_incomplete_escalation_only_and_not_routed():
     assert forbidden == []
     assert set(data["escalation"]["arms"]) == {"tfidf_lr", "flat_tree"}
     assert data["numerical_portability"]["scale"] == RISK_PROBABILITY_SCALE
-    assert "classifier_output_boundary" in data["numerical_portability"]
+    assert "classifier_input_boundary" in data["numerical_portability"]
     assert len(data["escalation"]["verdicts"]) == 18
     # The control family keeps the same escalation comparator structure as W1.
     comparators = {v["comparator"] for v in data["escalation"]["verdicts"]}
@@ -352,15 +419,20 @@ def test_w2_control_paper_sentence_matches_committed_artifact():
     verdicts = data["escalation"]["verdicts"]
     reject = [v for v in verdicts if v["comparator"] == "reject"]
     assert len(reject) == 6
-    assert all(
-        (not v["lossbench_beats_comparator"]) and v["loss_diff_per_1000"] == 0.0
-        for v in reject
-    )
+    assert all(not v["lossbench_beats_comparator"] for v in reject)
+    assert sorted(v["loss_diff_comparator_minus_lossbench"] for v in reject) == [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        10.0,
+        10.0,
+    ]
     randoms = [v for v in verdicts if v["comparator"] == "random"]
     assert all(v["lossbench_beats_comparator"] for v in randoms)
     crc = [v for v in verdicts if v["comparator"] == "crc"]
-    assert sum(v["lossbench_beats_comparator"] for v in crc) == 5
-    assert "never separates from the cost-blind reject rule" in paper
+    assert sum(v["lossbench_beats_comparator"] for v in crc) == 6
+    assert "never significantly separates from the cost-blind reject rule" in paper
     assert "No W2 routing surface is run or claimed" in paper
     assert "incomplete, non-protocol partial control artifact" in paper
     assert "routing" not in data
@@ -381,9 +453,9 @@ def test_paper_h2h_summary_matches_committed_artifact():
     )
     paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
     assert len(verdicts) == 18
-    assert (wins, sig_wins, losses, sig_losses) == (10, 10, 8, 1)
-    assert "lower loss in 10 of 18" in paper
-    assert "all 10 wins and 1 of the 8 remaining cells" in paper
+    assert (wins, sig_wins, losses, sig_losses) == (9, 9, 9, 0)
+    assert "lower loss in 9 of 18" in paper
+    assert "all 9 wins are significant" in paper
     routing = data["routing"]["comparisons"]
     assert len(routing) == 3
     assert all(

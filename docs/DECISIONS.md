@@ -1704,3 +1704,17 @@ Written as a documentation/naming decision only. It changes no measurement, prot
 **Boundary.** If a package or dataset namespace is occupied or requires a owner-level distribution choice, that choice remains open and must be made explicitly by the maintainer. This entry does not claim external adoption, publication, or availability of a live dataset/Space.
 
 **Reversal.** None retroactively. A future renaming requires a dated maintainer decision before publication metadata or external references are changed.
+
+## D049 (2026-12-09): H2H portability correction; frozen W2 control inputs and exact-rational risk estimation
+
+Written after CI exposed byte-level H2H artifact differences on Ubuntu and macOS and before independent re-verification or merge of the corrected branch. This entry changes no stored model completion, seed, task, verifier, cost profile, H1 rule, frozen evidence byte, or prior measurement outcome. The related-work H2H remains a post hoc offline demonstration, not H1 evidence and not a new model measurement.
+
+**Decision.** The W2 trained-local classifier outputs are committed as `experiments/related_work_h2h/results/w2_d003_frozen_inputs.json`, schema `lossbench.related-work-h2h-w2-inputs.v1`. Reproduction validates the frozen rows against regenerated seed-7 task identity, prompt hashes, error bits and train-seed severity bands; it never refits sklearn/liblinear classifiers. `experiments/related_work_h2h/freeze_w2_inputs.py` is a one-time pre-merge input-authoring command, not reproduction, and must not be rerun to repair a mismatch after outcomes are inspected.
+
+The binary risk estimator used by both H2H workloads is replaced with an exact-rational multinomial naive-Bayes scorer over protocol-categorical features. Continuous confidence and token inputs are binned on fixed boundaries before estimation; inner folds use deterministic SHA-256 ordering; probabilities are exact `Fraction` values rounded onto the fixed millionths grid by integer arithmetic with deterministic half-even handling. This removes sklearn/liblinear training from the reproduction-critical risk path. The outer five-fold integer partition remains the pinned `StratifiedKFold` protocol, and downstream cost/bootstrap arithmetic remains ordinary scientific-computing arithmetic; the correction does not claim a machine-independent proof for every floating-point operation in those scoring layers.
+
+**Boundary.** The W2 control rows are control-only inputs, not model evidence. The W2 artifact remains `incomplete_control_only`, with no routing surface. The correction is a portability/design correction to a post hoc demonstration artifact, not a rescue of any frozen measurement and not external-validity evidence.
+
+**Regression requirement.** `tests/test_related_work_h2h.py` must pin the frozen-input schema completeness, exact-rational canonicalization, deterministic repeated `_fit_predict` output, control-only/no-routing boundary, artifact/paper consistency, matched-load budgets, and byte regeneration. `experiments/related_work_h2h/README.md` and `docs/LINEAGE.md` must state the frozen-input boundary and prohibit post-outcome reauthoring.
+
+**Reversal.** None retroactively. A future risk-estimator, fold, feature, or frozen-input change requires a new dated decision before the affected artifact is represented as evidence. Reauthoring W2 rows after inspecting H2H outcomes is prohibited unless the prior artifact is explicitly marked superseded and non-evidence.

@@ -36,10 +36,24 @@ The sections below give the copied/comparator provenance in more detail.
 - Local implementation: `experiments/related_work_h2h/routers.py`
 - Local adaptation: no upstream code copied. The comparator keeps the
   threshold-on-a-strong-win-score routing rule with the calibrated default
-  threshold 0.5, but replaces the preference-data router with a deterministic
-  logistic score fitted from frozen recorded workload features. Model cost is
+  threshold 0.5, but replaces the preference-data router with an exact-rational
+  naive-Bayes risk score fitted from frozen recorded workload features. Model cost is
   intentionally held fixed so the comparison isolates the missing business-loss
   input rather than serving-cost estimation.
+
+## Frozen trained-local control inputs
+
+- Local artifact: `experiments/related_work_h2h/results/w2_d003_frozen_inputs.json`
+- Source protocol: `experiments/h1_control/run.py`, frozen D003 trained-local
+  classifier helpers.
+- Status: pre-measurement control inputs, not upstream evidence and not model
+  evidence. The rows are sklearn classifier outputs frozen before the H2H
+  artifact was finalized because liblinear training is not a portable exact
+  reproduction boundary. Artifact reproduction validates the committed rows
+  against regenerated seed-7 task identity and never refits those classifiers.
+- One-time authoring command: `uv run python -m experiments.related_work_h2h.freeze_w2_inputs`.
+  That command is input authoring, not reproduction, and is not part of the
+  checked regeneration path.
 
 ## Chow reject option
 

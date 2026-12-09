@@ -67,15 +67,28 @@ the committed 3,000-task seed-7 workload. Only W1 carries the fixed-budget
 routing comparison because the issue protocol explicitly labels routing arms
 "W1 only".
 
-W2 is control-only and escalation-only: the D003 trained-local classifier
-arms (`tfidf_lr`, `flat_tree`) rebuilt on the same seed-7 suite with the
-frozen helpers in `experiments/h1_control/run.py` (train seed 101, zero model
-calls), run through the same cross-fitted risk protocol and matched-load
-escalation comparators. No W2 routing surface is run, reported, or claimed;
-adding one would be an unauthorized protocol expansion, not a harmless extra
-control. Every W2 escalation number is control-only evidence about the
-measurement path and comparator behaviour; the classifier arms say nothing
-about language models, and W2 is not H1 evidence.
+W2 is control-only and escalation-only: committed frozen outputs of the D003
+trained-local classifier arms (`tfidf_lr`, `flat_tree`) on the same seed-7
+suite. The suite is regenerated only to validate the frozen rows: task order,
+ids, domains, severities, signatures, prompt hashes, error bits and predicted
+severity bands must match exactly. Reproduction never refits the sklearn
+classifiers, because sklearn/liblinear floating-point training is not a
+portable exact computation boundary. `results/w2_d003_frozen_inputs.json` is
+therefore an input artifact, not a measurement outcome: it contains 6,000
+control-arm task rows and says explicitly that the rows are control-only
+inputs, not model evidence.
+
+`freeze_w2_inputs.py` is the one-time pre-merge authoring command for that
+input artifact. It is not part of reproduction and must not be rerun to
+repair a mismatch after outcomes are inspected. Its authoring semantics are
+the frozen D003 helpers in `experiments/h1_control/run.py` (train seed 101,
+zero model calls), first-class resolution inside a 1e-12 top-probability tie
+band, and confidence canonicalized on the same millionths grid used for risk
+probabilities. No W2 routing surface is run, reported, or claimed; adding one
+would be an unauthorized protocol expansion, not a harmless extra control.
+Every W2 escalation number is control-only evidence about the measurement
+path and comparator behaviour; the classifier arms say nothing about language
+models, and W2 is not H1 evidence.
 `results/h2h_seed7_control.json` is therefore deliberately marked
 `status: incomplete_control_only`: it is a non-protocol partial control
 artifact, complete only for its escalation-control surface and incomplete as
@@ -85,27 +98,29 @@ control defines decision-time severity.
 
 ## Numerical portability boundary
 
-The artifact does **not** claim that sklearn/liblinear training is bit-for-bit
-portable across operating systems, CPU libraries, or floating-point
-implementations. The exactness boundary is explicit instead: every binary
-P(error) returned by `predict_proba` or `cross_val_predict` is converted from
-its exact binary floating-point value through `Decimal` and rounded onto a
-fixed millionths grid before any escalation threshold, ranking, CRC lambda,
-routing decision, or JSON serialization can consume it. W2 classifier
-confidences are put on the same grid, and class ties inside a 1e-12 top-probability
-band are resolved by fixed class order rather than platform noise. Exact
-half-grid risk outputs, non-finite probabilities, and outputs within 1e-12 of
-a rounding boundary fail closed with `NumericalPortabilityError`; the runner
-must not emit whichever bytes a platform happened to produce.
+The binary risk estimator is deliberately exact and portable rather than a
+patched sklearn logistic adapter. Features are categorical protocol values:
+domain, predicted verdict/exception, predicted severity, fixed decile
+confidence bin, and fixed-width prompt/completion-token bins. Inner folds are
+deterministic SHA-256-ordered stratified folds. `ExactNaiveBayesRisk` uses
+integer counts and exact `Fraction` arithmetic only: no BLAS, liblinear,
+threading, CPU-kernel, random floating-point initialization, or libm-dependent
+optimization. The exact rational probability is rounded onto a fixed
+millionths grid by integer arithmetic before any escalation threshold,
+ranking, CRC lambda, routing decision, or JSON serialization can consume it.
+Exact half-grid cases use the fixed half-even rule; this is deterministic
+because the input is exact, not because platform noise is being hidden.
 
-This is not hard-coding: every run refits the sklearn pipelines and recomputes
-the comparison. It is also not a proof that every possible platform computes
-the same pre-quantization value. It is the portability contract for the
-supported Ubuntu/macOS CI environment: platform noise below the guard is
-absorbed at the canonical boundary, and a value falling inside the guard fails
-loudly. The guard cannot prove an upper bound on sklearn platform noise; byte
-exactness therefore remains a CI-enforced supported-platform contract rather
-than a mathematical claim about liblinear itself.
+The outer five folds remain the pinned sklearn `StratifiedKFold` integer
+partition protocol. They do not train a floating-point sklearn risk model.
+Downstream severity costs, bootstrap statistics and interval arithmetic are
+ordinary deterministic scientific-computing operations; the artifact does not
+claim a machine-independent proof for every floating-point operation in those
+scoring layers. Byte exactness remains a CI-enforced supported-platform
+contract. The structural correction here removes the dominant observed
+nonportability — platform-dependent sklearn/liblinear training of both the
+risk model and W2 control classifiers — rather than claiming more than the
+artifact proves.
 
 ## Regeneration
 
