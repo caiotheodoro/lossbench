@@ -5,9 +5,11 @@ Date: 2026-12-09. This page is keyed by the immutable claim ids in
 one attack, one dated disposition, and the exact check or artifact evidence
 used for that disposition. These checks are complements to the full suite, not replacements for it.
 The pytest checks named below are the exact focused evidence commands for
-their rows. On 2026-12-09 this integrated tree ran one pytest matrix over the
-test files named in those rows; it collected 348 tests and exited 0. The
-post-integration documentation/frozen-gate matrix listed below also exited 0.
+their rows. On 2026-12-09 the post-#58 documentation integration ran one pytest matrix over the
+test files then named in the rows above; it collected 348 tests and exited 0. The
+post-integration documentation/frozen-gate matrix listed below also exited 0. The later
+H2H integration adds its own focused row evidence rather than claiming that matrix covered
+the H2H surface.
 
 Disposition vocabulary is fixed:
 
@@ -49,6 +51,8 @@ than being laundered through this table.
 | C21 | Use the exposure-aligned sensitivity as a corrected severity assignment or new H1 verdict | 2026-12-09 | narrowed | `uv run pytest -q tests/test_severity_construct.py`; sensitivity reproduces as construct-fragility evidence only |
 | C22 | Treat terminal HSR arithmetic as a measurement of hidden-state capability | 2026-12-09 | narrowed | `uv run pytest -q tests/test_hsr_v13_terminal_power.py`; zero-inference terminal arithmetic reproduces and does not overwrite prior frozen evidence |
 | C23 | Read post hoc USD stakes as confirmatory H1 evidence or as a universal production saving | 2026-12-09 | narrowed | `uv run pytest -q tests/test_stakes_usd.py tests/test_usd_profile.py`; artifact reproduces byte-exactly and remains descriptive post hoc evidence outside the H1 rule |
+| C24 | Treat one stored-workload head-to-head as broad superiority, live routing evidence, or external validity | 2026-12-09 | narrowed | `uv run pytest -q tests/test_related_work_h2h.py`; W1 artifact reproduction remains limited to stored seed-7 completions, with mixed/negative routing cells explicit |
+| C25 | Treat the trained-classifier control surface as language-model evidence or a complete registered W2 head-to-head | 2026-12-09 | residual | `uv run pytest -q tests/test_related_work_h2h.py`; W2 remains control-only and incomplete because no W2 routing surface is run or claimed |
 
 Additional post-integration checks run on 2026-12-09:
 
