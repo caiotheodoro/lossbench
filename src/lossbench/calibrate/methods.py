@@ -119,7 +119,7 @@ def fit_calibrator(
     if len(confs) == 0:
         return lambda seq: list(seq)
     if method is CalibrationMethod.TEMPERATURE:
-        temperature = _fit_temperature(confs, labels)
+        temperature = _fit_temperature(confs.tolist(), labels.tolist())
 
         def predict(seq: Sequence[float]) -> list[float]:
             raw = np.asarray(list(seq), dtype=float)
@@ -127,7 +127,7 @@ def fit_calibrator(
 
         return predict
     if method is CalibrationMethod.PLATT:
-        model = _fit_platt(confs, labels)
+        model = _fit_platt(confs.tolist(), labels.tolist())
 
         def predict(seq: Sequence[float]) -> list[float]:
             raw = np.asarray(list(seq), dtype=float)
@@ -136,7 +136,7 @@ def fit_calibrator(
 
         return predict
     if method is CalibrationMethod.ISOTONIC:
-        model = _fit_isotonic(confs, labels)
+        model = _fit_isotonic(confs.tolist(), labels.tolist())
 
         def predict(seq: Sequence[float]) -> list[float]:
             raw = np.asarray(list(seq), dtype=float)

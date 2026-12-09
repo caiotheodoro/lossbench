@@ -21,7 +21,7 @@ class ModelRunner(Protocol):
 class RunnerResult:
     """A single model call outcome with token and cost accounting."""
 
-    text: str
+    text: str | None
     model_id: str
     latency_ms: float
     token_usage: dict[str, int] = field(default_factory=dict)

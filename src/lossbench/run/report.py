@@ -1,0 +1,118 @@
+"""Human-readable run-report helpers."""
+
+from pathlib import Path
+
+from lossbench.run.common import _STUB_CARD_BANNER
+
+
+def _write_model_card(
+    path: Path,
+    model_id: str,
+    summary: dict,
+    loss: float,
+    use_stub: bool,
+    seed: int,
+    max_steps: int,
+) -> None:
+    pass_label = "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
+    banner = _STUB_CARD_BANNER if use_stub else ""
+    path.write_text(
+        banner
+        + f"""# {model_id} — LossBench finance-v1
+
+| Metric | Value |
+|---|---|
+| {pass_label} | {summary['pass_at_1']:.3f} |
+| pass^k | {summary['pass_k']:.3f} |
+| false-success rate | n/a — self-verifying harness (see issue #10) |
+| severity-weighted loss | {loss:.4f} |
+| total cost | {summary['total_cost']:.4f} |
+
+Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
+settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle. Severity costs are
+pluggable inputs; see the severity-cost registry.
+
+Run: `uv run python -m scripts.full_run`
+"""
+    )
+
+def _honest_limits(use_stub: bool, max_steps: int, prompt_ver: int) -> list[str]:
+    """Limits that match the run that actually happened."""
+    limits = [
+        "synthetic data only; severity costs are contested, sourced inputs",
+        "floor and ceiling arms (modal_constant, blind_enumerator, rule_oracle) "
+        "are key-free reference points, not models; an interval between two of "
+        "them shows the instrument can separate arms, it is not evidence for H1",
+        "intervals resample tasks within one generated suite (one suite seed); "
+        "they do not cover variation across suite seeds or across model samples",
+    ]
+    if prompt_ver == 1:
+        # True of prompt version 1 only. Version 2 (D011) states the
+        # reconciliation rules in the verifier's own order, so emitting this
+        # line for a version-2 run asserts a limitation the run does not have.
+        limits.append(
+            "the reconciliation prompt does not state every rule its verifier "
+            "applies (amount tolerance, value-date rule); see docs/CLAIMS.md"
+        )
+    if use_stub:
+        limits.insert(
+            1,
+            "STUB RUN: the runner is gold-keyed by task id, so every model "
+            "scores perfectly by construction. These are not model results. "
+            "Set LOSSBENCH_API_KEY for real inference.",
+        )
+    else:
+        limits.insert(
+            1,
+            "single run, one seed; parse failures count as misses, and so do "
+            "provider failures that survive the retries, a completion with "
+            "no content among them (per-arm runner_error_rate, parse_rate and "
+            "no_answer_rate are in the H1 block of intervals.json)",
+        )
+    if max_steps > 1:
+        limits.insert(
+            1,
+            f"RETRY-ASSISTED RUN (max_steps={max_steps}): each corrective retry "
+            "tells the arm its previous answer failed the verifier. Pass rates "
+            "here are not pass@1; compare against blind_enumerator, which reads "
+            "no input and still benefits.",
+        )
+    return limits
+
+def _fmt_separated(comparison: dict) -> str:
+    if not comparison["measurement"]:
+        return "n/a (stub arm, not a measurement)"
+    if comparison["separated"] is None:
+        return "withheld (flag cannot fire)"
+    return "yes" if comparison["separated"] else "no"
+
+def _interval_notes(intervals: dict) -> list[str]:
+    """Limit lines for the interval table: stub marking and the families."""
+    notes = []
+    if intervals.get("banner"):
+        notes.append(f"paired intervals, {intervals['banner']}: {intervals['stub_note']}")
+    for name, fam in intervals["families"].items():
+        notes.append(
+            f"paired intervals, family `{name}`: Holm over "
+            f"{fam['n_comparisons']} comparisons across all cost "
+            f"profiles; best attainable Holm-adjusted p "
+            f"{fam['min_attainable_p_holm']:.4f} against alpha {fam['alpha']}; "
+            f"{fam['n_separated']} separated."
+        )
+    if not intervals["families"]:
+        notes.append("paired intervals: no comparison in this run is a measurement")
+    h1 = intervals["h1"]
+    if h1["pairs"]:
+        notes.append(
+            f"H1 ({h1['evidence']}): {h1['family_size']} tests (pairs x "
+            f"{', '.join(h1['profiles'])}), Holm-adjusted intersection-union "
+            f"p_flip; supported {h1['n_supported']}, not observed "
+            f"{h1['n_not_observed']}, no verdict {h1['n_no_verdict']}, "
+            f"ineligible {h1['n_ineligible']}."
+        )
+    else:
+        notes.append(f"H1: {h1['status']} (arm classes: {intervals['arm_class']}).")
+    return notes
+
+def _fmt_ci(ci: list[float]) -> str:
+    return f"[{ci[0]:.4f}, {ci[1]:.4f}]"

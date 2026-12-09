@@ -1,0 +1,558 @@
+"""Full benchmark run: generate -> evaluate -> audit -> certificate -> report.
+
+Produces the P3.6 release artifacts under a per-run directory
+``artifacts/<run_id>/`` (run_id = UTC timestamp + runner + seed + max_steps)
+so runs from different invocations never pile up in one directory:
+
+    artifacts/<run_id>/leaderboard.json                machine-readable results, incl. floors
+    artifacts/<run_id>/intervals.json                  paired task-bootstrap intervals, arm pairs
+    artifacts/<run_id>/report.md                       frontier report (losses, sensitivities)
+    artifacts/<run_id>/contamination_certificate.json  train/eval split certificate
+    artifacts/<run_id>/model_cards/*.md                per-model cards
+    artifacts/<run_id>/runconfig.json                  seed / runner / models / git revision
+    artifacts/<run_id>/workload.duckdb                 audit ledger (fresh file per run)
+    artifacts/<run_id>/completions.jsonl               every completion (real runs only)
+    artifacts/<run_id>/artifact_manifest.json          hash/file manifest (real runs only)
+
+The default runner is the deterministic stub (gold-keyed by task_id), so the
+full pipeline runs anywhere with zero API keys. When LOSSBENCH_API_KEY is set
+(plus LOSSBENCH_BASE_URL or --base-url), an OpenAI-compatible runner is used
+for real inference. A real run must name its models (--models), and must
+either set --max-cost with a --price for every model or say --unmetered:
+a spend ceiling over an unpriced model never fires. Every completion is
+written to completions.jsonl, and --replay-completions re-scores a run from
+that file with zero calls (labelled `replay`, never H1 evidence).
+
+Every run, stub or real, also scores three key-free arms on the same suite
+(lossbench.runners.floors): a modal-constant floor, an input-blind enumerator
+and a rule-oracle ceiling. They are the only non-degenerate numbers a stub
+run contains, and the reference points a real run is read against.
+
+The scored configuration is single-shot (--max-steps 1). Corrective retries
+leak the verifier's verdict; a run with --max-steps > 1 is labelled
+retry-assisted and carries no pass@1.
+
+Usage:
+    uv run python -m scripts.full_run --out artifacts --seed 7 --n-tasks 300
+"""
+
+import argparse
+import json
+import os
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+from lossbench.artifact_manifest import write_manifest
+from lossbench.generate import DOMAINS
+from lossbench.generate.prompt import prompt_version
+from lossbench.ledger import AuditLedger
+from lossbench.metrics.bootstrap import DEFAULT_RESAMPLES, DEFAULT_SEED
+from lossbench.report.frontier import frontier_report
+from lossbench.run.arms import _evaluate_arm, _evaluate_model
+from lossbench.run.common import (
+    CLASS_LLM,
+    CLASS_LLM_RETRY,
+    CLASS_REPLAY,
+    METRIC_VERSION,
+    MODEL_IDS,
+    RUNNER_REAL,
+    RUNNER_REPLAY,
+    RUNNER_STUB,
+    STUB_BANNER,
+    TRAIN_SEED,
+)
+from lossbench.run.inference import _paired_intervals
+from lossbench.run.pricing import parse_prices, real_run_refusals
+from lossbench.run.provenance import _certificate, _provenance, _public_url
+from lossbench.run.report import (
+    _fmt_ci,
+    _fmt_separated,
+    _honest_limits,
+    _interval_notes,
+    _write_model_card,
+)
+from lossbench.run.scoring import _calibration, _row, _severity_weighted_loss
+from lossbench.runners.budget import BudgetExceeded, BudgetTracker
+from lossbench.runners.floors import FLOOR_ARMS, make_floor_runner
+from lossbench.runners.openai_compat import DEFAULT_MAX_TOKENS
+from lossbench.runners.recording import (
+    COMPLETIONS_FILE,
+    CompletionLog,
+    ReplaySource,
+)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("artifacts"))
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--n-tasks", type=int, default=300)
+    parser.add_argument("--trials", type=int, default=3)
+    parser.add_argument("--cost-model", default="reconciliation")
+    parser.add_argument(
+        "--models",
+        default=None,
+        help="comma-separated model ids to evaluate (default: the placeholder set)",
+    )
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=1,
+        help=(
+            "1 (default) is the scored single-shot configuration. >1 enables "
+            "corrective retries, which leak the verifier's verdict; such a run "
+            "is labelled retry-assisted and reports no pass@1"
+        ),
+    )
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=0.0,
+        help="hard USD ceiling for the whole run; 0 means unlimited",
+    )
+    parser.add_argument("--base-url", default=None, help="OpenAI-compatible endpoint")
+    parser.add_argument(
+        "--price",
+        action="append",
+        default=[],
+        metavar="MODEL=IN,OUT",
+        help=(
+            "price of one model in USD per 1M prompt,completion tokens; "
+            "repeat per model. Required for every model when --max-cost is set"
+        ),
+    )
+    parser.add_argument(
+        "--unmetered",
+        action="store_true",
+        help="real run against an endpoint that costs nothing: no spend ceiling",
+    )
+    parser.add_argument(
+        "--metric-version",
+        type=int,
+        choices=(1, 2),
+        default=METRIC_VERSION,
+        help=(
+            "scoring semantics to write: 1 replays historical total-loss artifacts; "
+            "2 (default) is mean-loss-per-trial with same-sample validation"
+        ),
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="sampling temperature sent to the endpoint (default: not sent)",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=DEFAULT_MAX_TOKENS,
+        help="completion token cap sent with every call",
+    )
+    parser.add_argument(
+        "--replay-completions",
+        type=Path,
+        default=None,
+        metavar="COMPLETIONS_JSONL",
+        help=(
+            "re-score a real run from its completions.jsonl with zero calls; "
+            "the output is labelled `replay` and is never H1 evidence"
+        ),
+    )
+    args = parser.parse_args(argv)
+    if args.max_steps < 1:
+        parser.error("--max-steps must be >= 1")
+    if args.max_tokens < 1:
+        parser.error("--max-tokens must be >= 1")
+    # n_tasks is split evenly across the domains. Validating here, before the
+    # run directory or any partial output exists, because the integer division
+    # in _evaluate_arm/_certificate used to round a non-divisible count down
+    # silently while runconfig.json and the leaderboard went on recording the
+    # requested number -- so the metadata said more tasks were scored than
+    # ever were. Zero or negative counts crashed halfway through the floors,
+    # after some arms had already been written to the ledger.
+    if args.n_tasks < 1:
+        parser.error("--n-tasks must be >= 1")
+    if args.n_tasks % len(DOMAINS) != 0:
+        lower = args.n_tasks - args.n_tasks % len(DOMAINS)
+        upper = lower + len(DOMAINS)
+        valid_nearby = [str(v) for v in (lower, upper) if v >= 1]
+        parser.error(
+            f"--n-tasks must be divisible by {len(DOMAINS)} so every domain gets "
+            f"an equal share; got {args.n_tasks} (nearest valid: "
+            f"{' or '.join(valid_nearby)})"
+        )
+    if args.trials < 1:
+        parser.error("--trials must be >= 1")
+    model_ids = (
+        [m.strip() for m in args.models.split(",") if m.strip()]
+        if args.models
+        else list(MODEL_IDS)
+    )
+    clash = sorted(set(model_ids) & set(FLOOR_ARMS))
+    if clash:
+        parser.error(f"model ids collide with reserved floor arm names: {clash}")
+    if args.replay_completions is not None:
+        mode = RUNNER_REPLAY
+    elif "LOSSBENCH_API_KEY" in os.environ:
+        mode = RUNNER_REAL
+    else:
+        mode = RUNNER_STUB
+    use_stub = mode == RUNNER_STUB
+    runner_slug = mode
+    try:
+        prices = parse_prices(args.price)
+    except ValueError as exc:
+        parser.error(str(exc))
+    base_url = args.base_url or os.environ.get("LOSSBENCH_BASE_URL")
+    replay = None
+    if mode == RUNNER_REAL:
+        refusals = real_run_refusals(
+            model_ids, bool(args.models), prices, args.max_cost, args.unmetered, base_url
+        )
+        if refusals:
+            parser.error("refusing to start a real run:\n  - " + "\n  - ".join(refusals))
+    elif mode == RUNNER_REPLAY:
+        if not args.models:
+            parser.error("--replay-completions needs --models (the arms to re-score)")
+        replay = ReplaySource(args.replay_completions)
+        absent = [m for m in model_ids if m not in replay.arms()]
+        if absent or replay.problems:
+            parser.error(
+                f"cannot replay {args.replay_completions}: "
+                f"arms not in the file {absent}; {replay.problems[:3]}"
+            )
+    model_class: str | None
+    if mode == RUNNER_REAL:
+        model_class = CLASS_LLM if args.max_steps == 1 else CLASS_LLM_RETRY
+    else:
+        model_class = CLASS_REPLAY if mode == RUNNER_REPLAY else None
+    sampling: dict = {"max_tokens": args.max_tokens}
+    if args.temperature is not None:
+        sampling["temperature"] = args.temperature
+    # Seconds-precision timestamp, not just a date: two invocations with the
+    # same seed/max_steps on the same day must not collide on run_dir and
+    # silently share (and re-append to) one workload.duckdb.
+    run_stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H%M%S")
+    run_id = f"{run_stamp}-{runner_slug}-seed{args.seed}-steps{args.max_steps}"
+    run_dir = args.out / run_id
+    try:
+        run_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        raise SystemExit(
+            f"run_dir {run_dir} already exists -- refusing to reuse/append to "
+            "an existing run's artifacts and ledger. Re-run (the timestamp "
+            "will differ) or remove the stale directory first."
+        ) from None
+    (run_dir / "model_cards").mkdir(exist_ok=True)
+
+    metric_mode = "single_shot" if args.max_steps == 1 else "retry_assisted"
+    runconfig = {
+        "run_id": run_id,
+        "seed": args.seed,
+        "runner": runner_slug,
+        "model_ids": model_ids,
+        "floor_arms": list(FLOOR_ARMS),
+        "floor_train_seed": TRAIN_SEED,
+        "trials": args.trials,
+        "max_steps": args.max_steps,
+        "metric_mode": metric_mode,
+        **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
+        "n_tasks": args.n_tasks,
+        "cost_model": args.cost_model,
+        # D011: which prompt text the tasks carried (generate/prompt.py).
+        "prompt_version": prompt_version(),
+        # n_resamples is a minimum: it scales with the comparison family so
+        # the Holm flag stays reachable; intervals.json records the count used.
+        "bootstrap": {"min_n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
+        **_provenance(),
+    }
+    log = None
+    if mode == RUNNER_REAL:
+        log = CompletionLog(run_dir / COMPLETIONS_FILE)
+        # What was asked of which endpoint. No credential is written: the
+        # URL is stripped of userinfo and query, and the key never leaves
+        # the environment. provider_model_ids and the completions hash are
+        # filled in when the run ends (the file is rewritten below).
+        runconfig["endpoint"] = {
+            "base_url": _public_url(base_url),
+            "requested_model_ids": {m: m for m in model_ids},
+            "provider_model_ids": {},
+            "temperature": args.temperature,
+            "temperature_note": (
+                "null means no temperature was sent and the endpoint's default applied"
+            ),
+            "max_tokens": args.max_tokens,
+            "prices_usd_per_1m_tokens": {
+                m: {"prompt": prices[m][0], "completion": prices[m][1]}
+                for m in model_ids
+                if m in prices
+            },
+            "max_cost_usd": args.max_cost if args.max_cost > 0.0 else None,
+            "unmetered": bool(args.unmetered),
+            "completions": {"file": COMPLETIONS_FILE, "status": "run in progress"},
+        }
+    elif mode == RUNNER_REPLAY:
+        assert replay is not None
+        runconfig["replay"] = {
+            "completions_sha256": replay.sha256,
+            "n_records": len(replay),
+            "note": (
+                "re-score of stored completions; no endpoint was called and "
+                "this directory is not a real-inference artifact"
+            ),
+        }
+    (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
+
+    tracker = BudgetTracker(args.max_cost) if mode == RUNNER_REAL else None
+    ledger = AuditLedger(str(run_dir / "workload.duckdb"))
+
+    model_rows: list[dict] = []
+    floor_rows: list[dict] = []
+    losses: dict[str, float] = {}
+    ece_results: dict[str, dict] = {}
+    arms: dict[str, tuple] = {}
+    budget_abort_msg: str | None = None
+
+    # Floors and ceiling first: key-free, deterministic, and scored on exactly
+    # the suite, trials and max_steps the models get.
+    for arm in FLOOR_ARMS:
+        tasks, results, summary = _evaluate_arm(
+            lambda domain, _tasks, arm=arm: make_floor_runner(arm, domain, TRAIN_SEED),
+            args.seed,
+            args.n_tasks,
+            args.trials,
+            args.max_steps,
+        )
+        loss = _severity_weighted_loss(
+                tasks, results, args.trials, args.cost_model, args.metric_version
+            )
+        losses[arm] = round(loss, 4)
+        ece_results[arm] = _calibration(results)
+        arms[arm] = (tasks, results)
+        floor_rows.append(_row(arm, summary, loss, ece_results[arm], args.max_steps))
+        print(f"  [floor] {arm}: pass={summary['pass_at_1']:.4f} loss={loss:.4f}")
+
+    for model_id in model_ids:
+        try:
+            tasks, results, summary = _evaluate_model(
+                model_id,
+                args.seed,
+                args.n_tasks,
+                args.trials,
+                mode,
+                max_steps=args.max_steps,
+                tracker=tracker,
+                base_url=base_url,
+                prices=prices,
+                sampling=sampling,
+                log=log,
+                replay=replay,
+            )
+        except BudgetExceeded as exc:
+            print(f"  ABORT before finishing {model_id}: {exc}")
+            budget_abort_msg = (
+                f"Run aborted by BudgetExceeded before {model_id} "
+                f"({len(model_rows)} of {len(model_ids)} models completed): {exc}"
+            )
+            break
+        for trial in results:
+            for event in trial.events:
+                ledger.append(event)
+        loss = _severity_weighted_loss(
+                tasks, results, args.trials, args.cost_model, args.metric_version
+            )
+        losses[model_id] = round(loss, 4)
+        ece_results[model_id] = _calibration(results)
+        arms[model_id] = (tasks, results)
+        model_rows.append(_row(model_id, summary, loss, ece_results[model_id], args.max_steps))
+        _write_model_card(
+            run_dir / "model_cards" / f"{model_id}.md",
+            model_id,
+            summary,
+            loss,
+            use_stub,
+            args.seed,
+            args.max_steps,
+        )
+        print(f"  {model_id}: pass={summary['pass_at_1']:.3f} "
+              f"pass^k={summary['pass_k']:.3f} parse={summary['parse_rate']:.3f} "
+              f"err={summary['error_rate']:.3f} loss={loss:.4f}")
+
+    # Sensitivity curves from what each arm actually got wrong, at the real
+    # severity of each item (an earlier revision gave every model the same
+    # synthetic i % 9 == 0 pattern, so all curves were identical).
+    patterns = {
+        arm_id: {
+            "errors": [not r.success for r in results],
+            "severities": [t.severity for t in tasks for _ in range(args.trials)],
+        }
+        for arm_id, (tasks, results) in arms.items()
+    }
+    if replay is not None and (replay.problems or replay.unserved()):
+        # The harness records a runner exception as a provider failure, so an
+        # unfaithful replay would otherwise be scored and written as a result.
+        raise SystemExit(
+            f"replay does not reproduce the recorded run: {len(replay.problems)} "
+            f"calls had no faithful record ({replay.problems[:3]}), "
+            f"{replay.unserved()} recorded calls were never requested. "
+            "Check --seed, --n-tasks, --trials, --max-steps and --models."
+        )
+    if log is not None:
+        assert tracker is not None
+        runconfig["endpoint"]["provider_model_ids"] = {
+            m: ids for m in model_ids if (ids := log.provider_models(m))
+        }
+        runconfig["endpoint"]["completions"] = {
+            "file": COMPLETIONS_FILE,
+            "sha256": log.sha256(),
+            "n_calls": log.n_calls,
+            "n_provider_errors": log.n_errors,
+            "status": "complete" if budget_abort_msg is None else "budget-aborted",
+        }
+        runconfig["endpoint"]["completions"]["n_without_usage"] = log.n_without_usage
+        runconfig["endpoint"]["spend_usd"] = tracker.spent
+        # D007. spend_usd includes upper bounds for completions that came
+        # back without token usage and for failed calls or attempts that may
+        # have been billed. The metered part is the difference.
+        runconfig["endpoint"]["spend_upper_bound_part_usd"] = tracker.spent_upper_bound
+        runconfig["endpoint"]["n_completions_without_usage"] = tracker.n_unmetered_completions
+        runconfig["endpoint"]["n_possibly_billed_failures"] = (
+            tracker.n_possibly_billed_failures
+        )
+        runconfig["endpoint"]["spend_note"] = (
+            "spend_usd is metered cost plus spend_upper_bound_part_usd; the "
+            "bound is (prompt bytes + 64) prompt tokens and max_tokens "
+            "completion tokens per unmetered or possibly billed call"
+        )
+        (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
+    intervals = _paired_intervals(
+        arms, args.trials, FLOOR_ARMS, use_stub,
+        model_class=model_class, runner_label=runner_slug,
+        metric_version=args.metric_version,
+    )
+    pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
+    floor_section = {
+        "id": "floors",
+        "heading": "Floors and ceiling",
+        "header": ("Arm", pass_header, "Loss", "ECE"),
+        "rows": [
+            (
+                row["model_id"],
+                f"{shown_pass:.4f}",
+                f"{row['severity_weighted_loss']:.4f}",
+                "not measured" if row["ece"] is None else f"{row['ece']:.4f}",
+            )
+            for row in floor_rows
+            for shown_pass in [
+                row["pass_at_1"] if args.max_steps == 1 else row["retry_assisted_pass"]
+            ]
+        ],
+    }
+    interval_section = {
+        "id": "paired-intervals",
+        "heading": (
+            f"Paired intervals ({args.cost_model}; task bootstrap, "
+            f"{intervals['n_resamples']} resamples, Holm-adjusted within family)"
+        ),
+        "header": (
+            "A", "B", "loss A-B", "95% CI", "err-rate A-B", "95% CI",
+            "family", "p (Holm)", "separated", "rank-disagreement share",
+        ),
+        "rows": [
+            (
+                c["arm_a"],
+                c["arm_b"],
+                f"{c['loss_diff']:.4f}",
+                _fmt_ci(c["loss_diff_ci"]),
+                f"{c['error_rate_diff']:.4f}",
+                _fmt_ci(c["error_rate_diff_ci"]),
+                c["family"] or "none (stub arm)",
+                "n/a" if c["loss_diff_p_holm"] is None else f"{c['loss_diff_p_holm']:.4f}",
+                _fmt_separated(c),
+                f"{c['rank_disagreement_share']:.4f}",
+            )
+            for c in intervals["comparisons"]
+            if c["cost_model"] == args.cost_model
+        ],
+    }
+    report, markdown = frontier_report(
+        model_losses=losses,
+        severities=[],
+        model_error_patterns=patterns,
+        ece_results=ece_results,
+        honest_limits=_honest_limits(use_stub, args.max_steps, prompt_version())
+        + _interval_notes(intervals),
+        suite="finance-v1",
+        cost_model=args.cost_model,
+        extra_sections=[floor_section, interval_section],
+        include_ranking_stability=args.metric_version >= 2,
+    )
+
+    certificate = _certificate(args, use_stub, runner_slug)
+    # partial is true for a stub run (always) OR a real run that a BudgetExceeded
+    # abort cut short (model_rows has fewer entries than model_ids) -- either
+    # way this is not a complete, final result and must not render as one.
+    is_partial = use_stub or budget_abort_msg is not None or mode == RUNNER_REPLAY
+    leaderboard_doc: dict = {
+        "generated_at": report["metadata"]["generated_at"],
+        "suite": "finance-v1",
+        "cost_model": args.cost_model,
+        "runner": runner_slug,
+        "partial": is_partial,
+        "seed": args.seed,
+        "n_tasks": args.n_tasks,
+        "trials": args.trials,
+        "max_steps": args.max_steps,
+        "metric_mode": metric_mode,
+        **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
+        "models": model_rows,
+        "floors": floor_rows,
+        "floors_note": (
+            "Key-free reference arms scored on the same suite: modal_constant "
+            "and blind_enumerator never read the input (chance floor); "
+            "rule_oracle applies the published domain rules to the prompt's "
+            "INPUT block (ceiling). They are measurements even in a stub run."
+        ),
+        "calibration": {
+            arm_id: {k: v for k, v in entry.items() if k != "curve"}
+            for arm_id, entry in ece_results.items()
+        },
+    }
+    if use_stub:
+        # The stub is gold-keyed, so every model scores perfectly — this file
+        # is a pipeline smoke artifact, never a result. The leaderboard Space
+        # renders this banner as a loud warning (see issue #2); the publish
+        # gate stays closed until a real run replaces it (issue #23).
+        leaderboard_doc["banner"] = STUB_BANNER
+        leaderboard_doc["partial_note"] = "Stub pipeline smoke output, not a real run."
+    elif budget_abort_msg is not None:
+        leaderboard_doc["banner"] = "PARTIAL RUN — BUDGET-ABORTED"
+        leaderboard_doc["partial_note"] = budget_abort_msg
+    elif mode == RUNNER_REPLAY:
+        leaderboard_doc["banner"] = "REPLAY OF STORED COMPLETIONS — NOT A NEW RUN"
+        leaderboard_doc["partial_note"] = (
+            "Re-scored from a completions file with zero calls. It checks that "
+            "stored completions give the stored scores; cite the original run."
+        )
+    (run_dir / "leaderboard.json").write_text(json.dumps(leaderboard_doc, indent=2))
+    (run_dir / "report.md").write_text(markdown)
+    (run_dir / "intervals.json").write_text(json.dumps(intervals, indent=2))
+    (run_dir / "contamination_certificate.json").write_text(
+        json.dumps(certificate, indent=2)
+    )
+    if mode == RUNNER_REAL:
+        # A real artifact is not re-derivable. Seal the file set the run itself
+        # wrote; later annexes (server_calls.jsonl/full_run.log/h1_validity...)
+        # must be followed by an explicit manifest rewrite before commit.
+        write_manifest(run_dir)
+
+    print(f"artifacts written to {run_dir}/")
+    print(f"  run_id                        {run_id}")
+    print(f"  leaderboard.json              {len(model_rows)} models, {len(floor_rows)} floors")
+    print(f"  intervals.json                {intervals['n_comparisons']} comparisons")
+    print(f"  report.md                     {len(markdown.splitlines())} lines")
+    print(f"  contamination certificate:    valid={certificate['valid']}")
+    print(f"  ledger verify:                {ledger.verify()}")
+    if tracker is not None:
+        print(f"  spend:                        ${tracker.spent:.4f}")

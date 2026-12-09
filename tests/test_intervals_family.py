@@ -166,7 +166,9 @@ def test_flag_is_withheld_when_it_cannot_fire(monkeypatch):
     read None with a reason, not False."""
     import scripts.full_run as full_run
 
-    monkeypatch.setattr(full_run, "required_resamples", lambda family, alpha=0.05: 2000)
+    monkeypatch.setattr(
+        "lossbench.run.inference.required_resamples", lambda family, alpha=0.05: 2000
+    )
     doc = full_run._paired_intervals(_twelve_arms(), trials=1, use_stub=False)
     models = doc["families"]["models"]
     assert models["flag_can_fire"] is False and models["n_separated"] == 0

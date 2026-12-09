@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from typing import cast
 
 import openai
 
@@ -113,7 +114,7 @@ class OpenAICompatRunner:
         try:
             response = self._client.chat.completions.create(
                 model=self._model_id,
-                messages=messages,
+                messages=cast("list[openai.types.chat.ChatCompletionMessageParam]", messages),
                 timeout=self._timeout,
                 **forwarded,
             )
@@ -140,8 +141,8 @@ class OpenAICompatRunner:
         usage_reported = isinstance(prompt_tokens, int) and isinstance(completion_tokens, int)
         if usage_reported:
             token_usage = {
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": completion_tokens,
+                "prompt_tokens": cast(int, prompt_tokens),
+                "completion_tokens": cast(int, completion_tokens),
             }
             cost = compute_cost(token_usage, self._cost_per_1k_in, self._cost_per_1k_out)
         else:

@@ -41,8 +41,10 @@ def _severity(event: DecisionEvent) -> Severity:
     """Severity lives in observed_outcome (risk_features is float-typed)."""
     outcome = event.observed_outcome or {}
     raw = outcome.get("severity") or event.risk_features.get("severity")
+    if not isinstance(raw, str):
+        return Severity.LOW
     try:
-        return Severity(raw) if raw else Severity.LOW
+        return Severity(raw)
     except ValueError:
         return Severity.LOW
 
