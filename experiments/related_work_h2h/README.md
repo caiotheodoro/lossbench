@@ -29,7 +29,7 @@ public; it is not H1 evidence and not a new model measurement.
   enough to cross finite-sample B/(n+1) conservatism in high-critical-cost
   profiles; the matched point is the frontier point nearest the LossBench
   review load.
-- **RouteLLM-style cost-only router:** decision form only. RouteLLM commit
+- **RouteLLM-style cost-only router (W1 only):** decision form only. RouteLLM commit
   `0b64fdafe049e596a3f5657c219329f24af24198`, Apache-2.0 license verified.
   No checkpoint or hosted embedding/API path is used. The calibrated default
   is the error-probability-difference threshold 0.5; the strong-arm share
@@ -63,17 +63,25 @@ choose exactly k deterministic seeded rows.
 ## Workloads
 
 W1 is primary: qwen2.5-7b-instruct-q4_k_m and phi-4-mini-instruct-q4_k_m on
-the committed 3,000-task seed-7 workload. W2 is control-only: the D003
-trained-local classifier arms (`tfidf_lr`, `flat_tree`) rebuilt on the same
-seed-7 suite with the frozen helpers in `experiments/h1_control/run.py`
-(train seed 101, zero model calls), run through the same cross-fitted risk
-protocol, matched-load escalation comparators and fixed-budget routing
-comparison. Every W2 number is control-only evidence about the measurement
-path and comparator behaviour; the classifier arms say nothing about language
-models, and W2 is not H1 evidence. `results/h2h_seed7_control.json` carries
-`status: complete` and the same schema family as the W1 file. For W2 the
-severity band the policy sees is the train-seed band of the arm's predicted
-class, exactly as the frozen control defines decision-time severity.
+the committed 3,000-task seed-7 workload. Only W1 carries the fixed-budget
+routing comparison because the issue protocol explicitly labels routing arms
+"W1 only".
+
+W2 is control-only and escalation-only: the D003 trained-local classifier
+arms (`tfidf_lr`, `flat_tree`) rebuilt on the same seed-7 suite with the
+frozen helpers in `experiments/h1_control/run.py` (train seed 101, zero model
+calls), run through the same cross-fitted risk protocol and matched-load
+escalation comparators. No W2 routing surface is run, reported, or claimed;
+adding one would be an unauthorized protocol expansion, not a harmless extra
+control. Every W2 escalation number is control-only evidence about the
+measurement path and comparator behaviour; the classifier arms say nothing
+about language models, and W2 is not H1 evidence.
+`results/h2h_seed7_control.json` is therefore deliberately marked
+`status: incomplete_control_only`: it is a non-protocol partial control
+artifact, complete only for its escalation-control surface and incomplete as
+a head-to-head comparison surface. For W2 the severity band the policy sees
+is the train-seed band of the arm's predicted class, exactly as the frozen
+control defines decision-time severity.
 
 ## Regeneration
 

@@ -250,19 +250,41 @@ def test_paper_cites_committed_h2h():
     assert "to be added" not in paper
 
 
-def test_w2_control_is_complete_and_control_only():
+def test_w2_control_is_incomplete_escalation_only_and_not_routed():
+    """W2 must not silently expand the registered W1-only routing protocol."""
     paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
     path = REPO / "experiments/related_work_h2h/results/h2h_seed7_control.json"
     assert "experiments/related_work_h2h/results/h2h_seed7_control.json" in paper
     data = json.loads(path.read_text())
-    assert data["status"] == "complete"
-    assert "control-only" in data["label"] or "CONTROL-ONLY" in data["label"]
+    assert data["status"] == "incomplete_control_only"
+    assert "CONTROL-ONLY" in data["label"]
+    assert "NON-PROTOCOL" in data["label"]
+    assert "INCOMPLETE" in data["label"]
+    assert "No routing surface is run or claimed" in data["label"]
+    assert "routing arms to W1 only" in data["label"]
+    assert "routing" not in data
+
+    def key_paths(value, path="$"):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                child_path = f"{path}.{key}"
+                yield child_path, key
+                yield from key_paths(child, child_path)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                yield from key_paths(child, f"{path}[{index}]")
+
+    forbidden = [
+        path
+        for path, key in key_paths(data)
+        if "routing" in key.lower() or "loss_aware" in key.lower() or key == "cost_only"
+    ]
+    assert forbidden == []
     assert set(data["escalation"]["arms"]) == {"tfidf_lr", "flat_tree"}
     assert len(data["escalation"]["verdicts"]) == 18
-    # The control family keeps the same comparator structure as W1.
+    # The control family keeps the same escalation comparator structure as W1.
     comparators = {v["comparator"] for v in data["escalation"]["verdicts"]}
     assert comparators == {"reject", "crc", "random"}
-    assert len(data["routing"]["comparisons"]) == 3
     # No LLM arm may appear in the control artifact.
     assert "qwen" not in json.dumps(data) and "phi-4" not in json.dumps(data)
 
@@ -284,8 +306,9 @@ def test_w2_control_paper_sentence_matches_committed_artifact():
     crc = [v for v in verdicts if v["comparator"] == "crc"]
     assert sum(v["lossbench_beats_comparator"] for v in crc) == 5
     assert "never separates from the cost-blind reject rule" in paper
-    routing = data["routing"]["comparisons"]
-    assert all(not r["loss_aware_beats_cost_only"] for r in routing)
+    assert "No W2 routing surface is run or claimed" in paper
+    assert "incomplete, non-protocol partial control artifact" in paper
+    assert "routing" not in data
 
 
 def test_paper_h2h_summary_matches_committed_artifact():

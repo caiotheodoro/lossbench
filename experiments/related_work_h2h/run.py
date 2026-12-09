@@ -885,26 +885,27 @@ def build_results() -> dict[str, Any]:
     }
     w2 = load_w2()
     control_escalation = evaluate_escalation(w2)
-    control_risks = {
-        arm: control_escalation["arms"][arm]["_risk"] for arm in w2["arms"]
-    }
-    control_routing = evaluate_routing(w2, control_risks)
     control = {
         "schema": "lossbench.related-work-h2h-control.v1",
-        "status": "complete",
+        "status": "incomplete_control_only",
         "label": (
-            "CONTROL-ONLY comparison on the D003 trained-local classifier arms "
-            "(tfidf_lr, flat_tree), rebuilt with the frozen helpers in "
-            "experiments/h1_control/run.py with zero model calls. The arms are "
-            "scikit-learn classifiers over generator classes: every number here "
-            "is control-only evidence about the measurement path and comparator "
-            "behaviour. It is not model evidence, not H1 evidence, and says "
-            "nothing about language models."
+            "CONTROL-ONLY, NON-PROTOCOL, INCOMPLETE escalation artifact on the "
+            "D003 trained-local classifier arms (tfidf_lr, flat_tree), rebuilt "
+            "with the frozen helpers in experiments/h1_control/run.py with zero "
+            "model calls. The arms are scikit-learn classifiers over generator "
+            "classes: every number here is control-only evidence about the "
+            "measurement path and escalation comparator behaviour. It is not "
+            "model evidence, not H1 evidence, and says nothing about language "
+            "models. No routing surface is run or claimed here: the registered "
+            "issue protocol scopes routing arms to W1 only, so this artifact is "
+            "incomplete as a head-to-head comparison surface."
         ),
         "workload": (
-            "W2 control-only: D003 classifier arms on the same seed-7 suite "
-            "(train seed 101, eval seed 7, 1,000 tasks per domain), same "
-            "cross-fitted risk protocol and matched-load comparators as W1"
+            "W2 control-only escalation surface: D003 classifier arms on the "
+            "same seed-7 suite (train seed 101, eval seed 7, 1,000 tasks per "
+            "domain), same cross-fitted risk protocol and matched-load "
+            "escalation comparators as W1; routing is absent because the issue "
+            "protocol defines routing arms as W1 only"
         ),
         "seed": SEED,
         "risk_model": (
@@ -917,7 +918,6 @@ def build_results() -> dict[str, Any]:
         ),
         "profiles": list(PROFILE_IDS),
         "escalation": control_escalation,
-        "routing": control_routing,
     }
     return {"llm": llm, "control": control}
 
