@@ -27,7 +27,7 @@ public; it is not H1 evidence and not a new model measurement.
 - **RouteLLM-style cost-only router:** decision form only. RouteLLM commit
   `0b64fdafe049e596a3f5657c219329f24af24198`, Apache-2.0 license verified.
   No checkpoint or hosted embedding/API path is used. The calibrated default
-  is the natural strong-win score threshold 0.5; the strong-arm share it
+  is the natural error-probability-difference threshold 0.5; the strong-arm share it
   induces on training folds is the budget `b` reported in the result.
 - **Floors:** never escalate, always escalate, deterministic random review
   or routing at the matched share.

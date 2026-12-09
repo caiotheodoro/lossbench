@@ -100,9 +100,9 @@ def test_paper_h2h_summary_matches_committed_artifact():
     )
     paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
     assert len(verdicts) == 18
-    assert (wins, sig_wins, losses, sig_losses) == (7, 7, 11, 9)
-    assert "lower loss in 7 of 18" in paper
-    assert "all 7 wins and 9 of the 11 losses" in paper
+    assert (wins, sig_wins, losses, sig_losses) == (10, 10, 8, 3)
+    assert "lower loss in 10 of 18" in paper
+    assert "all 10 wins and 3 of the 8 remaining cells" in paper
     routing = data["routing"]["comparisons"]
     assert len(routing) == 3
     assert all(

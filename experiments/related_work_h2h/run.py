@@ -19,6 +19,7 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from experiments.h1_control.run import _fit_predicted
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.routers import (
     cost_only_route,
@@ -38,7 +39,6 @@ from lossbench.metrics.bootstrap import (
     required_resamples,
     resample_indices,
 )
-from lossbench.policy import fit_escalation_threshold
 from lossbench.policy.escalation import should_escalate
 from lossbench.schema import CostProfile, Severity
 from lossbench.scoring.h1_validity import load_suite_tasks, strict_pass
@@ -267,14 +267,21 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                 test = fold["test"]
                 p_train = fold["p_train"]
                 p_test = fold["p_test"]
-                fit = fit_escalation_threshold(
-                    p_train,
-                    errors[train],
-                    [pred_sev[i] for i in train],
-                    profile,
-                    grid=40,
-                    expected_loss_guard=True,
-                )
+                # fit_escalation_threshold prices decision severity and
+                # realised severity as one list. The frozen control's
+                # _fit_predicted helper is the exact predicted-band variant:
+                # the policy sees the predicted band while realised cost uses
+                # the task's true band.
+                oof = [
+                    (
+                        float(p_train[j]),
+                        bool(errors[train[j]]),
+                        true_sev[train[j]],
+                        pred_sev[train[j]],
+                    )
+                    for j in range(len(train))
+                ]
+                fit = _fit_predicted(oof, profile, grid=40)
                 tau = float(fit["best_threshold"])
                 lb_train = np.asarray(
                     [
@@ -472,46 +479,39 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
     strata = [t.domain for t in tasks]
     true_sev = [t.severity for t in tasks]
     arms = list(w1["arms"])
-    strong = "phi-4-mini-instruct-q4_k_m"
-    weak = "qwen2.5-7b-instruct-q4_k_m"
     n = len(tasks)
-    x = []
-    for i, task in enumerate(tasks):
-        row = {"domain": task.domain}
-        for arm in arms:
-            r = w1["arms"][arm][i]
-            row[f"{arm}:confidence"] = r["confidence"]
-            row[f"{arm}:verdict"] = str((r["parsed"] or {}).get("verdict"))
-            row[f"{arm}:prompt_tokens"] = r["prompt_tokens"]
-            row[f"{arm}:completion_tokens"] = r["completion_tokens"]
-        x.append(row)
-    strong_win = np.asarray(
-        [
-            (not w1["arms"][strong][i]["error"]) and w1["arms"][weak][i]["error"]
-            for i in range(n)
-        ],
-        dtype=bool,
-    )
     domains = [t.domain for t in tasks]
-    score = np.zeros(n)
     folds = []
     splitter = StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED)
-    for fold, (train, test) in enumerate(splitter.split(np.zeros(n), domains)):
-        inner, test_score = _fit_predict(
-            [x[i] for i in train], strong_win[train], [x[i] for i in test], SEED + 100 + fold
-        )
-        score[test] = test_score
-        folds.append({"train": train, "test": test, "inner": inner})
+    for train, test in splitter.split(np.zeros(n), domains):
+        folds.append({"train": train, "test": test})
+
+    # The strong label is a training-fold measurement, not the final aggregate.
     train_mask = np.zeros(n, dtype=bool)
+    for fold in folds:
+        train_mask[fold["train"]] = True
+    pass_rate = {
+        arm: float(np.mean([not w1["arms"][arm][i]["error"] for i in np.where(train_mask)[0]]))
+        for arm in arms
+    }
+    strong = max(arms, key=lambda arm: pass_rate[arm])
+    weak = min(arms, key=lambda arm: pass_rate[arm])
+
+    # Protocol score: P(weak errs) - P(strong errs), with no severity cost in
+    # the score. Both probabilities are the same cross-fitted risk signal used
+    # by the escalation comparison. The RouteLLM-style default threshold is
+    # 0.5; its induced training-fold share is budget b.
+    weak_p = risks[weak]["p_error"]
+    strong_p = risks[strong]["p_error"]
+    score = weak_p - strong_p
     cost_decisions = np.zeros(n, dtype=bool)
     train_shares = []
     for fold in folds:
-        train, test, inner = fold["train"], fold["test"], fold["inner"]
-        b_train = float((inner >= 0.5).mean())
+        train, test = fold["train"], fold["test"]
+        b_train = float((score[train] >= 0.5).mean())
         train_shares.append(b_train)
-        threshold = threshold_for_share(inner, b_train)
+        threshold = threshold_for_share(score[train], b_train)
         cost_decisions[test] = cost_only_route(score[test], threshold)
-        train_mask[train] = True
     strong_share = float(np.mean(train_shares))
     errors = {
         arm: np.asarray([r["error"] for r in w1["arms"][arm]], dtype=bool) for arm in arms
@@ -540,10 +540,12 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
                 pw = risks[weak]["p_error"][i] * profile.cost(w1["arms"][weak][i]["pred_severity"])
                 loss_decisions[i] = loss_aware_route([ps - pw], [-threshold])[0]
         random_decisions = random_route(n, strong_share, SEED)
+
         def realise(decisions, profile=profile):
             chosen_error = np.where(decisions, errors[strong], errors[weak])
             cost = np.asarray([profile.cost(s) for s in true_sev]) * chosen_error.astype(float)
             return cost, chosen_error
+
         cost_loss, err_loss = realise(loss_decisions)
         cost_only, err_cost = realise(cost_decisions)
         random_loss, err_rand = realise(random_decisions)
@@ -569,6 +571,7 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
                 "profile": profile_id,
                 "strong_arm": strong,
                 "weak_arm": weak,
+                "training_pass_rates": pass_rate,
                 "budget_b_train_mean": strong_share,
                 "cost_only": {
                     "strong_share": float(cost_decisions.mean()),
