@@ -47,7 +47,27 @@ accuracy alone.
 
 ## License
 
-This dataset is released under the $license_name license.
+This dataset is released under the
+[$license_name license]($license_url). The
+generator and control-plane source code are separately licensed under
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) in the source
+repository. Dataset attribution: LossBench contributors.
+
+## Use boundaries
+
+The benchmark rows are synthetic seeded fixtures, not observed customer,
+bank, payment, or settlement records. They are not payment instructions,
+settlement instructions, credentials, or authorizations.
+
+LossBench evaluation and control-plane outputs are recommendations for
+controlled experiments only. Any production adaptation must preserve human
+override and require a human operator to authorize every payment, settlement,
+or other movement of money. Do not connect this benchmark or the examples to
+payment rails as an autonomous execution loop.
+
+Before publication, the complete staged payload is scanned for secret-shaped
+and PII-shaped content; any hit aborts redistribution. This is a conservative
+tripwire, not a proof that every possible form of personal data is absent.
 
 ## Severity taxonomy
 

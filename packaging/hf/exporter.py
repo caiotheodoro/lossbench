@@ -67,17 +67,19 @@ def build_dataset_card(
         "Coverage of the published leaderboard is disclosed alongside the "
         "results for each revision."
     ),
+    license_url: str = "https://creativecommons.org/licenses/by/4.0/",
 ) -> str:
     """Render the dataset card markdown from the bundled template.
 
-    Sections: Overview, Tasks, License, Severity taxonomy, Cost models,
-    Coverage, Contamination policy, Reproducibility, Contact.
+    Sections: Overview, Tasks, License, Use boundaries, Severity taxonomy,
+    Cost models, Coverage, Contamination policy, Reproducibility, Contact.
     """
     template = string.Template(_TEMPLATE_PATH.read_text(encoding="utf-8"))
     return template.substitute(
         benchmark_id=benchmark_id,
         description=description,
         license_name=license_name,
+        license_url=license_url,
         task_count=str(task_count),
         domains=", ".join(domains),
         severity_bullets="\n".join(f"- {band}" for band in severity_taxonomy),

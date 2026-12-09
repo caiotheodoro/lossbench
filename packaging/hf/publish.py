@@ -66,6 +66,17 @@ def _load_exporter():
     return module
 
 
+def _load_artifact_governance():
+    """Load the sibling redistribution scanner/boundary contract by path."""
+    spec = importlib.util.spec_from_file_location(
+        "lossbench_hf_artifact_governance", _HERE / "artifact_governance.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def _suite(seed: int, per_domain: int):
     tasks = []
     for domain in DOMAINS:
@@ -1063,6 +1074,33 @@ def _build_payload_into(
         honest_limits=_honest_limits(bool(generated_at)),
     )
     (out / "README.md").write_text(card, encoding="utf-8")
+
+    # Redistribution governance is fail-closed and covers the complete staged
+    # tree, including copied result artifacts and the generated manifest. The
+    # scan is deliberately non-redacting: one secret-shaped or PII-shaped hit
+    # aborts before the staging tree can replace the output or reach the Hub.
+    governance = _load_artifact_governance()
+    governance.validate_card_boundaries(card)
+    manifest = governance.build_governance_manifest(
+        out,
+        eval_task_count=len(eval_tasks),
+        train_task_count=len(train_tasks),
+        eval_seed=EVAL_SEED,
+        train_seed=TRAIN_SEED,
+        result_run_id=runconfig.get("run_id") if generated_at else None,
+    )
+    (out / governance.MANIFEST_NAME).write_text(
+        governance.manifest_json(manifest), encoding="utf-8"
+    )
+    serialized_manifest = json.loads(
+        (out / governance.MANIFEST_NAME).read_text(encoding="utf-8")
+    )
+    governance.validate_governance_manifest(serialized_manifest)
+    findings = governance.scan_payload_tree(out)
+    if findings:
+        raise ValueError(
+            "artifact governance scan failed: " + governance.format_findings(findings)
+        )
 
     # eval.yaml is intentionally NOT emitted. The only manifest shape this repo
     # can currently produce (id/dataset/task_types/metric/license/paper) is the

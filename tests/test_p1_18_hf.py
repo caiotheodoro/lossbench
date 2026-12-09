@@ -16,6 +16,7 @@ _CARD_SECTIONS = [
     "Overview",
     "Tasks",
     "License",
+    "Use boundaries",
     "Severity taxonomy",
     "Cost models",
     "Coverage",

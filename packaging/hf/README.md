@@ -11,6 +11,7 @@ the Hub.
 | `eval.yaml` | Registration manifest template for HF Community Evals — **not currently shipped**; see below |
 | `dataset_card_template.md` | Card template; `build_dataset_card` renders it into the payload `README.md` |
 | `exporter.py` | `build_eval_yaml`, `build_dataset_card`, `validate_eval_yaml`, `tasks_to_jsonl` |
+| `artifact_governance.py` | Fail-closed secret/PII-shaped-content scanner and machine-readable redistribution contract |
 | `publish.py` | Builds the payload and uploads it |
 | `publish_space.py` | Publishes the control-plane demo Space |
 | `README.md` | This file: publish procedure and current publication status |
@@ -37,6 +38,13 @@ least 1, and the build refuses before writing the payload when the selected
 leaderboard's `n_tasks` exceeds the number of eval rows that would ship.
 It has no semantic upper bound beyond that coherence check; do not use it as
 evidence of a full-size publication.
+
+The redistribution scanner can also be run against an already built payload
+without uploading anything:
+
+```sh
+uv run python packaging/hf/artifact_governance.py /tmp/lossbench-hf
+```
 
 `publish.py`:
 
@@ -103,7 +111,24 @@ evidence of a full-size publication.
    The archived `report.md` is the immutable historical artifact of its run;
    where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.
-5. Emits no `eval.yaml`. The only manifest shape this repo can produce is
+5. Requires the rendered dataset card to carry the license link, attribution,
+   provenance, human-override, scanning and no-autonomous-money-movement
+   boundary text; writes `artifact_governance.json`; validates its exact
+   license, provenance and use boundaries; and scans every redistributed
+   filename and every regular UTF-8 file in the
+   complete staged payload (including copied result artifacts and the manifest)
+   for secret-shaped and PII-shaped content. JSONL rows are also parsed so
+   malformed rows and Unicode-escape-obfuscated values fail closed, and finance
+   entity fields must keep the reviewed synthetic fixture shape (uppercase
+   institution-style names with an entity suffix, the corruption placeholder
+   `X`, or an explicitly empty repair field). The scanner is non-redacting and
+   has no automated exception path:
+   one hit, a symlink, a non-regular file, binary/non-UTF-8 content, or an
+   unreadable file aborts before the staging tree can replace the output or be
+   uploaded. Scanner errors report rule and location only, never the matched
+   bytes. This is a conservative tripwire for redistribution hygiene, not a
+   proof that no personal data exists in every possible form.
+6. Emits no `eval.yaml`. The only manifest shape this repo can produce is
    the shape the Hub rejects at push-time validation, and the schema the Hub
    wants needs `lossbench` added to HF's `evaluation_framework` enum first
    (blocker B-3). Until then the dataset ships as a plain dataset. Do not
@@ -123,6 +148,7 @@ because POSIX cannot atomically replace one nonempty directory with another.
 ```
 lossbench-finance-v1/
 ├── README.md              # rendered dataset card
+├── artifact_governance.json # scan/provenance/license/use-boundary contract
 ├── contamination_certificate.json
 ├── cost_models.json
 ├── data/
