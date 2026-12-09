@@ -100,9 +100,9 @@ def test_paper_h2h_summary_matches_committed_artifact():
     )
     paper = (REPO / "docs/paper/lossbench-draft.md").read_text()
     assert len(verdicts) == 18
-    assert (wins, sig_wins, losses, sig_losses) == (10, 10, 8, 3)
+    assert (wins, sig_wins, losses, sig_losses) == (10, 10, 8, 1)
     assert "lower loss in 10 of 18" in paper
-    assert "all 10 wins and 3 of the 8 remaining cells" in paper
+    assert "all 10 wins and 1 of the 8 remaining cells" in paper
     routing = data["routing"]["comparisons"]
     assert len(routing) == 3
     assert all(
@@ -110,3 +110,17 @@ def test_paper_h2h_summary_matches_committed_artifact():
         for r in routing
     )
     assert "significantly worse than the cost-only rule under all three profiles" in paper
+
+
+def test_reported_matched_loads_and_budgets_are_exact():
+    data = json.loads(RESULT.read_text())
+    tolerance = 0.5 / 3000.0
+    for arm in data["escalation"]["arms"].values():
+        for cell in arm["profiles"].values():
+            lb = cell["rules"]["lossbench"]["review_load"]
+            assert abs(cell["rules"]["reject"]["review_load"] - lb) <= tolerance
+            assert abs(cell["rules"]["random"]["review_load"] - lb) <= tolerance
+    for row in data["routing"]["rows"]:
+        strong = row["cost_only"]["strong_share"]
+        assert abs(row["loss_aware"]["strong_share"] - strong) <= tolerance
+        assert abs(row["random_floor"]["strong_share"] - strong) <= tolerance

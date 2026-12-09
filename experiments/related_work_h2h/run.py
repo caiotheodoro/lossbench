@@ -19,12 +19,9 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from experiments.h1_control.run import _fit_predicted
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.routers import (
     cost_only_route,
-    loss_aware_route,
-    random_route,
     threshold_for_share,
 )
 from lossbench.costs.registry import load_cost_profile
@@ -48,7 +45,7 @@ RUN = ROOT / "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
 OUT = ROOT / "experiments/related_work_h2h/results"
 SEED = 20261209
 N_FOLDS = 5
-CRC_ALPHA_MULTIPLIERS = (0.5, 1.0, 2.0, 5.0, 10.0)
+CRC_ALPHA_MULTIPLIERS = (0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0)
 PROFILE_IDS = ("reconciliation", "principal_risk", "usd_back_office_v1")
 
 
@@ -215,6 +212,41 @@ def crossfit_risk(records: list[dict[str, Any]], seed: int = SEED) -> dict[str, 
     return {"p_error": out, "folds": folds}
 
 
+def fit_predicted_guard(
+    probabilities,
+    errors,
+    true_severities,
+    predicted_severities,
+    profile: CostProfile,
+    grid: int = 40,
+) -> dict:
+    """Predicted-band threshold fit for the guarded LossBench rule.
+
+    The frozen classifier control's `_fit_predicted` handles the split between
+    predicted severity (decision input) and true severity (realised cost), but
+    it calls `should_escalate` without the expected-loss guard. Issue #52
+    requires the guarded rule, so this local adaptation walks the same grid
+    while calling the shared escalation predicate with
+    `expected_loss_guard=True`. The frozen control file is not edited.
+    """
+    best = None
+    for step in range(grid + 1):
+        tau = step / grid
+        total = 0.0
+        for p, err, true_sev, pred_sev in zip(
+            probabilities, errors, true_severities, predicted_severities, strict=True
+        ):
+            if should_escalate(
+                p, pred_sev, tau, profile, expected_loss_guard=True
+            ):
+                total += profile.escalate_cost
+            elif err:
+                total += profile.cost(true_sev)
+        if best is None or total < best[0]:
+            best = (total, tau)
+    return {"best_cost": best[0], "best_threshold": best[1]}
+
+
 def matched_threshold(p_error, target_load: float) -> float:
     """Smallest t whose escalation share is <= target_load (reject option)."""
     qs = np.sort(np.asarray(p_error, dtype=float))[::-1]
@@ -267,21 +299,18 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                 test = fold["test"]
                 p_train = fold["p_train"]
                 p_test = fold["p_test"]
-                # fit_escalation_threshold prices decision severity and
-                # realised severity as one list. The frozen control's
-                # _fit_predicted helper is the exact predicted-band variant:
-                # the policy sees the predicted band while realised cost uses
-                # the task's true band.
-                oof = [
-                    (
-                        float(p_train[j]),
-                        bool(errors[train[j]]),
-                        true_sev[train[j]],
-                        pred_sev[train[j]],
-                    )
-                    for j in range(len(train))
-                ]
-                fit = _fit_predicted(oof, profile, grid=40)
+                # The policy sees only the predicted band; labelled training
+                # outcomes still price realised cost on the true band. See
+                # fit_predicted_guard for why the frozen control helper cannot
+                # be reused unchanged for the guarded rule.
+                fit = fit_predicted_guard(
+                    p_train,
+                    errors[train],
+                    [true_sev[i] for i in train],
+                    [pred_sev[i] for i in train],
+                    profile,
+                    grid=40,
+                )
                 tau = float(fit["best_threshold"])
                 lb_train = np.asarray(
                     [
@@ -297,15 +326,29 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                     dtype=bool,
                 )
                 target_load = float(lb_train.mean())
-                reject_t = matched_threshold(p_train, target_load)
+                lb_test = []
                 for pos, idx in enumerate(test):
                     p = float(p_test[pos])
                     sev = pred_sev[idx]
-                    decisions["lossbench"][int(idx)] = should_escalate(
+                    lb = should_escalate(
                         p, sev, tau, profile, expected_loss_guard=True
                     )
-                    decisions["reject"][int(idx)] = p >= reject_t
-                    decisions["random"][int(idx)] = bool(rng.random() < target_load)
+                    decisions["lossbench"][int(idx)] = lb
+                    lb_test.append(lb)
+                # The verdict comparator is the reject rule at the same
+                # realised review load on this held-out fold: the top-k
+                # decision-time error probabilities, where k is the number
+                # LossBench escalates. Ties are broken by stable numpy order;
+                # no gold outcome enters the ordering. This is stronger and
+                # more exact than carrying a train quantile across a fold.
+                k_review = int(sum(lb_test))
+                order = np.argsort(-p_test, kind="stable")
+                for rank, pos in enumerate(order):
+                    decisions["reject"][int(test[pos])] = rank < k_review
+                if k_review:
+                    chosen = rng.choice(len(test), size=k_review, replace=False)
+                    for pos in chosen:
+                        decisions["random"][int(test[pos])] = True
                 lambdas = np.linspace(0.0, 1.0, 101)
                 true_cost_train = np.asarray(
                     [profile.cost(true_sev[i]) for i in train], dtype=float
@@ -334,7 +377,7 @@ def evaluate_escalation(w1: dict[str, Any]) -> dict[str, Any]:
                         "fold": int(fold["fold"]),
                         "threshold": tau,
                         "target_train_review_load": target_load,
-                        "reject_threshold": reject_t,
+                        "matched_review_k_test": k_review,
                     }
                 )
             rule_rows: dict[str, Any] = {}
@@ -521,25 +564,31 @@ def evaluate_routing(w1: dict[str, Any], risks: dict[str, Any]) -> dict[str, Any
     raw = []
     for profile_id, profile in profiles.items():
         loss_decisions = np.zeros(n, dtype=bool)
+        random_decisions = np.zeros(n, dtype=bool)
+        rng = np.random.default_rng(SEED)
         for fold in folds:
-            train, test = fold["train"], fold["test"]
-            gaps_train = []
-            for i in train:
-                ps = (
-                    risks[strong]["p_error"][i]
-                    * profile.cost(w1["arms"][strong][i]["pred_severity"])
-                )
-                pw = risks[weak]["p_error"][i] * profile.cost(w1["arms"][weak][i]["pred_severity"])
-                gaps_train.append(ps - pw)
-            threshold = threshold_for_share([-g for g in gaps_train], strong_share)
+            test = fold["test"]
+            # Enforce the same strong-call count as the cost-only rule on
+            # each held-out fold. This is a budget constraint over
+            # decision-time scores, not label access; it is what makes the
+            # comparison exactly fixed-budget rather than approximately so.
+            k_strong = int(cost_decisions[test].sum())
+            gaps_test = []
             for i in test:
                 ps = (
                     risks[strong]["p_error"][i]
                     * profile.cost(w1["arms"][strong][i]["pred_severity"])
                 )
                 pw = risks[weak]["p_error"][i] * profile.cost(w1["arms"][weak][i]["pred_severity"])
-                loss_decisions[i] = loss_aware_route([ps - pw], [-threshold])[0]
-        random_decisions = random_route(n, strong_share, SEED)
+                gaps_test.append(ps - pw)
+            # strong-minus-weak loss: lowest (most negative) gaps favor strong.
+            order = np.argsort(np.asarray(gaps_test), kind="stable")
+            for rank, pos in enumerate(order):
+                loss_decisions[int(test[pos])] = rank < k_strong
+            if k_strong:
+                chosen = rng.choice(len(test), size=k_strong, replace=False)
+                for pos in chosen:
+                    random_decisions[int(test[pos])] = True
 
         def realise(decisions, profile=profile):
             chosen_error = np.where(decisions, errors[strong], errors[weak])

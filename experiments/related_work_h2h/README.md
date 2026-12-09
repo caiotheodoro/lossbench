@@ -9,10 +9,13 @@ public; it is not H1 evidence and not a new model measurement.
 
 - **LossBench rule:** `lossbench.policy.escalation.should_escalate` with
   `expected_loss_guard=True`; threshold fitted on training folds only by
-  `fit_escalation_threshold`.
+  `fit_predicted_guard`, the local predicted-band adaptation documented in
+  `run.py`. The frozen control helper cannot be reused unchanged because it
+  fits the unguarded predicate.
 - **Chow-style cost-blind reject option:** escalate when cross-fitted
-  P(error) clears a threshold calibrated on training folds to the LossBench
-  rule's training review load. Only the bibliographic record for Chow 1970
+  P(error) is in the top k on each held-out fold, where k is the number of
+  cases the LossBench rule escalates there. This is a matched realised-review-
+  budget reject rule; the ordering uses only decision-time probabilities. Only the bibliographic record for Chow 1970
   was opened (DOI 10.1109/TIT.1970.1054406); the operational rule is the
   form stated in the paper draft. No code is copied.
 - **Conformal risk control:** `get_lhat` copied with provenance header from
@@ -22,13 +25,17 @@ public; it is not H1 evidence and not a new model measurement.
   least escalation/higher error loss. The controlled CRC loss is the monotone
   error-loss component; review cost is deliberately outside lambda selection
   and is priced by the common scorer afterwards. Alpha is swept as multiples
-  of the profile's review cost; the matched point is the frontier point
-  nearest the LossBench review load.
+  of the profile's review cost (0.5, 1, 2, 5, 10, 25, 50 and 100), wide
+  enough to cross finite-sample B/(n+1) conservatism in high-critical-cost
+  profiles; the matched point is the frontier point nearest the LossBench
+  review load.
 - **RouteLLM-style cost-only router:** decision form only. RouteLLM commit
   `0b64fdafe049e596a3f5657c219329f24af24198`, Apache-2.0 license verified.
   No checkpoint or hosted embedding/API path is used. The calibrated default
-  is the natural error-probability-difference threshold 0.5; the strong-arm share it
-  induces on training folds is the budget `b` reported in the result.
+  is the error-probability-difference threshold 0.5; the strong-arm share
+  it induces on training folds is the budget `b` reported in the result. The
+  loss-aware and random routers are held to the cost-only router's exact
+  held-out strong-call count per fold.
 - **Floors:** never escalate, always escalate, deterministic random review
   or routing at the matched share.
 
@@ -41,6 +48,14 @@ the arm having no valid predicted class; their predicted band is CRITICAL,
 the conservative unknown-action band. This handling was fixed here before
 the result generator was run. A gold-severity variant is reported only as a
 labelled leak sensitivity, never as the headline.
+
+## Matched-load and budget exactness
+
+Review load and strong-arm budget are exact up to integer k. k is computed
+from decision-time escalation/routing choices on each held-out fold, never
+from gold outcomes. Risk models and the LossBench threshold are fitted on
+training folds; the comparator's top-k operation is budget enforcement, not
+label fitting. Random comparators choose exactly k deterministic seeded rows.
 
 ## Workloads
 
