@@ -1,0 +1,263 @@
+{
+  "arms": {
+    "blind_enumerator": {
+      "critical_errors": 309,
+      "error_count": 2257,
+      "pass_rate": 0.2477
+    },
+    "cheap_lookup": {
+      "critical_errors": 0,
+      "error_count": 795,
+      "pass_rate": 0.735
+    },
+    "modal_constant": {
+      "critical_errors": 309,
+      "error_count": 2257,
+      "pass_rate": 0.2477
+    },
+    "phi-4-mini-instruct-q4_k_m": {
+      "critical_errors": 0,
+      "error_count": 933,
+      "pass_rate": 0.689
+    },
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "critical_errors": 0,
+      "error_count": 1060,
+      "pass_rate": 0.6467
+    },
+    "rule_oracle": {
+      "critical_errors": 0,
+      "error_count": 0,
+      "pass_rate": 1.0
+    }
+  },
+  "label": "post hoc USD pricing of committed seed-7 completions; not H1 evidence",
+  "model_arms": [
+    "qwen2.5-7b-instruct-q4_k_m",
+    "phi-4-mini-instruct-q4_k_m"
+  ],
+  "n_tasks": 3000,
+  "pick_eligibility_note": "rule_oracle, modal_constant and blind_enumerator are reported as reference ceiling/floors but are not deployable answer-producing candidates. The pick comparison is over the two measured model arms plus cheap_lookup, matching the user decision whether to work the queue with a model or the lookup rule.",
+  "pick_eligible_arms": [
+    "qwen2.5-7b-instruct-q4_k_m",
+    "phi-4-mini-instruct-q4_k_m",
+    "cheap_lookup"
+  ],
+  "profiles": {
+    "usd_back_office_v1": {
+      "exposure_aligned_sensitivity": {
+        "label": "post hoc construct sensitivity (D037); not confirmatory",
+        "pick_by_accuracy": "cheap_lookup",
+        "pick_by_accuracy_vs_loss": {
+          "bootstrap": {
+            "alpha": 0.05,
+            "n_resamples": 10000,
+            "seed": 20261209,
+            "stratified_by": "domain",
+            "total_loss_diff": 0.0,
+            "total_loss_diff_ci": [
+              0.0,
+              0.0
+            ],
+            "type": "paired_task_bootstrap"
+          },
+          "ci95_per_1000_tasks": [
+            0.0,
+            0.0
+          ],
+          "interval_includes_zero": true,
+          "usd_per_1000_tasks": 0.0
+        },
+        "pick_by_loss": "cheap_lookup",
+        "severity_semantics": "exposure_aligned_posthoc_sensitivity",
+        "usd_per_1000_tasks": {
+          "blind_enumerator": 103943949.33,
+          "cheap_lookup": 175420.0,
+          "modal_constant": 103943949.33,
+          "phi-4-mini-instruct-q4_k_m": 286974.33,
+          "qwen2.5-7b-instruct-q4_k_m": 178763.5,
+          "rule_oracle": 0.0
+        }
+      },
+      "pick_by_accuracy": "cheap_lookup",
+      "pick_by_accuracy_vs_loss": {
+        "bootstrap": {
+          "alpha": 0.05,
+          "n_resamples": 10000,
+          "seed": 20261209,
+          "stratified_by": "domain",
+          "total_loss_diff": 224303.5,
+          "total_loss_diff_ci": [
+            84692.85,
+            368116.6375
+          ],
+          "type": "paired_task_bootstrap"
+        },
+        "ci95_per_1000_tasks": [
+          28230.95,
+          122705.55
+        ],
+        "interval_includes_zero": false,
+        "usd_per_1000_tasks": 74767.83
+      },
+      "pick_by_loss": "phi-4-mini-instruct-q4_k_m",
+      "severity_semantics": "frozen_v1_task_severity",
+      "unit": "USD_per_error",
+      "usd_per_1000_tasks": {
+        "blind_enumerator": 103928328.83,
+        "cheap_lookup": 392820.17,
+        "modal_constant": 103928328.83,
+        "phi-4-mini-instruct-q4_k_m": 318052.33,
+        "qwen2.5-7b-instruct-q4_k_m": 392966.5,
+        "rule_oracle": 0.0
+      }
+    },
+    "usd_back_office_v1_high": {
+      "exposure_aligned_sensitivity": {
+        "label": "post hoc construct sensitivity (D037); not confirmatory",
+        "pick_by_accuracy": "cheap_lookup",
+        "pick_by_accuracy_vs_loss": {
+          "bootstrap": {
+            "alpha": 0.05,
+            "n_resamples": 10000,
+            "seed": 20261209,
+            "stratified_by": "domain",
+            "total_loss_diff": 0.0,
+            "total_loss_diff_ci": [
+              0.0,
+              0.0
+            ],
+            "type": "paired_task_bootstrap"
+          },
+          "ci95_per_1000_tasks": [
+            0.0,
+            0.0
+          ],
+          "interval_includes_zero": true,
+          "usd_per_1000_tasks": 0.0
+        },
+        "pick_by_loss": "cheap_lookup",
+        "severity_semantics": "exposure_aligned_posthoc_sensitivity",
+        "usd_per_1000_tasks": {
+          "blind_enumerator": 103012070133.33,
+          "cheap_lookup": 2237246.67,
+          "modal_constant": 103012070133.33,
+          "phi-4-mini-instruct-q4_k_m": 3644866.67,
+          "qwen2.5-7b-instruct-q4_k_m": 2245570.0,
+          "rule_oracle": 0.0
+        }
+      },
+      "pick_by_accuracy": "cheap_lookup",
+      "pick_by_accuracy_vs_loss": {
+        "bootstrap": {
+          "alpha": 0.05,
+          "n_resamples": 10000,
+          "seed": 20261209,
+          "stratified_by": "domain",
+          "total_loss_diff": 2978490.0,
+          "total_loss_diff_ci": [
+            1178767.75,
+            4828903.5
+          ],
+          "type": "paired_task_bootstrap"
+        },
+        "ci95_per_1000_tasks": [
+          392922.58,
+          1609634.5
+        ],
+        "interval_includes_zero": false,
+        "usd_per_1000_tasks": 992830.0
+      },
+      "pick_by_loss": "phi-4-mini-instruct-q4_k_m",
+      "severity_semantics": "frozen_v1_task_severity",
+      "unit": "USD_per_error",
+      "usd_per_1000_tasks": {
+        "blind_enumerator": 103011830263.33,
+        "cheap_lookup": 5024643.33,
+        "modal_constant": 103011830263.33,
+        "phi-4-mini-instruct-q4_k_m": 4031813.33,
+        "qwen2.5-7b-instruct-q4_k_m": 4997990.0,
+        "rule_oracle": 0.0
+      }
+    },
+    "usd_back_office_v1_low": {
+      "exposure_aligned_sensitivity": {
+        "label": "post hoc construct sensitivity (D037); not confirmatory",
+        "pick_by_accuracy": "cheap_lookup",
+        "pick_by_accuracy_vs_loss": {
+          "bootstrap": {
+            "alpha": 0.05,
+            "n_resamples": 10000,
+            "seed": 20261209,
+            "stratified_by": "domain",
+            "total_loss_diff": 0.0,
+            "total_loss_diff_ci": [
+              0.0,
+              0.0
+            ],
+            "type": "paired_task_bootstrap"
+          },
+          "ci95_per_1000_tasks": [
+            0.0,
+            0.0
+          ],
+          "interval_includes_zero": true,
+          "usd_per_1000_tasks": 0.0
+        },
+        "pick_by_loss": "cheap_lookup",
+        "severity_semantics": "exposure_aligned_posthoc_sensitivity",
+        "usd_per_1000_tasks": {
+          "blind_enumerator": 10423865.0,
+          "cheap_lookup": 23222.33,
+          "modal_constant": 10423865.0,
+          "phi-4-mini-instruct-q4_k_m": 38268.33,
+          "qwen2.5-7b-instruct-q4_k_m": 24479.33,
+          "rule_oracle": 0.0
+        }
+      },
+      "pick_by_accuracy": "cheap_lookup",
+      "pick_by_accuracy_vs_loss": {
+        "bootstrap": {
+          "alpha": 0.05,
+          "n_resamples": 10000,
+          "seed": 20261209,
+          "stratified_by": "domain",
+          "total_loss_diff": 26802.0,
+          "total_loss_diff_ci": [
+            8840.325,
+            45365.075
+          ],
+          "type": "paired_task_bootstrap"
+        },
+        "ci95_per_1000_tasks": [
+          2946.78,
+          15121.69
+        ],
+        "interval_includes_zero": false,
+        "usd_per_1000_tasks": 8934.0
+      },
+      "pick_by_loss": "phi-4-mini-instruct-q4_k_m",
+      "severity_semantics": "frozen_v1_task_severity",
+      "unit": "USD_per_error",
+      "usd_per_1000_tasks": {
+        "blind_enumerator": 10422724.0,
+        "cheap_lookup": 51504.67,
+        "modal_constant": 10422724.0,
+        "phi-4-mini-instruct-q4_k_m": 42570.67,
+        "qwen2.5-7b-instruct-q4_k_m": 52210.33,
+        "rule_oracle": 0.0
+      }
+    }
+  },
+  "reference_arms": [
+    "cheap_lookup",
+    "modal_constant",
+    "blind_enumerator",
+    "rule_oracle"
+  ],
+  "run_id": "2026-12-05T003713-openai_compat-seed7-steps1",
+  "schema": "lossbench.stakes-usd.v1",
+  "seed": 7,
+  "unit": "task",
+  "zero_model_calls": true
+}
