@@ -23,7 +23,7 @@
             "review_load": 0.6306666666666667
           }
         ],
-        "p_error_distinct": 683,
+        "p_error_distinct": 649,
         "profiles": {
           "principal_risk": {
             "crc_frontier": {
@@ -1069,7 +1069,7 @@
             "review_load": 0.5936666666666667
           }
         ],
-        "p_error_distinct": 1094,
+        "p_error_distinct": 1050,
         "profiles": {
           "principal_risk": {
             "crc_frontier": {
@@ -2647,6 +2647,13 @@
     ]
   },
   "label": "post hoc offline demonstration on recorded completions; not H1 evidence",
+  "numerical_portability": {
+    "canonical_boundary": "binary risk probabilities are rounded onto a fixed millionths grid immediately after sklearn predict_proba/cross_val_predict output and before every downstream threshold, ranking, routing or serialization decision",
+    "guard": 1e-12,
+    "guard_meaning": "regeneration fails closed when a probability is this close to a rounding boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable",
+    "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+    "scale": 1000000
+  },
   "profiles": [
     "reconciliation",
     "principal_risk",

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import warnings
+from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,95 @@ SEED = 20261209
 N_FOLDS = 5
 CRC_ALPHA_MULTIPLIERS = (0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0)
 PROFILE_IDS = ("reconciliation", "principal_risk", "usd_back_office_v1")
+# Continuously trained sklearn probabilities that decide this non-frozen
+# demonstration artifact are put on an explicit canonical numerical boundary before
+# any threshold, ranking, routing or serialization decision. Binary risk
+# probabilities use a fixed millionths grid. The guard is deliberately small compared
+# with that grid: it rejects an output lying within 1e-12 of a rounding boundary
+# rather than letting platform libm/floating-point noise choose the cell. It is an
+# explicit portability boundary, not a claim that liblinear itself is bit-for-bit
+# portable.
+RISK_PROBABILITY_SCALE = 1_000_000
+RISK_PROBABILITY_GUARD = 1e-12
+CLASS_PROBABILITY_TIE_TOLERANCE = 1e-12
+
+
+class NumericalPortabilityError(RuntimeError):
+    """A model probability is too close to the canonical rounding boundary."""
+
+
+def canonical_probability(
+    value: float,
+    *,
+    scale: int = RISK_PROBABILITY_SCALE,
+    allow_exact_half: bool = False,
+) -> float:
+    """Round a probability exactly onto the canonical ``1 / scale`` grid.
+
+    ``Decimal.from_float`` starts from the exact binary value produced by the model,
+    so the rounding rule is platform-independent once a probability is outside the
+    fail-closed guard band. Exact halves are rejected unless the caller explicitly
+    opts into the fixed half-even rule for exact rational outputs. The returned float
+    is the nearest binary representation of the same grid value on every supported
+    IEEE-754 platform.
+    """
+    x = float(value)
+    if not np.isfinite(x):
+        raise NumericalPortabilityError(f"non-finite probability: {x!r}")
+    if x < -RISK_PROBABILITY_GUARD or x > 1.0 + RISK_PROBABILITY_GUARD:
+        raise NumericalPortabilityError(f"probability outside [0, 1]: {x!r}")
+    x = min(1.0, max(0.0, x))
+    scale_decimal = Decimal(scale)
+    scaled = Decimal.from_float(x) * scale_decimal
+    floor = int(scaled.to_integral_value(rounding=ROUND_FLOOR))
+    fraction = scaled - Decimal(floor)
+    boundary_margin = abs(fraction - Decimal("0.5")) / scale_decimal
+    exact_half = boundary_margin == 0
+    if exact_half and not allow_exact_half:
+        raise NumericalPortabilityError(
+            "probability is exactly on the canonical rounding boundary "
+            f"for portable regeneration: value={x!r}, scale={scale}"
+        )
+    if not exact_half and boundary_margin < Decimal(str(RISK_PROBABILITY_GUARD)):
+        raise NumericalPortabilityError(
+            "probability is too close to the canonical rounding boundary "
+            f"for portable regeneration: value={x!r}, scale={scale}, "
+            f"margin={float(boundary_margin)!r}"
+        )
+    if exact_half:
+        integer = int(scaled.to_integral_value(rounding=ROUND_HALF_EVEN))
+    else:
+        integer = floor + int(fraction >= Decimal("0.5"))
+    integer = min(scale, max(0, integer))
+    return integer / scale
+
+
+def canonical_top_index(
+    probabilities, *, tolerance: float = CLASS_PROBABILITY_TIE_TOLERANCE
+) -> int:
+    """First class within the deterministic tie band of the top probability.
+
+    Exact and near-exact ties are decision-time numerical ties, not information
+    worth assigning to platform noise. Class-index order is fixed by the fitted
+    sklearn classes array, so choosing the first member of the band is portable
+    and does not inspect outcomes.
+    """
+    arr = np.asarray(probabilities, dtype=float)
+    if arr.ndim != 1 or len(arr) == 0 or not np.all(np.isfinite(arr)):
+        raise NumericalPortabilityError(
+            "class probability vector must be finite and one-dimensional"
+        )
+    top = float(np.max(arr))
+    winners = np.flatnonzero((top - arr) <= tolerance)
+    return int(winners[0])
+
+
+def canonical_probabilities(values) -> np.ndarray:
+    """Vector form of the portability boundary immediately after model output."""
+    arr = np.asarray(values, dtype=float)
+    flat = arr.reshape(-1)
+    out = np.asarray([canonical_probability(float(v)) for v in flat], dtype=float)
+    return out.reshape(arr.shape)
 
 
 def _jsonable(value):
@@ -179,16 +269,21 @@ def load_w2() -> dict[str, Any]:
             classes = list(fitted.classes_)
             for pos, i in enumerate(rows):
                 proba = probas[pos]
-                top = int(np.argmax(proba))
+                # Canonicalize the trained classifier output before either the
+                # predicted class or its confidence can affect a downstream
+                # decision. The tie rule only acts within numerical noise; the
+                # confidence grid is the pre-existing six-decimal contract.
+                top = canonical_top_index(proba)
                 label = classes[top]
+                confidence = canonical_probability(float(proba[top]), allow_exact_half=True)
                 answer = json.loads(label)
-                answer["confidence"] = round(float(proba[top]), 6)
+                answer["confidence"] = confidence
                 records[i] = {
                     "task": tasks[i],
                     "error": bool(label != _label(tasks[i].gold)),
                     "parsed": answer,
                     "pred_severity": class_severity[d][label],
-                    "confidence": round(float(proba[top]), 6),
+                    "confidence": confidence,
                     "prompt_tokens": 0.0,
                     "completion_tokens": 0.0,
                 }
@@ -230,8 +325,9 @@ def _fit_predict(train_x, train_y, test_x, seed: int):
     """Inner out-of-fold training probabilities and held-out probabilities."""
     train_y = np.asarray(train_y, dtype=bool)
     if len(set(train_y.tolist())) < 2:
-        inner = np.full(len(train_y), float(train_y.mean()))
-        test = np.full(len(test_x), float(train_y.mean()))
+        constant = canonical_probability(float(train_y.mean()))
+        inner = np.full(len(train_y), constant)
+        test = np.full(len(test_x), constant)
         return inner, test
     counts = np.bincount(train_y.astype(int))
     cv = min(3, int(counts.min()))
@@ -243,16 +339,18 @@ def _fit_predict(train_x, train_y, test_x, seed: int):
             cv=StratifiedKFold(cv, shuffle=True, random_state=seed),
             method="predict_proba",
         )
-        inner = inner_proba[:, list(inner_proba.shape).pop() - 1]
         # cross_val_predict classes are [False, True] in sorted order for bool labels.
-        inner = inner_proba[:, 1]
+        # Canonicalize before any downstream threshold, ranking or serialization use.
+        inner = canonical_probabilities(inner_proba[:, 1])
     else:
-        inner = np.full(len(train_y), float(train_y.mean()))
+        constant = canonical_probability(float(train_y.mean()))
+        inner = np.full(len(train_y), constant)
     model = _pipeline().fit(train_x, train_y)
     proba = model.predict_proba(test_x)
     classes = list(model.steps[-1][1].classes_)
     positive = classes.index(True) if True in classes else len(classes) - 1
-    return np.asarray(inner, dtype=float), np.asarray(proba[:, positive], dtype=float)
+    test = canonical_probabilities(proba[:, positive])
+    return np.asarray(inner, dtype=float), np.asarray(test, dtype=float)
 
 
 def crossfit_risk(records: list[dict[str, Any]], seed: int = SEED) -> dict[str, Any]:
@@ -878,6 +976,20 @@ def build_results() -> dict[str, Any]:
             "predicted severity, stated confidence, prompt/completion tokens; inner training-fold "
             "probabilities fit thresholds/CRC, outer probabilities price held-out folds"
         ),
+        "numerical_portability": {
+            "canonical_boundary": (
+                "binary risk probabilities are rounded onto a fixed millionths grid "
+                "immediately after sklearn predict_proba/cross_val_predict output and "
+                "before every downstream threshold, ranking, routing or serialization decision"
+            ),
+            "scale": RISK_PROBABILITY_SCALE,
+            "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+            "guard": RISK_PROBABILITY_GUARD,
+            "guard_meaning": (
+                "regeneration fails closed when a probability is this close to a rounding "
+                "boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable"
+            ),
+        },
         "severity_seen_by_policy": "predicted band (malformed/missing prediction -> CRITICAL)",
         "profiles": list(PROFILE_IDS),
         "escalation": escalation,
@@ -909,9 +1021,29 @@ def build_results() -> dict[str, Any]:
         ),
         "seed": SEED,
         "risk_model": (
-            "same 5-fold stratified-by-domain logistic regression protocol as W1; "
+            "same 5-fold stratified-by-domain logistic regression protocol as W1, "
+            "with the same canonical millionths-grid probability boundary; "
             "stated confidence is the classifier's top class probability"
         ),
+        "numerical_portability": {
+            "canonical_boundary": (
+                "binary risk probabilities are rounded onto a fixed millionths grid "
+                "immediately after sklearn predict_proba/cross_val_predict output and "
+                "before every downstream threshold, ranking, routing or serialization decision"
+            ),
+            "scale": RISK_PROBABILITY_SCALE,
+            "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+            "guard": RISK_PROBABILITY_GUARD,
+            "guard_meaning": (
+                "regeneration fails closed when a probability is this close to a rounding "
+                "boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable"
+            ),
+            "classifier_output_boundary": (
+                "W2 classifier labels use the first class within a 1e-12 top-probability "
+                "tie band; their confidence is canonicalized on the same millionths grid, "
+                "with exact halves resolved half-even because they can be exact rational ratios"
+            ),
+        },
         "severity_seen_by_policy": (
             "train-seed band of the arm's predicted class (the frozen control's "
             "decision-time severity); realised loss always uses the task's true band"

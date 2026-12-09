@@ -83,6 +83,30 @@ a head-to-head comparison surface. For W2 the severity band the policy sees
 is the train-seed band of the arm's predicted class, exactly as the frozen
 control defines decision-time severity.
 
+## Numerical portability boundary
+
+The artifact does **not** claim that sklearn/liblinear training is bit-for-bit
+portable across operating systems, CPU libraries, or floating-point
+implementations. The exactness boundary is explicit instead: every binary
+P(error) returned by `predict_proba` or `cross_val_predict` is converted from
+its exact binary floating-point value through `Decimal` and rounded onto a
+fixed millionths grid before any escalation threshold, ranking, CRC lambda,
+routing decision, or JSON serialization can consume it. W2 classifier
+confidences are put on the same grid, and class ties inside a 1e-12 top-probability
+band are resolved by fixed class order rather than platform noise. Exact
+half-grid risk outputs, non-finite probabilities, and outputs within 1e-12 of
+a rounding boundary fail closed with `NumericalPortabilityError`; the runner
+must not emit whichever bytes a platform happened to produce.
+
+This is not hard-coding: every run refits the sklearn pipelines and recomputes
+the comparison. It is also not a proof that every possible platform computes
+the same pre-quantization value. It is the portability contract for the
+supported Ubuntu/macOS CI environment: platform noise below the guard is
+absorbed at the canonical boundary, and a value falling inside the guard fails
+loudly. The guard cannot prove an upper bound on sklearn platform noise; byte
+exactness therefore remains a CI-enforced supported-platform contract rather
+than a mathematical claim about liblinear itself.
+
 ## Regeneration
 
 ```bash

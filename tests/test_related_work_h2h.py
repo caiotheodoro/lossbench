@@ -12,7 +12,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from experiments.related_work_h2h.crc import get_lhat
 from experiments.related_work_h2h.run import (
+    RISK_PROBABILITY_GUARD,
+    RISK_PROBABILITY_SCALE,
+    NumericalPortabilityError,
+    _fit_predict,
     apply_lossbench_rule_to_records,
+    canonical_probabilities,
+    canonical_probability,
+    canonical_top_index,
     matched_threshold,
     policy_losses,
     routing_fold_score_arrays,
@@ -24,6 +31,50 @@ from lossbench.schema import Severity
 
 REPO = Path(__file__).resolve().parents[1]
 RESULT = REPO / "experiments/related_work_h2h/results/h2h_seed7_llm.json"
+
+
+def test_canonical_probability_grid_is_exact_and_fail_closed():
+    assert canonical_probability(0.1234564) == 0.123456
+    assert canonical_probability(0.1234566) == 0.123457
+    assert canonical_probability(0.0) == 0.0
+    assert canonical_probability(1.0) == 1.0
+    # Exactly halfway between grid points is not a platform coin flip.
+    try:
+        canonical_probability(0.25, scale=10)
+    except NumericalPortabilityError:
+        pass
+    else:
+        raise AssertionError("exact half-way probability must fail closed")
+    try:
+        canonical_probability(float("nan"))
+    except NumericalPortabilityError:
+        pass
+    else:
+        raise AssertionError("non-finite probability must fail closed")
+    # Callers whose exact rational outputs can land exactly on a half-grid
+    # point must opt into the fixed half-even rule rather than platform noise.
+    assert canonical_probability(0.25, scale=10, allow_exact_half=True) == 0.2
+    assert canonical_top_index(np.array([0.5, 0.5, 0.0])) == 0
+    assert canonical_top_index(np.array([0.5, 0.5 + 5e-13, 0.0])) == 0
+    assert canonical_top_index(np.array([0.5, 0.5 + 2e-12, 0.0])) == 1
+
+
+def test_fit_predict_crosses_canonical_boundary_before_returning_probabilities():
+    train_x = [
+        {"signal": float(i), "kind": str(i % 2), "tokens": float(10 + i)}
+        for i in range(12)
+    ]
+    train_y = [i % 2 == 0 for i in range(12)]
+    test_x = [{"signal": 2.5, "kind": "0", "tokens": 11.0}]
+    inner, test = _fit_predict(train_x, train_y, test_x, 123)
+    assert len(inner) == len(train_y)
+    assert len(test) == len(test_x)
+    for value in np.concatenate([inner, test]):
+        scaled = float(value) * RISK_PROBABILITY_SCALE
+        assert abs(scaled - round(scaled)) < 1e-6
+    direct = canonical_probabilities(np.array([[0.1234564, 0.1234566]]))
+    assert direct.shape == (1, 2)
+    assert direct.tolist() == [[0.123456, 0.123457]]
 
 
 def test_get_lhat_toy_table():
@@ -247,6 +298,8 @@ def test_paper_cites_committed_h2h():
     assert data["escalation"]["family"]["size"] == 18
     assert len(data["escalation"]["verdicts"]) == 18
     assert data["routing"]["budget_b"] is not None
+    assert data["numerical_portability"]["scale"] == RISK_PROBABILITY_SCALE
+    assert data["numerical_portability"]["guard"] == RISK_PROBABILITY_GUARD
     assert "to be added" not in paper
 
 
@@ -281,6 +334,8 @@ def test_w2_control_is_incomplete_escalation_only_and_not_routed():
     ]
     assert forbidden == []
     assert set(data["escalation"]["arms"]) == {"tfidf_lr", "flat_tree"}
+    assert data["numerical_portability"]["scale"] == RISK_PROBABILITY_SCALE
+    assert "classifier_output_boundary" in data["numerical_portability"]
     assert len(data["escalation"]["verdicts"]) == 18
     # The control family keeps the same escalation comparator structure as W1.
     comparators = {v["comparator"] for v in data["escalation"]["verdicts"]}

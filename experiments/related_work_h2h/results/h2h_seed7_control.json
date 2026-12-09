@@ -23,7 +23,7 @@
             "review_load": 0.38566666666666666
           }
         ],
-        "p_error_distinct": 215,
+        "p_error_distinct": 208,
         "profiles": {
           "principal_risk": {
             "crc_frontier": {
@@ -1072,7 +1072,7 @@
             "review_load": 0.32566666666666666
           }
         ],
-        "p_error_distinct": 2999,
+        "p_error_distinct": 1719,
         "profiles": {
           "principal_risk": {
             "crc_frontier": {
@@ -11086,10 +11086,10 @@
         "crc_point": null,
         "loss_diff_ci": [
           -48.0,
-          47.024999999999636
+          47.0
         ],
         "loss_diff_comparator_minus_lossbench": 0.0,
-        "loss_diff_p": 0.9995000499950005,
+        "loss_diff_p": 1.0,
         "loss_diff_p_holm": 1.0,
         "loss_diff_per_1000": 0.0,
         "lossbench_beats_comparator": false,
@@ -11131,10 +11131,10 @@
         "crc_point": null,
         "loss_diff_ci": [
           -312.0,
-          305.66249999999764
+          305.5
         ],
         "loss_diff_comparator_minus_lossbench": 0.0,
-        "loss_diff_p": 0.9995000499950005,
+        "loss_diff_p": 1.0,
         "loss_diff_p_holm": 1.0,
         "loss_diff_per_1000": 0.0,
         "lossbench_beats_comparator": false,
@@ -11365,10 +11365,10 @@
         "crc_point": null,
         "loss_diff_ci": [
           -48.0,
-          47.024999999999636
+          47.0
         ],
         "loss_diff_comparator_minus_lossbench": 0.0,
-        "loss_diff_p": 0.9995000499950005,
+        "loss_diff_p": 1.0,
         "loss_diff_p_holm": 1.0,
         "loss_diff_per_1000": 0.0,
         "lossbench_beats_comparator": false,
@@ -11410,10 +11410,10 @@
         "crc_point": null,
         "loss_diff_ci": [
           -312.0,
-          305.66249999999764
+          305.5
         ],
         "loss_diff_comparator_minus_lossbench": 0.0,
-        "loss_diff_p": 0.9995000499950005,
+        "loss_diff_p": 1.0,
         "loss_diff_p_holm": 1.0,
         "loss_diff_per_1000": 0.0,
         "lossbench_beats_comparator": false,
@@ -11587,12 +11587,20 @@
     ]
   },
   "label": "CONTROL-ONLY, NON-PROTOCOL, INCOMPLETE escalation artifact on the D003 trained-local classifier arms (tfidf_lr, flat_tree), rebuilt with the frozen helpers in experiments/h1_control/run.py with zero model calls. The arms are scikit-learn classifiers over generator classes: every number here is control-only evidence about the measurement path and escalation comparator behaviour. It is not model evidence, not H1 evidence, and says nothing about language models. No routing surface is run or claimed here: the registered issue protocol scopes routing arms to W1 only, so this artifact is incomplete as a head-to-head comparison surface.",
+  "numerical_portability": {
+    "canonical_boundary": "binary risk probabilities are rounded onto a fixed millionths grid immediately after sklearn predict_proba/cross_val_predict output and before every downstream threshold, ranking, routing or serialization decision",
+    "classifier_output_boundary": "W2 classifier labels use the first class within a 1e-12 top-probability tie band; their confidence is canonicalized on the same millionths grid, with exact halves resolved half-even because they can be exact rational ratios",
+    "guard": 1e-12,
+    "guard_meaning": "regeneration fails closed when a probability is this close to a rounding boundary; sklearn/liblinear training itself is not claimed bit-for-bit portable",
+    "rounding": "nearest grid point, exact Decimal conversion, exact halves rejected",
+    "scale": 1000000
+  },
   "profiles": [
     "reconciliation",
     "principal_risk",
     "usd_back_office_v1"
   ],
-  "risk_model": "same 5-fold stratified-by-domain logistic regression protocol as W1; stated confidence is the classifier's top class probability",
+  "risk_model": "same 5-fold stratified-by-domain logistic regression protocol as W1, with the same canonical millionths-grid probability boundary; stated confidence is the classifier's top class probability",
   "schema": "lossbench.related-work-h2h-control.v1",
   "seed": 20261209,
   "severity_seen_by_policy": "train-seed band of the arm's predicted class (the frozen control's decision-time severity); realised loss always uses the task's true band",
