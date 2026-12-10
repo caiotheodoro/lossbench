@@ -13,9 +13,20 @@ def _write_model_card(
     use_stub: bool,
     seed: int,
     max_steps: int,
+    real_sampling: dict | None = None,
 ) -> None:
     pass_label = "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
     banner = _STUB_CARD_BANNER if use_stub else ""
+    sampling_block = ""
+    if real_sampling is not None:
+        sampling_block = f"""
+Sampling requested: temperature {real_sampling['temperature']},
+max_tokens {real_sampling['max_tokens']}, trial-seed base {real_sampling['seed_base']}
+with trial t requesting base + t
+(recorded seeds {real_sampling['requested_trial_seeds']}). Seed is a request parameter;
+some gateways ignore it, so this is a requested-deterministic configuration, not a
+guarantee of reproducible endpoint output.
+"""
     path.write_text(
         banner
         + f"""# {model_id} — LossBench finance-v1
@@ -31,7 +42,7 @@ def _write_model_card(
 Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
 settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle. Severity costs are
 pluggable inputs; see the severity-cost registry.
-
+{sampling_block}
 Run: `uv run python -m scripts.full_run`
 """
     )
