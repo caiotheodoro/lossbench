@@ -2,6 +2,7 @@ id: usd_back_office_v1
 description: >-
   USD per error, one registry entry per severity band. Order-of-magnitude
   public anchors, not actuarial values; contest them with your own ledger.
+  escalate_cost is c_human, the cost of one human review.
 version: "1.0.0"
 unit: USD_per_error
 band_sources:

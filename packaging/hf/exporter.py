@@ -67,12 +67,17 @@ def build_dataset_card(
         "Coverage of the published leaderboard is disclosed alongside the "
         "results for each revision."
     ),
+    severity_composition_table: str = (
+        "Severity composition was not supplied to this card render; treat the "
+        "composition as unknown rather than inferring it."
+    ),
     license_url: str = "https://creativecommons.org/licenses/by/4.0/",
 ) -> str:
     """Render the dataset card markdown from the bundled template.
 
     Sections: Overview, Tasks, License, Use boundaries, Severity taxonomy,
-    Cost models, Coverage, Contamination policy, Reproducibility, Contact.
+    Severity composition, Cost models, Coverage, Contamination policy,
+    Reproducibility, Contact.
     """
     template = string.Template(_TEMPLATE_PATH.read_text(encoding="utf-8"))
     return template.substitute(
@@ -83,6 +88,7 @@ def build_dataset_card(
         task_count=str(task_count),
         domains=", ".join(domains),
         severity_bullets="\n".join(f"- {band}" for band in severity_taxonomy),
+        severity_composition_table=severity_composition_table,
         cost_model_ids=", ".join(cost_model_ids),
         contamination_policy=contamination_policy,
         reproducibility_notes=reproducibility_notes,

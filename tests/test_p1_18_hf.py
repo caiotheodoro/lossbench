@@ -18,6 +18,7 @@ _CARD_SECTIONS = [
     "License",
     "Use boundaries",
     "Severity taxonomy",
+    "Severity composition",
     "Cost models",
     "Coverage",
     "Contamination policy",

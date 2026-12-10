@@ -1,0 +1,110 @@
+{
+  "critical_caveat": "CRITICAL counts are suite exposure, not evidence that any model erred on a CRITICAL task; outcome exercise must be read from each run artifact. For the committed seed-7 real-run replay, the cost/risk artifact reports zero CRITICAL errors, so that band is priced-in-theory but unexercised by those outcomes.",
+  "critical_outcome_evidence": {
+    "critical_errors_by_arm": {
+      "phi-4-mini-instruct-q4_k_m": 0,
+      "qwen2.5-7b-instruct-q4_k_m": 0
+    },
+    "evidence_artifact": "derived-artifacts/cost-risk-replay-seed7/cost_risk_replay.json",
+    "source_artifact": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1",
+    "unexercised_by_all_replayed_model_arms": true
+  },
+  "schema": "lossbench.dataset-composition.v1",
+  "severity_order": [
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "splits": [
+    {
+      "n_tasks": 3000,
+      "rows": [
+        {
+          "CRITICAL": 130,
+          "HIGH": 266,
+          "LOW": 246,
+          "MEDIUM": 358,
+          "critical_share": 0.13,
+          "domain": "payment_repair",
+          "total": 1000
+        },
+        {
+          "CRITICAL": 0,
+          "HIGH": 275,
+          "LOW": 548,
+          "MEDIUM": 177,
+          "critical_share": 0.0,
+          "domain": "reconciliation",
+          "total": 1000
+        },
+        {
+          "CRITICAL": 179,
+          "HIGH": 332,
+          "LOW": 153,
+          "MEDIUM": 336,
+          "critical_share": 0.179,
+          "domain": "settlement",
+          "total": 1000
+        }
+      ],
+      "seed": 7,
+      "split": "eval",
+      "task_manifest_sha256": "3b4dd40ae1ec1fe08ebb2758b72ac538e81a028759e9557de15ab212084f4760",
+      "totals": {
+        "CRITICAL": 309,
+        "HIGH": 873,
+        "LOW": 947,
+        "MEDIUM": 871,
+        "critical_share": 0.103,
+        "domain": "ALL",
+        "total": 3000
+      }
+    },
+    {
+      "n_tasks": 1500,
+      "rows": [
+        {
+          "CRITICAL": 60,
+          "HIGH": 115,
+          "LOW": 126,
+          "MEDIUM": 199,
+          "critical_share": 0.12,
+          "domain": "payment_repair",
+          "total": 500
+        },
+        {
+          "CRITICAL": 0,
+          "HIGH": 120,
+          "LOW": 287,
+          "MEDIUM": 93,
+          "critical_share": 0.0,
+          "domain": "reconciliation",
+          "total": 500
+        },
+        {
+          "CRITICAL": 76,
+          "HIGH": 163,
+          "LOW": 81,
+          "MEDIUM": 180,
+          "critical_share": 0.152,
+          "domain": "settlement",
+          "total": 500
+        }
+      ],
+      "seed": 101,
+      "split": "train",
+      "task_manifest_sha256": "cea9d81070277fa1c89c0d80df2b0d60868bb9b75bc9b0a47269e3247f5c30eb",
+      "totals": {
+        "CRITICAL": 136,
+        "HIGH": 398,
+        "LOW": 494,
+        "MEDIUM": 472,
+        "critical_share": 0.09066666666666667,
+        "domain": "ALL",
+        "total": 1500
+      }
+    }
+  ],
+  "status": "generated suite composition; zero inference; suite exposure only"
+}

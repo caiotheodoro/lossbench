@@ -3,6 +3,7 @@ description: >-
   High human-review cost environment (scarce specialists, e.g. compliance
   analysts). Review is expensive, so escalation must be reserved for cases
   where expected avoided loss is genuinely large.
+  escalate_cost is c_human, the cost of one human review; review-cost-semantics-v1 prices a clean reconciliation false-positive review once at c_human rather than LOW.
 version: "0.1.0"
 sources:
   - title: "LexisNexis True Cost of AML Compliance"
