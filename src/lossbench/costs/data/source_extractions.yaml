@@ -1,0 +1,428 @@
+schema_version: "1.0"
+ledger_date: "2026-12-10"
+registry_file: "registry.yaml"
+
+sources:
+  fed_payments_study_2024:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: exact_number_found
+    detail: >-
+      The Federal Reserve topline page was opened and contains the average ACH
+      credit transfer value used by the registry. It does not specify the cost
+      of correcting a misposted item or the registry range endpoints.
+    numeric_observations:
+      - value: 3881.0
+        unit: USD_per_ach_credit_transfer
+        locator: "topline page, ACH credit transfers paragraph"
+        excerpt: >-
+          the average value of ACH credit transfers almost doubled from $2,195
+          to $3,881.
+        note: "Transaction value context, not a measured correction cost."
+  fedwire_about:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: no_exact_number_found
+    detail: >-
+      The Fedwire overview was opened. It supports large-value, time-critical
+      payment context, but no $1M, $5M, or $10M misrouted-wire incident cost
+      and no mid-size transfer value was found on the cited page.
+    context_observations:
+      - "The Fedwire Funds Service is generally used to make large-value, time-critical payments."
+  card_network_fee_schedules:
+    access_status: unreachable
+    access_date: "2026-12-10"
+    extraction_result: no_number_extracted
+    detail: >-
+      The cited chargeback-fee compilation URL returned HTTP 403 Forbidden when
+      checked, so no fee number was extracted. Registry values remain assumptions.
+  lexisnexis_true_cost_fraud:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: no_exact_number_found
+    detail: >-
+      The cited study landing page was opened, but no exact 2.5x, 3.75x, or
+      5.0x total-cost multiplier was found in the accessible page text.
+  fincen_sar_stats:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: no_exact_number_found
+    detail: >-
+      The cited SAR statistics page was opened. Its accessible HTML is a shell
+      for the SAR statistics application and did not expose a numeric penalty
+      or per-incident cost extraction.
+  fincen_enforcement_actions:
+    access_status: unreachable
+    access_date: "2026-12-10"
+    extraction_result: no_number_extracted
+    detail: >-
+      The cited enforcement-actions URL returned HTTP 404 when checked, so no
+      penalty distribution or exact penalty endpoint was extracted.
+  lexisnexis_aml_compliance:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: no_exact_number_found
+    detail: >-
+      The cited AML compliance study landing page was opened, but no exact
+      fully loaded cost of $3.00, $6.50, or $10.00 per false-positive review
+      was found in the accessible page text.
+  coalition_insurance_fraud:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: related_number_found
+    detail: >-
+      The Coalition page was opened and states an aggregate annual insurance
+      fraud amount. It does not provide an incident count or severity
+      distribution from which the registry's per-incident range can be derived.
+    numeric_observations:
+      - value: 308600000000.0
+        unit: USD_per_year_us_aggregate
+        locator: "homepage fraud-facts panel"
+        excerpt: "The Coalition’s study shows that $308.6B is stolen every year"
+        note: "Aggregate annual loss context, not a per-incident cost."
+  caqh_index:
+    access_status: unreachable
+    access_date: "2026-12-10"
+    extraction_result: no_number_extracted
+    detail: >-
+      The cited CAQH Index URL returned HTTP 404 when checked, so no manual or
+      electronic transaction cost was extracted.
+  cms_improper_payment:
+    access_status: unreachable
+    access_date: "2026-12-10"
+    extraction_result: no_number_extracted
+    detail: >-
+      The cited CMS improper-payment statistics URL returned HTTP 404 when
+      checked, so no improper-payment rate, aggregate, or claim-cost number was
+      extracted.
+  bis_fx_settlement:
+    access_status: opened
+    access_date: "2026-12-10"
+    extraction_result: related_number_found
+    detail: >-
+      The BIS page was opened and states aggregate daily OTC FX turnover. It
+      does not provide a failed-settlement incident cost distribution.
+    numeric_observations:
+      - value: 7500000000000.0
+        unit: USD_per_day_global_otc_fx_turnover
+        locator: "highlights, April 2022 triennial survey"
+        excerpt: "Trading in OTC FX markets reached $7.5 trillion per day in April 2022"
+        note: "Aggregate market turnover context, not a per-incident loss."
+
+entries:
+  misposted_ach:
+    cost_low:
+      value: 500.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [fed_payments_study_2024]
+      rationale: >-
+        The source supports the average ACH credit transaction value but does
+        not state a lower endpoint for the cost of correcting a misposted item;
+        this endpoint is an owner order-of-magnitude assumption.
+      assumption: true
+    cost_typical:
+      value: 3881.0
+      support_class: direct_source_field
+      extraction_status: exact_number_found
+      numeric_source_refs: [fed_payments_study_2024]
+      context_source_refs: []
+      rationale: >-
+        The exact value is the published average ACH credit transfer value. It
+        is transaction-value context used as the registry anchor, not a measured
+        correction cost.
+      assumption: false
+    cost_high:
+      value: 50000.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [fed_payments_study_2024]
+      rationale: >-
+        The source does not state an upper endpoint for correction cost or large
+        corporate posting exposure; this endpoint is an owner order-of-magnitude
+        assumption.
+      assumption: true
+  misrouted_wire:
+    cost_low:
+      value: 1000000.0
+      support_class: context_only_analogy
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [fedwire_about]
+      rationale: >-
+        Fedwire is large-value and time-critical context, but the opened source
+        does not contain the $1M lower incident endpoint; the value remains an
+        explicit assumption informed only by context.
+      assumption: true
+    cost_typical:
+      value: 5000000.0
+      support_class: context_only_analogy
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [fedwire_about]
+      rationale: >-
+        The opened Fedwire page does not state a mid-size transfer value or a
+        $5M misrouting incident cost; the registry typical value is not direct
+        numeric support.
+      assumption: true
+    cost_high:
+      value: 10000000.0
+      support_class: context_only_analogy
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [fedwire_about]
+      rationale: >-
+        The opened Fedwire page does not contain the $10M upper incident
+        endpoint; large-value payment context is not numeric extraction.
+      assumption: true
+  chargeback:
+    cost_low:
+      value: 15.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [card_network_fee_schedules]
+      rationale: >-
+        The cited compilation could not be opened, so the lower fee endpoint is
+        an owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+    cost_typical:
+      value: 40.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [card_network_fee_schedules]
+      rationale: >-
+        The cited compilation could not be opened, so the typical fee is an
+        owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+    cost_high:
+      value: 100.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [card_network_fee_schedules]
+      rationale: >-
+        The cited compilation could not be opened, so the upper fee endpoint is
+        an owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+  fraud_multiplier:
+    cost_low:
+      value: 2.5
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_true_cost_fraud]
+      rationale: >-
+        The accessible study landing page did not contain this lower multiplier;
+        it remains an owner order-of-magnitude assumption.
+      assumption: true
+    cost_typical:
+      value: 3.75
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_true_cost_fraud]
+      rationale: >-
+        The accessible study landing page did not contain a 3.75x multiplier;
+        the typical value remains an owner order-of-magnitude assumption.
+      assumption: true
+    cost_high:
+      value: 5.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_true_cost_fraud]
+      rationale: >-
+        The accessible study landing page did not contain this upper multiplier;
+        it remains an owner order-of-magnitude assumption.
+      assumption: true
+  missed_sar:
+    cost_low:
+      value: 1000000.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [fincen_enforcement_actions, fincen_sar_stats]
+      rationale: >-
+        The SAR statistics page exposed no penalty extraction and the enforcement-actions URL could not be opened, so the lower penalty endpoint is an owner order-of-magnitude assumption.
+      assumption: true
+    cost_typical:
+      value: 10000000.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [fincen_enforcement_actions, fincen_sar_stats]
+      rationale: >-
+        The SAR statistics page exposed no penalty extraction and the enforcement-actions URL could not be opened, so the typical penalty anchor is an owner order-of-magnitude assumption.
+      assumption: true
+    cost_high:
+      value: 100000000.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [fincen_enforcement_actions, fincen_sar_stats]
+      rationale: >-
+        The SAR statistics page exposed no penalty extraction and the enforcement-actions URL could not be opened, so the upper penalty endpoint is an owner order-of-magnitude assumption.
+      assumption: true
+  false_positive_review:
+    cost_low:
+      value: 3.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_aml_compliance]
+      rationale: >-
+        The accessible AML study landing page did not state this per-review lower
+        endpoint; it remains an owner order-of-magnitude assumption.
+      assumption: true
+    cost_typical:
+      value: 6.5
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_aml_compliance]
+      rationale: >-
+        The accessible AML study landing page did not state a $6.50 per-review
+        cost; the typical value remains an owner order-of-magnitude assumption.
+      assumption: true
+    cost_high:
+      value: 10.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: exact_number_not_found
+      numeric_source_refs: []
+      context_source_refs: [lexisnexis_aml_compliance]
+      rationale: >-
+        The accessible AML study landing page did not state this per-review upper
+        endpoint; it remains an owner order-of-magnitude assumption.
+      assumption: true
+  insurance_fraud:
+    cost_low:
+      value: 1000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [coalition_insurance_fraud]
+      rationale: >-
+        The source states aggregate annual fraud loss but provides no incident
+        count or severity distribution, so the lower per-incident endpoint is an
+        explicit assumption informed only by aggregate context.
+      assumption: true
+    cost_typical:
+      value: 100000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [coalition_insurance_fraud]
+      rationale: >-
+        Aggregate annual fraud loss cannot be converted into a typical incident
+        cost without an incident count and distribution; this value is an
+        explicit assumption informed only by context.
+      assumption: true
+    cost_high:
+      value: 5000000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [coalition_insurance_fraud]
+      rationale: >-
+        Aggregate annual fraud loss does not yield the upper per-incident tail;
+        this value is an explicit assumption informed only by context.
+      assumption: true
+  prior_auth_manual:
+    cost_low:
+      value: 2.56
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [caqh_index]
+      rationale: >-
+        The cited CAQH URL could not be opened, so the lower transaction-cost
+        endpoint is an owner assumption rather than an extraction.
+      assumption: true
+    cost_typical:
+      value: 12.43
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [caqh_index]
+      rationale: >-
+        The cited CAQH URL could not be opened, so the manual transaction cost
+        used as the typical value is an owner assumption rather than an extraction.
+      assumption: true
+    cost_high:
+      value: 12.43
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [caqh_index]
+      rationale: >-
+        The cited CAQH URL could not be opened, so the upper transaction-cost
+        endpoint is an owner assumption rather than an extraction.
+      assumption: true
+  improper_payment:
+    cost_low:
+      value: 100.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [cms_improper_payment]
+      rationale: >-
+        The cited CMS URL could not be opened, so the lower per-claim endpoint is
+        an owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+    cost_typical:
+      value: 1500.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [cms_improper_payment]
+      rationale: >-
+        The cited CMS URL could not be opened, so the typical per-claim anchor is
+        an owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+    cost_high:
+      value: 10000.0
+      support_class: owner_order_of_magnitude_assumption
+      extraction_status: source_unreachable
+      numeric_source_refs: []
+      context_source_refs: [cms_improper_payment]
+      rationale: >-
+        The cited CMS URL could not be opened, so the upper per-claim endpoint is
+        an owner order-of-magnitude assumption rather than an extraction.
+      assumption: true
+  settlement_failure:
+    cost_low:
+      value: 100000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [bis_fx_settlement]
+      rationale: >-
+        BIS aggregate daily FX turnover is context for large-value settlement,
+        but it is not an incident-cost distribution; the lower endpoint is an
+        explicit assumption informed only by context.
+      assumption: true
+    cost_typical:
+      value: 1000000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [bis_fx_settlement]
+      rationale: >-
+        BIS aggregate daily FX turnover cannot be converted into a typical failed
+        settlement cost without incident data; the value is an explicit
+        assumption informed only by context.
+      assumption: true
+    cost_high:
+      value: 1000000000.0
+      support_class: context_only_analogy
+      extraction_status: related_number_found
+      numeric_source_refs: []
+      context_source_refs: [bis_fx_settlement]
+      rationale: >-
+        BIS aggregate daily FX turnover does not yield the upper failed-settlement
+        tail; the high endpoint is an explicit assumption informed only by context.
+      assumption: true
