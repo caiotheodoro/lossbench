@@ -1768,7 +1768,6 @@ Written after the round-86 issue audit and before any evidentiary use of the new
 **Regression requirement.** `tests/test_metrics.py` pins never-escalate, empty-input, escalate-everything, interior-optimum, zero-cost negative-control, and imperfect-review boundary behavior. `tests/test_cost_risk_replay.py` pins the single `c_human` accessor, false-positive/non-answer distinction, exact artifact claims, byte regeneration, cost-included curve identities, and refusal to impute missing stated risk. `tests/test_dataset_composition.py` pins exact split composition, the CRITICAL caveat, byte regeneration, and dataset-card rendering. `scripts/cost_risk_replay.py --check` and `scripts/dataset_composition.py --check` are the zero-inference reproduction gates.
 
 **Reversal.** None retroactively for frozen or committed measurement artifacts. Any future change to review-cost semantics, deferral edge semantics, coverage-cost accounting, or false-positive pricing requires a new dated decision before affected outcome inspection or evidentiary use. Weakening these gates after observing a failure would be post hoc and is not authorized by this entry.
-||||||| parent of 2e67610 (Add bounded MinHash input near-duplicate contamination audit (#16))
 
 ## D053 (2026-12-10): bounded MinHash input near-duplicate audit; retirement of the inverted contamination alias
 
