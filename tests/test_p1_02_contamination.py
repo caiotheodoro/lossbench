@@ -1,4 +1,6 @@
 from lossbench.contamination import (
+    answer_inclusive_signature,
+    input_signature,
     leak_fraction_detected,
     monitor_report,
     signature_overlap,
@@ -178,6 +180,99 @@ def test_content_signature_ignores_prompt_and_metadata_only():
     assert task_signature(task) != task_signature(reworded)
     other_gold = task.model_copy(update={"gold": {**task.gold, "verdict": "SOMETHING_ELSE"}})
     assert content_signature(task) != content_signature(other_gold)
+
+
+# --- gold-independent input signature ontology ---------------------------
+
+
+def test_input_signature_excludes_gold_and_answer_inclusive_alias_is_compatible():
+    from lossbench.contamination import content_signature
+
+    task = _generated(7, 5)[0]
+    altered = task.model_copy(update={"gold": {**task.gold, "control_mutation": True}})
+    absent_gold = task.model_copy(update={"gold": {}})
+    reworded = task.model_copy(update={"prompt": "different surface wording", "id": "copy"})
+    def add_edge_whitespace(value):
+        if isinstance(value, dict):
+            return {key: add_edge_whitespace(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [add_edge_whitespace(item) for item in value]
+        return f"  {value}\n" if isinstance(value, str) else value
+
+    whitespace_state = add_edge_whitespace(task.initial_state)
+    whitespace_copy = task.model_copy(update={"initial_state": whitespace_state})
+
+    assert whitespace_copy.initial_state != task.initial_state
+    assert input_signature(task) == input_signature(whitespace_copy)
+    assert input_signature(task) == input_signature(altered)
+    assert input_signature(task) == input_signature(absent_gold)
+    assert input_signature(task) == input_signature(reworded)
+    assert input_signature(task) != answer_inclusive_signature(task)
+    assert answer_inclusive_signature(task) == content_signature(task)
+    assert answer_inclusive_signature(task) != answer_inclusive_signature(altered)
+
+
+def _gold_control_report(gold_update) -> dict:
+    train, eval_set = _generated(101), _generated(7)
+    leaked = eval_set[:20]
+    copies = [
+        t.model_copy(update={"id": f"input-copy-{i}", "seed": 910_000 + i, "gold": gold_update(t)})
+        for i, t in enumerate(leaked)
+    ]
+    dirty_train = train + copies
+    # `leaked` names the public eval tasks whose inputs entered training. The
+    # altered/absent-gold copies are the training-side rows; passing those rows
+    # as `leaked` would make exact matching trivially true by construction.
+    return monitor_report(dirty_train, eval_set, leaked)
+
+
+def test_altered_gold_input_copy_negative_control():
+    """An input copied with an altered answer is invisible to exact and
+    answer-inclusive signatures but visible to the input signature. The
+    historical `clean` meaning remains unchanged rather than being rewritten."""
+
+    def alter_value(value):
+        if isinstance(value, bool):
+            return not value
+        if value is None:
+            return "ALTERED_NONE_CONTROL"
+        if isinstance(value, str):
+            return f"ALTERED_{value}_CONTROL"
+        return value
+
+    def altered_gold(task: Task) -> dict:
+        return {key: alter_value(value) for key, value in task.gold.items()}
+
+    report = _gold_control_report(altered_gold)
+    assert report["detection_input"] == 1.0
+    assert report["detection"] == 0.0
+    assert report["detection_exact"] == 0.0
+    assert report["input_overlap"] == 0.20
+    assert report["content_overlap"] == 0.0
+    assert report["input_clean"] == 0.0
+    assert report["clean"] == 1.0  # legacy exact+answer-inclusive meaning only
+
+
+def test_absent_gold_input_copy_negative_control():
+    """An input copied with the answer content absent (an empty gold mapping)
+    is caught by the state/input signature even though no answer key exists to hash."""
+    report = _gold_control_report(lambda task: {})
+    assert report["detection_input"] == 1.0
+    assert report["detection"] == 0.0
+    assert report["detection_exact"] == 0.0
+    assert report["input_overlap"] == 0.20
+    assert report["content_overlap"] == 0.0
+    assert report["input_clean"] == 0.0
+    assert report["clean"] == 1.0
+
+
+def test_answer_inclusive_overlap_implies_input_overlap_on_clean_generated_pair():
+    train, eval_set = _generated(101), _generated(7)
+    report = monitor_report(train, eval_set)
+    assert report["content_overlap"] == report["answer_inclusive_overlap"] == 0.0
+    assert report["input_overlap"] == 0.0
+    assert report["input_clean"] == 1.0
+    assert report["input_overlap"] >= report["content_overlap"]
 
 
 def test_template_twin_rate_is_reported_as_a_number_not_a_verdict():
