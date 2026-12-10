@@ -1,6 +1,8 @@
 """FastAPI application factory for the multitenant decision HTTP service."""
 
-from fastapi import FastAPI, HTTPException, Request
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -8,6 +10,12 @@ from pydantic import BaseModel
 from lossbench.ledger.store import AuditLedger
 from lossbench.policy import PolicyEngine
 from lossbench.schema import DecisionEvent, DecisionRequest, DecisionResponse
+from lossbench.server.auth import (
+    BearerAuthenticationError,
+    ControlPlanePrincipal,
+    TenantAuthenticator,
+    parse_bearer_authorization,
+)
 from lossbench.server.store import TenantConfig, TenantStore
 
 
@@ -16,8 +24,22 @@ class _DecideBody(BaseModel):
     request: DecisionRequest
 
 
-def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI:
-    """Build the FastAPI app bound to a TenantStore and an optional AuditLedger."""
+def create_app(
+    store: TenantStore,
+    ledger: AuditLedger | None = None,
+    authenticator: TenantAuthenticator | None = None,
+    *,
+    health_public: bool = True,
+) -> FastAPI:
+    """Build the FastAPI app with constructor-injected tenant authentication.
+
+    Every tenant surface fails closed when no authenticator is injected, when
+    the bearer header is absent or malformed, and when the authenticated
+    principal does not match the requested tenant. ``health_public`` explicitly
+    selects whether liveness is unauthenticated (the default) or requires any
+    valid tenant credential. This is a service-boundary correction only, not
+    production-security evidence.
+    """
 
     app = FastAPI(title="lossbench-server")
 
@@ -33,6 +55,31 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
 
     app.add_exception_handler(RequestValidationError, _exception_handler)
 
+    def _authenticate(request: Request) -> ControlPlanePrincipal:
+        if authenticator is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        authorization_headers = request.headers.getlist("authorization")
+        header: str | None
+        if len(authorization_headers) == 1:
+            header = authorization_headers[0]
+        elif not authorization_headers:
+            header = None
+        else:
+            raise HTTPException(status_code=401, detail="malformed bearer token")
+        try:
+            token = parse_bearer_authorization(header)
+        except BearerAuthenticationError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from None
+        try:
+            principal = authenticator.authenticate_bearer_token(token)
+        except Exception:
+            raise HTTPException(
+                status_code=503, detail="authentication unavailable"
+            ) from None
+        if principal is None or not principal.tenant_id:
+            raise HTTPException(status_code=401, detail="invalid bearer token")
+        return principal
+
     def _require_tenant(tenant_id: str) -> TenantConfig:
         try:
             return store.get(tenant_id)
@@ -41,10 +88,19 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
                 status_code=403, detail=f"unknown tenant: {tenant_id}"
             ) from None
 
+    def _authorize_tenant(
+        principal: ControlPlanePrincipal, tenant_id: str
+    ) -> TenantConfig:
+        if principal.tenant_id != tenant_id:
+            raise HTTPException(status_code=403, detail="tenant not authorized")
+        return _require_tenant(tenant_id)
+
+    _Principal = Annotated[ControlPlanePrincipal, Depends(_authenticate)]
+
     @app.post("/v1/decide")
-    def decide(body: _DecideBody) -> DecisionResponse:
+    def decide(body: _DecideBody, principal: _Principal) -> DecisionResponse:
         """Evaluate a DecisionRequest against the tenant's own policy."""
-        config = _require_tenant(body.tenant_id)
+        config = _authorize_tenant(principal, body.tenant_id)
         if body.request.tenant_id != body.tenant_id:
             raise HTTPException(
                 status_code=400,
@@ -57,9 +113,9 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
         return engine.decide(body.request)
 
     @app.get("/v1/tenants/{tenant_id}/config")
-    def get_config(tenant_id: str) -> dict[str, object]:
+    def get_config(tenant_id: str, principal: _Principal) -> dict[str, object]:
         """Return the tenant's active policy surface."""
-        config = _require_tenant(tenant_id)
+        config = _authorize_tenant(principal, tenant_id)
         return {
             "policy_id": config.policy.id,
             "cost_model_id": config.policy.cost_model_id,
@@ -68,13 +124,15 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
         }
 
     @app.post("/v1/tenants/{tenant_id}/events", status_code=201)
-    def post_event(tenant_id: str, event: DecisionEvent) -> dict[str, str]:
+    def post_event(
+        tenant_id: str, event: DecisionEvent, principal: _Principal
+    ) -> dict[str, str]:
         """Append a DecisionEvent to the audit ledger; 501 when no ledger.
 
         A duplicate event_id returns 409 (idempotent retry semantics on an
         append-only endpoint), not a 500.
         """
-        _require_tenant(tenant_id)
+        _authorize_tenant(principal, tenant_id)
         if ledger is None:
             raise HTTPException(status_code=501, detail="no ledger configured")
         stored = event.model_copy(update={"tenant_id": tenant_id})
@@ -85,8 +143,10 @@ def create_app(store: TenantStore, ledger: AuditLedger | None = None) -> FastAPI
         return {"event_id": stored.event_id, "chain_hash": chain_hash}
 
     @app.get("/v1/health")
-    def health() -> dict[str, object]:
-        """Return liveness and the registered tenant count."""
+    def health(request: Request) -> dict[str, object]:
+        """Return liveness; tenant count visibility is controlled by health_public."""
+        if not health_public or request.headers.get("authorization") is not None:
+            _authenticate(request)
         return {"status": "ok", "tenants": len(store)}
 
     return app
