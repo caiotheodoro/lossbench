@@ -51,7 +51,8 @@ artifact-check:
 	uv run python scripts/contamination_input_only_audit.py --check; \
 	uv run python scripts/contamination_minhash_audit.py --check; \
 	uv run python scripts/cost_risk_replay.py --check; \
-	uv run python scripts/dataset_composition.py --check
+	uv run python scripts/dataset_composition.py --check; \
+	uv run python -m experiments.prompt_ladder_delta.run --check
 
 reproduce: artifact-check
 	@# The headline from committed artifacts: replay above, then rebuild the
