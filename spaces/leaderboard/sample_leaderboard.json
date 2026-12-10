@@ -5,9 +5,9 @@
   "cost_model": "demo",
   "runner": "none",
   "models": [
-    {"model_id": "demo-model-a", "severity_weighted_loss": 0.42, "pass_k": 0.87, "ece": 0.031, "escalated": 14, "total_cost": 92.5},
-    {"model_id": "demo-model-b", "severity_weighted_loss": 0.9, "pass_k": 0.81, "ece": 0.058, "escalated": 9, "total_cost": 61.0},
-    {"model_id": "demo-model-c", "severity_weighted_loss": 1.6, "escalated": 21, "total_cost": 210.0}
+    {"model_id": "demo-model-a", "severity_weighted_loss": 0.42, "pass_k": 0.87, "ece": 0.031, "escalated": 14},
+    {"model_id": "demo-model-b", "severity_weighted_loss": 0.9, "pass_k": 0.81, "ece": 0.058, "escalated": 9},
+    {"model_id": "demo-model-c", "severity_weighted_loss": 1.6, "escalated": 21}
   ],
   "sensitivities": {
     "demo-model-a": [

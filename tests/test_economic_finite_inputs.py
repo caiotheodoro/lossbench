@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from lossbench.run.pricing import parse_prices, real_run_refusals
+from lossbench.run.pricing import parse_price_sources, parse_prices, real_run_refusals
 from lossbench.runners.base import POSSIBLE_CHARGE_ATTR, RunnerResult
 from lossbench.runners.budget import BudgetedRunner, BudgetTracker
 
@@ -15,6 +15,20 @@ from lossbench.runners.budget import BudgetedRunner, BudgetTracker
 def test_price_parsing_rejects_nonfinite_or_negative_prices(spec):
     with pytest.raises(ValueError, match="finite non-negative"):
         parse_prices([spec])
+
+
+def test_price_source_parsing_requires_iso_date_and_source():
+    assert parse_price_sources(["m=2026-12-10=test fixture rate card"]) == {
+        "m": {"date": "2026-12-10", "source": "test fixture rate card"}
+    }
+    for bad in (
+        "m", "m=2026-12-10", "m=not-a-date=x", "m=2026-12-10=", "=2026-12-10=x",
+        "m=2026-12-10=one\ntwo",
+    ):
+        with pytest.raises(ValueError, match="price-source"):
+            parse_price_sources([bad])
+    with pytest.raises(ValueError, match="given twice"):
+        parse_price_sources(["m=2026-12-10=a", "m=2026-12-10=b"])
 
 
 def test_price_parsing_accepts_zero_and_finite_positive_prices():
@@ -44,7 +58,15 @@ def test_real_run_admission_validates_prices_that_bypassed_the_cli_parser(pair):
 
 
 def test_real_run_admission_still_accepts_a_finite_priced_configuration():
-    assert real_run_refusals(["m"], True, {"m": (1.0, 2.0)}, 1.0, False, "http://x/v1") == []
+    assert real_run_refusals(
+        ["m"],
+        True,
+        {"m": (1.0, 2.0)},
+        1.0,
+        False,
+        "http://x/v1",
+        {"m": {"date": "2026-12-10", "source": "test fixture rate card"}},
+    ) == []
 
 
 @pytest.mark.parametrize("ceiling", [math.inf, -math.inf, math.nan, -0.01, True, "1"])

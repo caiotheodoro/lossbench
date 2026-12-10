@@ -602,7 +602,9 @@ def test_severity_weighted_loss_rejects_negative_and_nonfinite(tmp_path, bad_los
     assert "severity_weighted_loss" in str(excinfo.value) or "not valid JSON" in str(excinfo.value)
 
 
-@pytest.mark.parametrize("field", ["total_cost", "mean_duration_ms"])
+@pytest.mark.parametrize(
+    "field", ["total_cost", "mean_token_cost_usd_per_task", "mean_duration_ms"]
+)
 @pytest.mark.parametrize("bad_value", [-0.1, float("nan"), float("inf")])
 def test_nonnegative_optional_measurements_reject_invalid_values(tmp_path, field, bad_value):
     artifacts = tmp_path / "artifacts"
@@ -612,10 +614,69 @@ def test_nonnegative_optional_measurements_reject_invalid_values(tmp_path, field
     board_path = run / "leaderboard.json"
     board = json.loads(board_path.read_text())
     board["models"][0][field] = bad_value
+    if field == "mean_token_cost_usd_per_task":
+        board["cost_reporting"] = {
+            "schema": "lossbench-token-cost-reporting-v1",
+            "rates_are_live_verified": False,
+            "models": {
+                "real-model-a": {
+                    "status": "priced_from_user_supplied_rate_attestation",
+                    "rate_source": "test fixture rate card",
+                    "rate_date": "2026-12-10",
+                }
+            },
+        }
     board_path.write_text(json.dumps(board))
     with pytest.raises(ValueError) as excinfo:
         publish._results_table(board_path)
     assert field in str(excinfo.value) or "not valid JSON" in str(excinfo.value)
+
+
+def test_null_token_cost_requires_declared_unmetered_provenance(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["mean_token_cost_usd_per_task"] = None
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError, match="without the token-cost reporting schema"):
+        publish._results_table(board_path)
+
+    board["cost_reporting"] = {
+        "schema": "lossbench-token-cost-reporting-v1",
+        "rates_are_live_verified": False,
+        "models": {
+            "real-model-a": {"status": "not_applicable_unmetered_endpoint_no_token_rate"}
+        }
+    }
+    board_path.write_text(json.dumps(board))
+    assert publish._results_table(board_path)
+
+
+def test_numeric_token_cost_requires_valid_rate_source_provenance(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _make_run(
+        artifacts, "2026-12-05T003713-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
+    )
+    board_path = run / "leaderboard.json"
+    board = json.loads(board_path.read_text())
+    board["models"][0]["mean_token_cost_usd_per_task"] = 0.01
+    board["cost_reporting"] = {
+        "schema": "lossbench-token-cost-reporting-v1",
+        "rates_are_live_verified": False,
+        "models": {
+            "real-model-a": {
+                "status": "priced_from_user_supplied_rate_attestation",
+                "rate_source": "test fixture rate card",
+                "rate_date": "not-a-date",
+            }
+        },
+    }
+    board_path.write_text(json.dumps(board))
+    with pytest.raises(ValueError, match="valid rate source/date"):
+        publish._results_table(board_path)
 
 
 def test_strict_json_rejects_nonfinite_constant_before_rendering(tmp_path):

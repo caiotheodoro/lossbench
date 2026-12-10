@@ -8,8 +8,8 @@ keys, which overstated every cost 1,000-fold and stopped a budgeted run
 after about 16 calls at a 1 USD ceiling.
 
 ``scripts/full_run.py`` does not read these prices. A real run takes its
-prices from ``--price MODEL=IN,OUT`` (USD per 1M tokens) and refuses to
-start under ``--max-cost`` when a model has none.
+prices from sourced ``--price MODEL=IN,OUT`` attestations (USD per 1M tokens)
+and refuses to start under ``--max-cost`` when a model has none.
 """
 
 from __future__ import annotations
