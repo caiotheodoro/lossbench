@@ -4,8 +4,8 @@ Status: design approved for implementation
 Date: 2026-08-14
 Naming note (added under D048, 2026-12-09): `regretbench` was the historical
 working title preserved in this filename; the repository, package, CLI, and
-public project name are `lossbench`. This note does not narrow or amend the
-plan below.
+public project name are `lossbench`. The additive identity amendment at the end
+governs those points for the shipped finance-v1 surface.
 
 ## 1. Executive Decision
 
@@ -895,3 +895,95 @@ The career and founder thesis is sequenced:
 3. Make the same contracts plug into any agent harness.
 4. Use benchmark evidence, auditability, and finance-specific cost models as the
    moat for a multitenant control-plane product.
+
+## Amendment A1 (2026-12-10): canonical identity and finance-v1 publication shape
+
+This amendment is additive and post hoc. It governs identity, dataset shape, and
+cross-linking only; it does not rewrite the historical plan above, change a
+measurement or protocol, claim that the corrected payload has been republished,
+or make any external adoption claim. D048 records the naming decision and D021
+records the publication-split correction.
+
+### Canonical names
+
+- The repository, Python package, CLI, and public project name are `lossbench`.
+- `regretbench` is the historical working title preserved only in this filename
+  and in provenance/history discussions. It is not a live project, package, CLI,
+  dataset, benchmark, or publication target.
+- The canonical existing finance dataset identifier is
+  `caiotheodoro/lossbench-finance-v1`.
+- `lossbench-eval` never shipped and is not a dataset target. Legacy external
+  publication-spec references to that identifier are superseded; in-repository
+  cards, Spaces, examples, and links must use `caiotheodoro/lossbench-finance-v1`
+  when they mean the existing finance-v1 dataset.
+- `lossbench-finance-v2` is the reserved identifier for a future registered
+  successor suite only. This amendment does not assert that such a suite,
+  dataset, pre-registration, or measurement exists.
+
+### Finance-v1 payload shape
+
+The corrected in-repository publication payload is one dataset with one default
+config and two JSONL data files, `data/eval.jsonl` and `data/train.jsonl`. It is
+not a three-config per-domain dataset.
+
+The committed zero-inference composition artifact
+`derived-artifacts/dataset-composition-finance-v1/dataset_composition.json`
+records the canonical split sizes and seeds: eval seed 7 with 1,000 tasks per
+domain (3,000 total) and train seed 101 with 500 tasks per domain (1,500 total).
+The eval split is the suite the pre-registered seed-7 measurement scored. These
+figures are suite composition facts, not model outcomes.
+
+The stale pre-measurement Hugging Face revision is not the canonical shape and
+must not be cited as current evidence. In particular, its prompt-v1 seed-777
+eval rows were never scored by the pre-registered seed-7 measurement. The older
+external publication-spec shape named in issue #8 — `lossbench-eval`, seeds
+42/123, 800+2000 rows per domain (8,400 rows), three per-domain configs, and
+`initial_state`/`gold` as JSON strings — is superseded for LossBench. The stale
+live snapshot described in that issue used eval seed 777, train seed 101, and
+400 rows per domain; even that snapshot is not the corrected D021 payload.
+Republishing the corrected payload remains an owner/credential-gated external
+action recorded in `packaging/hf/README.md`; nothing here performs or claims
+that publication.
+
+### Nested-object decode rule
+
+Rows in the JSONL export are ordinary JSON objects. `Task.initial_state` and
+`Task.gold` are nested objects in those rows because the schema types them as
+dictionaries and the exporter serializes each task once with pydantic. Consumers
+parse each JSONL line once and then use the fields directly:
+
+```python
+import json
+
+with open("data/eval.jsonl", encoding="utf-8") as handle:
+    row = json.loads(next(handle))
+
+initial_state = row["initial_state"]  # already a dict
+gold = row["gold"]                    # already a dict
+```
+
+Do not pass `initial_state` or `gold` through a second JSON decoder. The export
+omits the eval-set `signature` field; its absence is deliberate contamination
+hygiene, not a malformed row.
+
+### Cross-link rule
+
+A link that intends the existing finance dataset must point to
+`caiotheodoro/lossbench-finance-v1` or to the source repository path that builds
+it. A link must not present `lossbench-eval` as an existing or intended target.
+Reciprocal links in other repositories, live Hub metadata, and live Space YAML
+are external publication state; they are outside this repository's unilateral
+write boundary and remain owner/credential-gated. Absence or staleness of those
+external links must be stated rather than silently corrected by inference.
+
+## Amendment A2 (2026-12-10): statistical-reporting qualification
+
+Sections 7.4 and 14 state design requirements for future reports. They are not a
+claim that every committed artifact already implements paired per-seed deltas,
+cross-seed confidence intervals, or variance envelopes. The committed seed-7
+interval artifact
+`artifacts/2026-12-05T003713-openai_compat-seed7-steps1/intervals.json` records
+task-clustered bootstrap intervals within one generated suite seed; cross-seed
+deltas and variance envelopes require additional suite seeds and their own
+governed analysis. Current claim status remains defined by `docs/CLAIMS.md` and
+the artifacts it cites, never by this historical design aspiration alone.
