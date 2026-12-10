@@ -5,6 +5,15 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from lossbench.contamination.minhash import (
+    MINHASH_METHOD,
+    MINHASH_PERMUTATIONS,
+    MINHASH_SEED,
+    MINHASH_SHINGLE_WIDTH,
+    MINHASH_THRESHOLD,
+    audit_summary_only,
+    audit_task_inputs,
+)
 from lossbench.contamination.monitor import monitor_report
 from lossbench.generate import DOMAINS, generate_suite
 from lossbench.run.common import (
@@ -32,6 +41,7 @@ def _certificate(args, use_stub: bool, runner_label: str | None = None) -> dict:
         train += generate_suite(domain, seed=TRAIN_SEED, n_tasks=CERT_TRAIN_TASKS_PER_DOMAIN)
         eval_set += generate_suite(domain, seed=args.seed, n_tasks=per_domain)
     check = monitor_report(train, eval_set)
+    minhash = audit_summary_only(audit_task_inputs(train, eval_set))
     return {
         # Same stub/real distinction the leaderboard and model cards carry --
         # without this, a stub run's certificate is byte-for-byte the same
@@ -40,17 +50,41 @@ def _certificate(args, use_stub: bool, runner_label: str | None = None) -> dict:
         "runner": runner_label or (RUNNER_STUB if use_stub else RUNNER_REAL),
         "train_seed": TRAIN_SEED,
         "eval_seed": args.seed,
+        "train_tasks_per_domain": CERT_TRAIN_TASKS_PER_DOMAIN,
+        "eval_tasks_per_domain": per_domain,
         "train_tasks": len(train),
         "eval_tasks": len(eval_set),
+        "method": {
+            "exact_signatures": (
+                "SHA-256 exact task, answer-inclusive content, and gold-independent "
+                "input overlap checks as defined in lossbench.contamination.monitor"
+            ),
+            "near_duplicate": MINHASH_METHOD,
+        },
+        "minhash_parameters": {
+            "shingle_width": MINHASH_SHINGLE_WIDTH,
+            "permutations": MINHASH_PERMUTATIONS,
+            "threshold": MINHASH_THRESHOLD,
+            "seed": MINHASH_SEED,
+            "document": minhash["parameters"]["document"],
+        },
         "signature_overlap": check["overlap"],
         "content_overlap": check["content_overlap"],
+        "input_overlap": check["input_overlap"],
         "template_twin_rate": check["template_twin_rate"],
         "template_twin_note": (
             "share of scored tasks whose digit-masked content also occurs in "
             "train; descriptive, a lower bound on template reuse, not a "
             "pass/fail criterion"
         ),
+        "minhash_near_duplicate": minhash,
+        "minhash_note": (
+            "bounded input-state near-duplicate measurement for this exact finite "
+            "train/eval pair; high similarity is not itself proof of copying, and "
+            "a low count is not semantic decontamination"
+        ),
         "clean": check["clean"],
+        "input_clean": check["input_clean"],
         "valid": check["overlap"] == 0.0 and check["content_overlap"] == 0.0,
     }
 

@@ -119,7 +119,7 @@
     }
   ],
   "provenance": {
-    "monitor_sha256": "557b0edaf3951b863860f1b717cc04de7fb6884001eb8c9c924e6f975c337230",
+    "monitor_sha256": "981d7a692ae533fb2d05845ef466a045814b11f3860587134e04c87e26c252e0",
     "script_sha256": "2526ac05232f0c90454356381d67109c89433aec5ed778eac204fc5ab18e73dd",
     "source_certificate_sha256": "a88da0d645eb8585115d2d003fde048cd7eade84b587dd9f8035f46138d89f8b",
     "source_runconfig_sha256": "f1bfdf04b77feb188bcbca5ed42c541ceb7cc58d05ca9c62f9f93619c3644c24"

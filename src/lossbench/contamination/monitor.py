@@ -190,8 +190,9 @@ def monitor_report(
     in train by the answer-inclusive signature; ``None`` when no leak set was
     given, because nothing was measured), ``detection_input`` (same,
     state/input signature), and ``detection_exact`` (same, exact signature).
-    ``false_fire`` is a deprecated alias of ``clean`` kept for one release;
-    its name was the opposite of its value.
+    The retired ``false_fire`` compatibility key is intentionally absent: its
+    name was the opposite of its value, and a false-fire rate is meaningful
+    only when an explicit clean-probe set is measured.
 
     ``clean`` intentionally retains its historical answer-inclusive meaning.
     It is not widened retroactively: an input-only collision is surfaced in
@@ -221,7 +222,6 @@ def monitor_report(
         "template_twin_rate": eval_overlap(train, eval_set, template_signature),
         "clean": clean,
         "input_clean": input_clean,
-        "false_fire": clean,
         "detection": detection,
         "detection_input": detection_input,
         "detection_exact": detection_exact,
