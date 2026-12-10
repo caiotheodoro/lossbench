@@ -18,6 +18,7 @@ DECISION_REF = "D042"
 FROZEN_BEFORE_OUTCOME_INSPECTION = True
 
 SEVERITY_BANDS = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+RECONCILIATION_NO_EVENT_CLASS = "MATCH"
 
 # Legacy finance-v1 event-class labels, copied as constants so this contract is
 # not silently changed by a later generator edit. Regression tests compare them
@@ -159,6 +160,11 @@ def finance_v2_loss_severity(
     silently reinterpreted.
     """
 
+    if domain == "reconciliation" and event_class == RECONCILIATION_NO_EVENT_CLASS:
+        # D060 pre-outcome completion: a clean no-exception MATCH carries the
+        # minimum existing loss band. LOW is not represented as calibrated zero
+        # loss and no finance-v1 stored row is reinterpreted.
+        return Severity.LOW
     if domain in ("reconciliation", "payment_repair"):
         return event_class_severity(domain, event_class)
     if domain == "settlement":
@@ -180,13 +186,21 @@ def finance_v2_severity_annotation(
     """Return the explicit severity fields required on a future finance-v2 task."""
 
     loss = finance_v2_loss_severity(domain, event_class, initial_state)
-    derivation = (
-        "state_derived_exposure_class" if domain == "settlement" else "event_class_severity"
+    if domain == "settlement":
+        derivation = "state_derived_exposure_class"
+    elif domain == "reconciliation" and event_class == RECONCILIATION_NO_EVENT_CLASS:
+        derivation = "d060_no_event_minimum_loss_band"
+    else:
+        derivation = "event_class_severity"
+    event_band = (
+        Severity.LOW
+        if domain == "reconciliation" and event_class == RECONCILIATION_NO_EVENT_CLASS
+        else event_class_severity(domain, event_class)
     )
     return {
         "loss_severity_schema_id": FUTURE_FINANCE_SUITE_SCHEMA_ID,
         "event_class": event_class,
-        "event_class_severity": event_class_severity(domain, event_class).value,
+        "event_class_severity": event_band.value,
         "loss_severity": loss.value,
         "loss_severity_derivation": derivation,
         "loss_severity_provenance": (

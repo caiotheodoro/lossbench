@@ -5,9 +5,10 @@ identities and explicit severity annotations for a future finance-v2 suite, but
 it is not a registered suite, a smoke run, a measurement, or evidence of
 measurement readiness.
 
-The current frozen loss-severity v1 contract has no mapping for a clean
-reconciliation ``MATCH`` task. This module deliberately fails closed on that
-unmapped class instead of carrying forward the legacy LOW label silently.
+D060 completed the clean reconciliation ``MATCH`` forward mapping before any
+finance-v2 outcome: the no-event class uses the minimum existing ``LOW`` loss
+band, explicitly not a calibrated zero-loss claim or a reinterpretation of
+finance-v1 rows.
 """
 
 from __future__ import annotations
@@ -15,14 +16,9 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from lossbench.generate import DOMAINS, generate_suite
-from lossbench.generate.taxonomy import task_signature
+from lossbench.generate import DOMAINS
 from lossbench.schema import Task
-from lossbench.severity_v1 import (
-    FUTURE_FINANCE_SUITE_SCHEMA_ID,
-    finance_v2_loss_severity,
-    finance_v2_severity_annotation,
-)
+from lossbench.severity_v1 import FUTURE_FINANCE_SUITE_SCHEMA_ID
 
 FINANCE_V2_ID_PREFIX = "finance-v2"
 TASKS_PER_DOMAIN = 1_000
@@ -95,8 +91,8 @@ def event_class_of(task: Task) -> str:
     """Read the finance-v2 event class from gold/state using domain rules.
 
     Reconciliation clean matches have no exception class. They are represented
-    as ``MATCH`` here only so the frozen severity contract can reject them
-    explicitly; ``MATCH`` is not asserted to be part of that contract.
+    as ``MATCH`` here so the D060 pre-outcome minimum-band severity rule is
+    explicit rather than silently inherited from finance-v1 labels.
     """
 
     if task.domain == "reconciliation":
@@ -131,40 +127,33 @@ def event_class_of(task: Task) -> str:
 def finance_v2_task_identity(
     task: Task, suite_seed: int, task_index: int
 ) -> tuple[Task, dict[str, Any]]:
-    """Return one versioned task and its explicit severity annotation.
+    """Return one eval-side disjoint finance-v2 task and explicit annotations.
 
-    The frozen ``finance_v2_loss_severity`` contract is the only severity
-    resolver used. If it rejects the event class, this function wraps that
-    rejection in a domain/task-specific error and never falls back to the
-    legacy stored severity.
+    This compatibility helper deliberately routes through the same disjoint
+    entity/template/reference transformation as paired generation. There is no
+    non-disjoint finance-v2 reidentification path.
     """
 
-    event_class = event_class_of(task)
-    try:
-        loss_severity = finance_v2_loss_severity(task.domain, event_class, task.initial_state)
-        severity_annotation = finance_v2_severity_annotation(
-            task.domain, event_class, task.initial_state
-        )
-    except ValueError as exc:
-        raise UnmappedFinanceV2EventClassError(
-            "frozen finance-v2 loss-severity v1 has no mapping for "
-            f"{task.domain}:{event_class} at source task {task.id!r}"
-        ) from exc
-
-    reidentified = task.model_copy(
-        update={
-            "id": f"{FINANCE_V2_ID_PREFIX}:{task.domain}:{suite_seed}:{task_index}",
-            "severity": loss_severity,
-        }
+    from lossbench.generate.finance_v2_disjoint import (
+        finance_v2_construction,
+        transform_finance_v2_task,
     )
-    versioned = reidentified.model_copy(update={"signature": task_signature(reidentified)})
+
+    versioned, generation = transform_finance_v2_task(
+        task,
+        suite_seed=suite_seed,
+        role="eval",
+        task_index=task_index,
+        construction=finance_v2_construction(task.domain),
+    )
     annotation: dict[str, Any] = {
         "task_id": versioned.id,
         "domain": versioned.domain,
         "suite_seed": suite_seed,
         "task_index": task_index,
         "schema": FUTURE_FINANCE_SUITE_SCHEMA_ID,
-        **severity_annotation,
+        **generation["severity_annotation"],
+        "generation": generation,
     }
     return versioned, annotation
 
@@ -178,25 +167,41 @@ def generate_suite_v2(
 ) -> tuple[list[Task], list[dict[str, Any]]]:
     """Generate one zero-inference finance-v2 domain suite scaffold.
 
-    The same seed produces the same tasks and annotations because generation is
-    entirely delegated to the deterministic finance-v1 generator before
-    reidentification. This function performs no model call and does not smoke a
-    registered seed.
+    The same seed produces the same eval-side tasks and annotations because the
+    deterministic finance-v1 base draw is transformed by the fixed disjoint
+    finance-v2 construction. This function performs no model call and does not
+    smoke a registered seed.
     """
 
     if domain not in DOMAINS:
         raise FinanceV2PrefreezeError(f"unsupported finance-v2 domain {domain!r}")
-    source_tasks = generate_suite(
+    # Import inside the function: the disjoint implementation imports
+    # event_class_of from this module. The eval role is the compatibility
+    # surface for the zero-inference manifest scaffold; paired train/eval
+    # builds use generate_finance_v2_train_eval_pair directly.
+    from lossbench.generate.finance_v2_disjoint import generate_finance_v2_partition_side
+
+    if severity_mix is not None or difficulty != (0.0, 1.0):
+        raise FinanceV2PrefreezeError(
+            "finance-v2 disjoint generation does not accept finance-v1 severity/difficulty tuning"
+        )
+    tasks, generation_metadata = generate_finance_v2_partition_side(
         domain,
-        seed=seed,
+        suite_seed=seed,
+        role="eval",
         n_tasks=n_tasks,
-        severity_mix=severity_mix,
-        difficulty=difficulty,
     )
-    tasks: list[Task] = []
     annotations: list[dict[str, Any]] = []
-    for index, source in enumerate(source_tasks):
-        versioned, annotation = finance_v2_task_identity(source, seed, index)
-        tasks.append(versioned)
-        annotations.append(annotation)
+    for row in generation_metadata:
+        annotations.append(
+            {
+                "task_id": row["task_id"],
+                "domain": row["domain"],
+                "suite_seed": row["suite_seed"],
+                "task_index": row["task_index"],
+                "schema": FUTURE_FINANCE_SUITE_SCHEMA_ID,
+                **row["severity_annotation"],
+                "generation": row,
+            }
+        )
     return tasks, annotations

@@ -158,7 +158,6 @@ def prefreeze_registration_skeleton() -> dict[str, Any]:
             "smoke_sigma": None,
         },
         "blocking_open_items": [
-            "frozen loss-severity v1 has no reconciliation MATCH/no-exception mapping",
             "exact model roster/revisions/engine/quantisation/sampling unknown",
             "provider prices and budget cap unknown",
             "train-seed smoke parse gate and sigma not measured",
@@ -205,7 +204,7 @@ def build_suite_manifest(
             rows: list[dict[str, Any]] = []
             domain_critical = 0
             for index, (task, annotation) in enumerate(zip(tasks, annotations, strict=True)):
-                expected_id = f"finance-v2:{domain}:{seed}:{index}"
+                expected_id = f"finance-v2:{domain}:{seed}:eval:{index}"
                 if task.id != expected_id or annotation.get("task_id") != expected_id:
                     raise FinanceV2PrefreezeError(
                         f"task identity mismatch at seed {seed} domain {domain} index {index}"

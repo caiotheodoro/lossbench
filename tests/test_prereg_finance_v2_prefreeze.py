@@ -30,7 +30,6 @@ from lossbench.generate.finance_v2 import (
     EXCLUDED_SEEDS,
     NO_EVENT_RECONCILIATION_CLASS,
     FinanceV2PrefreezeError,
-    UnmappedFinanceV2EventClassError,
     event_class_of,
     generate_suite_v2,
     registered_seed_plan,
@@ -76,7 +75,7 @@ def test_loss_severity_is_v1_for_mapped_payment_and_settlement(domain: str) -> N
     assert len(tasks) == len(annotations) == 12
     for index, (task, annotation) in enumerate(zip(tasks, annotations, strict=True)):
         event_class = event_class_of(task)
-        assert task.id == f"finance-v2:{domain}:123456:{index}"
+        assert task.id == f"finance-v2:{domain}:123456:eval:{index}"
         assert task.severity is finance_v2_loss_severity(domain, event_class, task.initial_state)
         assert annotation["schema"] == FUTURE_FINANCE_SUITE_SCHEMA_ID
         assert annotation["loss_severity_schema_id"] == FUTURE_FINANCE_SUITE_SCHEMA_ID
@@ -88,19 +87,17 @@ def test_loss_severity_is_v1_for_mapped_payment_and_settlement(domain: str) -> N
         assert task.signature == task_signature(task)
 
 
-def test_reconciliation_clean_match_fails_closed_under_frozen_schema_v1() -> None:
-    # Seed 7's first generated reconciliation task is a clean MATCH. The frozen
-    # v1 mapping contains exception classes only and no MATCH/no-event row.
-    with pytest.raises(
-        UnmappedFinanceV2EventClassError,
-        match=r"reconciliation:MATCH",
-    ):
-        generate_suite_v2("reconciliation", seed=7, n_tasks=1)
-    source = generate_suite("reconciliation", seed=7, n_tasks=1)[0]
-    assert source.gold == {"verdict": "MATCH", "exception_type": None}
-    assert event_class_of(source) == NO_EVENT_RECONCILIATION_CLASS
-    with pytest.raises(ValueError, match="unknown event-class"):
-        finance_v2_loss_severity("reconciliation", NO_EVENT_RECONCILIATION_CLASS, {})
+def test_reconciliation_clean_match_uses_d060_minimum_low_band() -> None:
+    tasks, annotations = generate_suite_v2("reconciliation", seed=7, n_tasks=1)
+    assert tasks[0].gold == {"verdict": "MATCH", "exception_type": None}
+    assert event_class_of(tasks[0]) == NO_EVENT_RECONCILIATION_CLASS
+    assert tasks[0].severity is Severity.LOW
+    assert annotations[0]["event_class"] == NO_EVENT_RECONCILIATION_CLASS
+    assert annotations[0]["loss_severity"] == "LOW"
+    assert annotations[0]["loss_severity_derivation"] == "d060_no_event_minimum_loss_band"
+    assert finance_v2_loss_severity(
+        "reconciliation", NO_EVENT_RECONCILIATION_CLASS, {}
+    ) is Severity.LOW
 
 
 def test_manifest_builder_binds_ordered_ids_hashes_and_critical_counts() -> None:
@@ -157,7 +154,9 @@ def test_h1_rule_is_d002_and_owner_unknowns_are_blank() -> None:
         "smoke_sigma",
     ):
         assert skeleton[field] is None
-    assert "reconciliation MATCH/no-exception mapping" in skeleton["blocking_open_items"][0]
+    assert all(
+        "MATCH/no-exception mapping" not in item for item in skeleton["blocking_open_items"]
+    )
 
 
 def test_power_arithmetic_is_generic_formula_not_transcribed_result() -> None:
@@ -196,7 +195,7 @@ def test_manifest_builder_refuses_incomplete_domains_by_default() -> None:
 
 def test_manifest_builder_rejects_identity_mismatch() -> None:
     tasks, annotations = generate_suite_v2("payment_repair", seed=998877, n_tasks=2)
-    bad = tasks[0].model_copy(update={"id": "finance-v2:payment_repair:998877:wrong"})
+    bad = tasks[0].model_copy(update={"id": "finance-v2:payment_repair:998877:eval:wrong"})
     with pytest.raises(FinanceV2PrefreezeError, match="task identity mismatch"):
         build_suite_manifest(
             {998877: {"payment_repair": ([bad, tasks[1]], annotations)}},
