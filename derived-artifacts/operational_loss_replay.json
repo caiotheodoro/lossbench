@@ -1,0 +1,58 @@
+{
+  "coverage": {
+    "arms": {
+      "phi-4-mini-instruct-q4_k_m": 3000,
+      "qwen2.5-7b-instruct-q4_k_m": 3000
+    },
+    "cost": {
+      "absent": 0,
+      "coverage": "zero_unsourced",
+      "fraction_present": 1.0,
+      "nonzero": 0,
+      "present": 6000,
+      "priced_run": false,
+      "unmetered": true,
+      "zero": 6000
+    },
+    "latency": {
+      "absent": 6000,
+      "coverage": "absent_100pct",
+      "fraction_present": 0.0,
+      "present": 0
+    },
+    "records": 6000,
+    "token_usage": {
+      "absent": 0,
+      "coverage": "present",
+      "fraction_present": 1.0,
+      "present": 6000
+    },
+    "usage_reported": {
+      "absent": 0,
+      "coverage": "present",
+      "fraction_present": 1.0,
+      "present": 6000
+    }
+  },
+  "measurement_kind": "metadata_coverage_audit_replay_not_inference",
+  "model_calls": 0,
+  "operational_loss_replay": {
+    "loss_values": null,
+    "reason": "ReplayLab consumes DecisionEvents with operational policy context. The frozen benchmark completion rows are model-call records, not that ledger; adapting them would require policy semantics not present in the frozen evidence. No latency or priced cost is reconstructed.",
+    "replay_simulator_used": false,
+    "status": "unknown_blocked_audit_only",
+    "unknown_blocked": [
+      "latency_absent_from_completions",
+      "priced_cost_absent_for_unmetered_local_endpoint",
+      "operational_policy_context_absent_from_benchmark_completions"
+    ]
+  },
+  "provenance": {
+    "completions_file": "completions.jsonl",
+    "completions_sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f",
+    "replay_not_inference": true,
+    "source_run_dir_name": "2026-12-05T003713-openai_compat-seed7-steps1",
+    "source_run_id": "2026-12-05T003713-openai_compat-seed7-steps1"
+  },
+  "schema": "lossbench.operational-loss-replay-audit.v1"
+}

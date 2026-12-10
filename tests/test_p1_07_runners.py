@@ -98,3 +98,39 @@ def test_runner_result_is_dataclass():
     result = RunnerResult(text="t", model_id="m", latency_ms=0.5)
     assert result.token_usage == {}
     assert result.raw == {}
+
+
+class _SeedProbeOpenAI:
+    requests: list[dict] = []
+
+    def __init__(self, **kwargs):
+        del kwargs
+
+        def create(**request):
+            type(self).requests.append(request)
+            message = type("Message", (), {"content": "{}"})()
+            choice = type("Choice", (), {"message": message})()
+            usage = type("Usage", (), {"prompt_tokens": 1, "completion_tokens": 1})()
+            return type(
+                "Response",
+                (),
+                {"choices": [choice], "usage": usage, "model_dump": lambda self: {}},
+            )()
+
+        completions = type("Completions", (), {"create": staticmethod(create)})()
+        self.chat = type("Chat", (), {"completions": completions})()
+
+
+def test_openai_compat_forwards_seed_to_wire(monkeypatch):
+    monkeypatch.setenv("LOSSBENCH_TEST_API_KEY", "sk-test-123")
+    _SeedProbeOpenAI.requests = []
+    monkeypatch.setattr(openai_compat.openai, "OpenAI", _SeedProbeOpenAI)
+    runner = make_runner(
+        "openai_compat",
+        model_id="some-model",
+        api_key_env="LOSSBENCH_TEST_API_KEY",
+    )
+    runner.decide("prompt", seed=123)
+    runner.decide("prompt")
+    assert _SeedProbeOpenAI.requests[0]["seed"] == 123
+    assert "seed" not in _SeedProbeOpenAI.requests[1]

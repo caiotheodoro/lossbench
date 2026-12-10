@@ -75,6 +75,26 @@ def load_cost_profile_file(path: str | Path) -> CostProfile:
     return profile
 
 
+def wholly_unsourced_cost_profile_refusal(
+    profile: CostProfile, *, theorem_control: bool = False
+) -> str | None:
+    """Fail-closed refusal for a benchmark cost profile with no sources at all.
+
+    This is deliberately the narrow check the current schema can support:
+    ``CostProfile.sources`` is profile-level, so the absence of every source is
+    decidable, but the presence of one or more sources is not treated as proof
+    that each cost component is individually sourced. ``theorem_control`` is
+    reserved for the intentional flat H0 control selected by the caller.
+    """
+    if theorem_control or profile.sources:
+        return None
+    return (
+        f"cost profile '{profile.id}' has no CostSource entries; non-control "
+        "benchmark scoring is unknown_blocked rather than treating unsourced "
+        "rates as empirical costs"
+    )
+
+
 def _looks_like_path(value: str) -> bool:
     return "/" in value or "\\" in value or value.lower().endswith((".yaml", ".yml"))
 
