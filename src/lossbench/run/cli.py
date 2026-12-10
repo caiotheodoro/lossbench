@@ -18,9 +18,9 @@ The default runner is the deterministic stub (gold-keyed by task_id), so the
 full pipeline runs anywhere with zero API keys. When LOSSBENCH_API_KEY is set
 (plus LOSSBENCH_BASE_URL or --base-url), an OpenAI-compatible runner is used
 for real inference. A real run must name its models (--models), and must
-either set --max-cost with a --price for every model or say --unmetered:
-a spend ceiling over an unpriced model never fires. Every completion is
-written to completions.jsonl, and --replay-completions re-scores a run from
+either set --max-cost with a sourced --price for every model or say
+--unmetered: a spend ceiling over an unpriced model never fires. Every completion
+is written to completions.jsonl, and --replay-completions re-scores a run from
 that file with zero calls (labelled `replay`, never H1 evidence).
 
 Every run, stub or real, also scores three key-free arms on the same suite
@@ -68,7 +68,15 @@ from lossbench.run.common import (
     TRAIN_SEED,
 )
 from lossbench.run.inference import _paired_intervals
-from lossbench.run.pricing import parse_prices, real_run_refusals
+from lossbench.run.pricing import (
+    TOKEN_COST_SCHEMA,
+    emit_token_cost_row,
+    endpoint_cost_reporting,
+    parse_price_sources,
+    parse_prices,
+    real_run_refusals,
+    validate_token_cost_rows,
+)
 from lossbench.run.provenance import _certificate, _provenance, _public_url
 from lossbench.run.report import (
     _fmt_ci,
@@ -110,6 +118,36 @@ def _recorded_trial_seed_base(replay: ReplaySource, trials: int) -> int:
     return seeds[0]
 
 
+def _recorded_cost_reporting(completions_path: Path) -> dict | None:
+    """Cost reporting declared by the runconfig beside a completions file.
+
+    Historical artifacts predate token-cost schema disclosure. They remain
+    replayable in their legacy shape; new runs declare TOKEN_COST_SCHEMA and
+    their replays must reproduce that shape rather than silently reverting
+    to the ambiguous total_cost column.
+    """
+    runconfig_path = completions_path.parent / "runconfig.json"
+    if not runconfig_path.exists():
+        return None
+    try:
+        runconfig = json.loads(runconfig_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    raw_endpoint = runconfig.get("endpoint")
+    endpoint = raw_endpoint if isinstance(raw_endpoint, dict) else {}
+    reporting = endpoint.get("cost_reporting")
+    if not isinstance(reporting, dict):
+        raw_replay = runconfig.get("replay")
+        replay = raw_replay if isinstance(raw_replay, dict) else {}
+        reporting = replay.get("cost_reporting")
+    if isinstance(reporting, dict):
+        return reporting
+    # A real historical artifact with endpoint metadata but no cost schema is
+    # a legacy replay: preserve its frozen total_cost row shape. A bare or
+    # malformed completions file has no cost provenance at all and is refused.
+    return {} if endpoint else None
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("artifacts"))
@@ -146,7 +184,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         metavar="MODEL=IN,OUT",
         help=(
             "price of one model in USD per 1M prompt,completion tokens; "
-            "repeat per model. Required for every model when --max-cost is set"
+            "repeat per model. Requires matching --price-source metadata"
+        ),
+    )
+    parser.add_argument(
+        "--price-source",
+        action="append",
+        default=[],
+        metavar="MODEL=YYYY-MM-DD=SOURCE",
+        help=(
+            "offline source/date attestation for one model's --price; repeat per "
+            "priced model. LossBench does not fetch or verify live prices"
         ),
     )
     parser.add_argument(
@@ -231,6 +279,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     runner_slug = mode
     try:
         prices = parse_prices(args.price)
+        price_sources = parse_price_sources(args.price_source)
     except ValueError as exc:
         parser.error(str(exc))
     try:
@@ -244,9 +293,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     base_url = args.base_url or os.environ.get("LOSSBENCH_BASE_URL")
     replay = None
     replay_trial_seed_base: int | None = None
+    recorded_cost_reporting = None
     if mode == RUNNER_REAL:
         refusals = real_run_refusals(
-            model_ids, bool(args.models), prices, args.max_cost, args.unmetered, base_url
+            model_ids,
+            bool(args.models),
+            prices,
+            args.max_cost,
+            args.unmetered,
+            base_url,
+            price_sources,
         )
         if refusals:
             parser.error("refusing to start a real run:\n  - " + "\n  - ".join(refusals))
@@ -254,6 +310,24 @@ def main(argv: Sequence[str] | None = None) -> None:
         if not args.models:
             parser.error("--replay-completions needs --models (the arms to re-score)")
         replay = ReplaySource(args.replay_completions)
+        recorded_cost_reporting = _recorded_cost_reporting(args.replay_completions)
+        if (
+            isinstance(recorded_cost_reporting, dict)
+            and recorded_cost_reporting.get("schema") == TOKEN_COST_SCHEMA
+            and recorded_cost_reporting.get("basis") != "unmetered_endpoint"
+            and args.unmetered
+        ):
+            parser.error(
+                "--unmetered conflicts with the recorded priced cost provenance; "
+                "a replay cannot silently reclassify endpoint token cost"
+            )
+        if recorded_cost_reporting is None and not args.unmetered:
+            parser.error(
+                "--replay-completions has no sibling runconfig.json cost provenance; "
+                "replaying it would silently treat stored zero costs as priced. Replay "
+                "the artifact directory, or pass --unmetered to attest that the "
+                "recorded endpoint had zero direct token spend"
+            )
         absent = [m for m in model_ids if m not in replay.arms()]
         if absent or replay.problems:
             parser.error(
@@ -307,6 +381,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         "bootstrap": {"min_n_resamples": DEFAULT_RESAMPLES, "seed": DEFAULT_SEED},
         **_provenance(),
     }
+    cost_reporting = None
+    if mode == RUNNER_REAL:
+        cost_reporting = endpoint_cost_reporting(
+            model_ids, prices, price_sources, args.unmetered
+        )
+    elif mode == RUNNER_REPLAY:
+        if (
+            recorded_cost_reporting is not None
+            and recorded_cost_reporting.get("schema") == TOKEN_COST_SCHEMA
+        ):
+            cost_reporting = dict(recorded_cost_reporting)
+        elif args.unmetered:
+            cost_reporting = endpoint_cost_reporting(model_ids, {}, {}, True)
+    use_token_cost_schema = cost_reporting is not None
+
     log = None
     if mode == RUNNER_REAL:
         log = CompletionLog(run_dir / COMPLETIONS_FILE)
@@ -335,12 +424,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             },
             "max_cost_usd": args.max_cost if args.max_cost > 0.0 else None,
             "unmetered": bool(args.unmetered),
+            "cost_reporting": cost_reporting,
             "completions": {"file": COMPLETIONS_FILE, "status": "run in progress"},
         }
     elif mode == RUNNER_REPLAY:
         assert replay is not None
         runconfig["replay"] = {
             "completions_sha256": replay.sha256,
+            **({"cost_reporting": cost_reporting} if cost_reporting is not None else {}),
             "n_records": len(replay),
             "recorded_trial_seed_base": replay_trial_seed_base,
             "recorded_trial_seeds": replay.trial_seeds(),
@@ -406,6 +497,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 log=log,
                 replay=replay,
                 trial_seed_base=replay_trial_seed_base,
+                unmetered=args.unmetered,
             )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
@@ -423,7 +515,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         losses[model_id] = round(loss, 4)
         ece_results[model_id] = _calibration(results)
         arms[model_id] = (tasks, results)
-        model_rows.append(_row(model_id, summary, loss, ece_results[model_id], args.max_steps))
+        row = _row(model_id, summary, loss, ece_results[model_id], args.max_steps)
+        if use_token_cost_schema:
+            assert cost_reporting is not None
+            model_rows.append(emit_token_cost_row(row, cost_reporting, len(tasks)))
+        else:
+            model_rows.append(row)
+        card_sampling = runconfig.get("endpoint") if mode == RUNNER_REAL else None
+        if mode == RUNNER_REPLAY and use_token_cost_schema:
+            card_sampling = {"cost_reporting": cost_reporting}
         _write_model_card(
             run_dir / "model_cards" / f"{model_id}.md",
             model_id,
@@ -432,7 +532,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             use_stub,
             args.seed,
             args.max_steps,
-            real_sampling=runconfig.get("endpoint") if mode == RUNNER_REAL else None,
+            real_sampling=card_sampling,
+            n_tasks=len(tasks),
         )
         print(f"  {model_id}: pass={summary['pass_at_1']:.3f} "
               f"pass^k={summary['pass_k']:.3f} parse={summary['parse_rate']:.3f} "
@@ -548,6 +649,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         include_ranking_stability=args.metric_version >= 2,
     )
 
+    if use_token_cost_schema:
+        # Reference arms are key-free local programs; they have no endpoint
+        # token spend, so a zero cost cell for them would be accounting noise.
+        floor_rows = [
+            {k: v for k, v in row.items() if k != "total_cost"} for row in floor_rows
+        ]
+        assert cost_reporting is not None
+        try:
+            validate_token_cost_rows(
+                model_rows,
+                model_ids,
+                cost_reporting,
+                require_all_models=budget_abort_msg is None,
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
+
     certificate = _certificate(args, use_stub, runner_slug)
     # partial is true for a stub run (always) OR a real run that a BudgetExceeded
     # abort cut short (model_rows has fewer entries than model_ids) -- either
@@ -567,6 +685,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
         "models": model_rows,
         "floors": floor_rows,
+        **({"cost_reporting": cost_reporting} if cost_reporting is not None else {}),
         "floors_note": (
             "Key-free reference arms scored on the same suite: modal_constant "
             "and blind_enumerator never read the input (chance floor); "

@@ -241,7 +241,9 @@ def _no_usage_run(monkeypatch, out: Path, max_cost: str) -> dict:
         [
             "--out", str(out), "--seed", "101", "--n-tasks", "60", "--trials", "1",
             "--models", "probe-x", "--base-url", "http://127.0.0.1:9/v1",
-            "--max-cost", max_cost, "--price", "probe-x=1000,4000", "--max-tokens", "64",
+            "--max-cost", max_cost, "--price", "probe-x=1000,4000",
+            "--price-source", "probe-x=2026-12-10=scripted test fixture rate card",
+            "--max-tokens", "64",
         ]
     )
     (run_dir,) = [p for p in out.iterdir() if p.is_dir()]

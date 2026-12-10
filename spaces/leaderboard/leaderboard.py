@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from lossbench.report.templates import md_table
+from lossbench.run.pricing import TOKEN_COST_SCHEMA, price_source_fields_valid
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class LeaderboardRow:
     pass_k: float | None = None
     ece: float | None = None
     escalated: float | None = None
-    total_cost: float | None = None
+    mean_token_cost_usd_per_task: float | None = None
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -45,11 +46,15 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     """Parse a leaderboard JSON: {"models": [...]} sorted by loss ascending.
 
     Each model entry carries model_id and the severity-weighted loss (both
-    required) plus the optional pass_k, ece, escalated, and total_cost fields;
-    absent optional fields become None. The loss key is ``severity_weighted_loss``
-    — the one name the run artifacts and ``scripts/full_run.py`` emit — with the
-    legacy ``loss`` alias still accepted. Raises ValueError on a missing
-    model_id or loss.
+    required) plus the optional pass_k, ece, escalated, and endpoint token-cost
+    fields (``mean_token_cost_usd_per_task`` in new artifacts, legacy
+    ``total_cost`` in frozen ones); absent optional fields become None. The
+    loss key is ``severity_weighted_loss`` — the one name the run artifacts
+    and ``scripts/full_run.py`` emit — with the
+    legacy ``loss`` alias still accepted. New-schema token costs are rendered
+    only when the document carries their schema-declared offline rate or
+    unmetered-endpoint provenance. Raises ValueError on missing model_id,
+    loss, or cost provenance.
     """
     with Path(path).open(encoding="utf-8") as fh:
         doc = json.load(fh)
@@ -69,6 +74,47 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
             raise ValueError(
                 f"missing severity_weighted_loss for model '{model_id}'"
             )
+        if "mean_token_cost_usd_per_task" in entry and "total_cost" in entry:
+            raise ValueError(
+                f"model '{model_id}' carries both mean_token_cost_usd_per_task and total_cost"
+            )
+        token_cost = entry.get("mean_token_cost_usd_per_task", entry.get("total_cost"))
+        if "mean_token_cost_usd_per_task" in entry:
+            reporting = doc.get("cost_reporting")
+            if not isinstance(reporting, dict) or reporting.get("schema") != TOKEN_COST_SCHEMA:
+                raise ValueError(
+                    f"model '{model_id}' carries mean_token_cost_usd_per_task without "
+                    "the token-cost reporting schema"
+                )
+            if reporting.get("rates_are_live_verified") is not False:
+                raise ValueError("cost_reporting must record rates_are_live_verified: false")
+            models = reporting.get("models")
+            model_report = models.get(str(model_id), {}) if isinstance(models, dict) else {}
+            if not isinstance(model_report, dict) or not model_report:
+                raise ValueError(f"model '{model_id}' has no cost-rate provenance entry")
+            if token_cost is None:
+                unmetered = "not_applicable_unmetered_endpoint_no_token_rate"
+                if model_report.get("status") != unmetered:
+                    raise ValueError(
+                        f"model '{model_id}' null token cost lacks unmetered-endpoint provenance"
+                    )
+                if (
+                    model_report.get("rate_source") is not None
+                    or model_report.get("rate_date") is not None
+                ):
+                    raise ValueError(
+                        f"model '{model_id}' unmetered endpoint carries a token rate source/date"
+                    )
+            else:
+                priced = "priced_from_user_supplied_rate_attestation"
+                valid_source = price_source_fields_valid(
+                    model_report.get("rate_date"), model_report.get("rate_source")
+                )
+                if model_report.get("status") != priced or not valid_source:
+                    raise ValueError(
+                        f"model '{model_id}' numeric token cost lacks valid rate "
+                        "source/date provenance"
+                    )
         rows.append(
             LeaderboardRow(
                 model_id=str(model_id),
@@ -76,7 +122,9 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                 pass_k=_opt_number(entry.get("pass_k"), "pass_k"),
                 ece=_opt_number(entry.get("ece"), "ece"),
                 escalated=_opt_number(entry.get("escalated"), "escalated"),
-                total_cost=_opt_number(entry.get("total_cost"), "total_cost"),
+                mean_token_cost_usd_per_task=_opt_number(
+                    token_cost, "mean_token_cost_usd_per_task"
+                ),
             )
         )
     return sorted(rows, key=lambda row: (row.severity_weighted_loss, row.model_id))
@@ -85,10 +133,10 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
 def render_table(rows: Sequence[LeaderboardRow]) -> str:
     """Render rows as a markdown table; '-' for missing optional fields.
 
-    Columns are Model, Loss, pass^k, ECE, Escalated, Cost; loss and other
-    numerics are formatted to 4 decimals, counts to integers.
+    Columns are Model, Loss, pass^k, ECE, Escalated, Mean token cost/task;
+    loss and other numerics are formatted to 4 decimals, counts to integers.
     """
-    header = ("Model", "Loss", "pass^k", "ECE", "Escalated", "Cost")
+    header = ("Model", "Loss", "pass^k", "ECE", "Escalated", "Mean token cost/task")
     body = tuple(
         (
             row.model_id,
@@ -96,7 +144,7 @@ def render_table(rows: Sequence[LeaderboardRow]) -> str:
             _fmt(row.pass_k),
             _fmt(row.ece),
             f"{row.escalated:.0f}" if row.escalated is not None else "-",
-            _fmt(row.total_cost),
+            _fmt(row.mean_token_cost_usd_per_task),
         )
         for row in rows
     )

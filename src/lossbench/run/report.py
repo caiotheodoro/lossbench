@@ -14,11 +14,37 @@ def _write_model_card(
     seed: int,
     max_steps: int,
     real_sampling: dict | None = None,
+    n_tasks: int | None = None,
 ) -> None:
     pass_label = "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
     banner = _STUB_CARD_BANNER if use_stub else ""
+    cost_reporting = (real_sampling or {}).get("cost_reporting") or {}
+    model_cost_report = (cost_reporting.get("models") or {}).get(model_id, {})
+    cost_label = (
+        "mean endpoint token cost per task (USD, all evaluated calls; not operational loss)"
+        if real_sampling is not None and real_sampling.get("cost_reporting") is not None
+        else "total cost"
+    )
+    unmetered_cost_na = (
+        model_cost_report.get("status") == "not_applicable_unmetered_endpoint_no_token_rate"
+    )
+    normalized_cost = (
+        summary["total_cost"] / n_tasks
+        if cost_reporting and n_tasks
+        else summary["total_cost"]
+    )
+    if unmetered_cost_na:
+        cost_value = "n/a — unmetered endpoint; local compute cost not measured"
+    elif model_cost_report.get("status") == "priced_from_user_supplied_rate_attestation":
+        rate_source = str(model_cost_report["rate_source"]).replace("|", "\\|")
+        cost_value = (
+            f"{normalized_cost:.4f} (rate source: {rate_source}; "
+            f"rate date: {model_cost_report['rate_date']})"
+        )
+    else:
+        cost_value = f"{normalized_cost:.4f}"
     sampling_block = ""
-    if real_sampling is not None:
+    if real_sampling is not None and "temperature" in real_sampling:
         sampling_block = f"""
 Sampling requested: temperature {real_sampling['temperature']},
 max_tokens {real_sampling['max_tokens']}, trial-seed base {real_sampling['seed_base']}
@@ -37,7 +63,7 @@ guarantee of reproducible endpoint output.
 | pass^k | {summary['pass_k']:.3f} |
 | false-success rate | n/a — self-verifying harness (see issue #10) |
 | severity-weighted loss | {loss:.4f} |
-| total cost | {summary['total_cost']:.4f} |
+| {cost_label} | {cost_value} |
 
 Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
 settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle. Severity costs are
