@@ -162,6 +162,14 @@ class ReplaySource:
     def arms(self) -> list[str]:
         return sorted({key[0] for key in self._records})
 
+    def trial_seeds(self) -> list[int]:
+        """Distinct trial seeds the file recorded, sorted.
+
+        These are lookup keys from frozen evidence, never a claim about what
+        a future endpoint run will honor.
+        """
+        return sorted({key[2] for key in self._records})
+
     def lookup(self, arm: str, prompt: str, params: dict) -> dict | None:
         key = _key(arm, params.get("task_id"), params.get("seed"), params.get("step"))
         record = self._records.get(key)

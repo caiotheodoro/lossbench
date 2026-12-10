@@ -38,6 +38,7 @@ Usage:
 
 import argparse
 import json
+import math
 import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -85,6 +86,28 @@ from lossbench.runners.recording import (
     CompletionLog,
     ReplaySource,
 )
+
+
+def _recorded_trial_seed_base(replay: ReplaySource, trials: int) -> int:
+    """Base of the consecutive trial-seed keys in a completions file.
+
+    Replays must address the seed values the original run actually recorded.
+    Artifacts written before the seed plumbing fix used base 1 even when the
+    suite generation seed was 7; inferring the recorded base preserves those
+    frozen bytes without relabelling them. A non-consecutive or wrong-sized
+    seed set is malformed input, not a licence to guess.
+    """
+    seeds = replay.trial_seeds()
+    if not seeds or len(seeds) != trials or any(
+        isinstance(seed, bool) or not isinstance(seed, int) for seed in seeds
+    ):
+        raise ValueError(
+            f"completions record trial seeds {seeds}, not exactly {trials} integer seeds"
+        )
+    expected = list(range(seeds[0], seeds[0] + trials))
+    if seeds != expected:
+        raise ValueError(f"completions record non-consecutive trial seeds {seeds}")
+    return seeds[0]
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -144,8 +167,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--temperature",
         type=float,
-        default=None,
-        help="sampling temperature sent to the endpoint (default: not sent)",
+        default=0.0,
+        help="sampling temperature sent to the endpoint (default: 0.0)",
     )
     parser.add_argument(
         "--max-tokens",
@@ -168,6 +191,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--max-steps must be >= 1")
     if args.max_tokens < 1:
         parser.error("--max-tokens must be >= 1")
+    if not math.isfinite(args.temperature) or args.temperature < 0.0:
+        parser.error("--temperature must be a finite number >= 0")
     # n_tasks is split evenly across the domains. Validating here, before the
     # run directory or any partial output exists, because the integer division
     # in _evaluate_arm/_certificate used to round a non-divisible count down
@@ -218,6 +243,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(f"refusing to start benchmark scoring: {refusal}")
     base_url = args.base_url or os.environ.get("LOSSBENCH_BASE_URL")
     replay = None
+    replay_trial_seed_base: int | None = None
     if mode == RUNNER_REAL:
         refusals = real_run_refusals(
             model_ids, bool(args.models), prices, args.max_cost, args.unmetered, base_url
@@ -234,14 +260,16 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"cannot replay {args.replay_completions}: "
                 f"arms not in the file {absent}; {replay.problems[:3]}"
             )
+        try:
+            replay_trial_seed_base = _recorded_trial_seed_base(replay, args.trials)
+        except ValueError as exc:
+            parser.error(f"cannot replay {args.replay_completions}: {exc}")
     model_class: str | None
     if mode == RUNNER_REAL:
         model_class = CLASS_LLM if args.max_steps == 1 else CLASS_LLM_RETRY
     else:
         model_class = CLASS_REPLAY if mode == RUNNER_REPLAY else None
-    sampling: dict = {"max_tokens": args.max_tokens}
-    if args.temperature is not None:
-        sampling["temperature"] = args.temperature
+    sampling: dict = {"max_tokens": args.max_tokens, "temperature": args.temperature}
     # Seconds-precision timestamp, not just a date: two invocations with the
     # same seed/max_steps on the same day must not collide on run_dir and
     # silently share (and re-append to) one workload.duckdb.
@@ -291,8 +319,13 @@ def main(argv: Sequence[str] | None = None) -> None:
             "requested_model_ids": {m: m for m in model_ids},
             "provider_model_ids": {},
             "temperature": args.temperature,
-            "temperature_note": (
-                "null means no temperature was sent and the endpoint's default applied"
+            "temperature_note": "pinned and sent on every request",
+            "seed_base": args.seed,
+            "trial_seed_rule": "trial t requests seed_base + t",
+            "requested_trial_seeds": list(range(args.seed, args.seed + args.trials)),
+            "seed_note": (
+                "seed is a request parameter; some gateways ignore it, so this "
+                "configuration is requested-deterministic, not guaranteed reproducible"
             ),
             "max_tokens": args.max_tokens,
             "prices_usd_per_1m_tokens": {
@@ -309,11 +342,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         runconfig["replay"] = {
             "completions_sha256": replay.sha256,
             "n_records": len(replay),
+            "recorded_trial_seed_base": replay_trial_seed_base,
+            "recorded_trial_seeds": replay.trial_seeds(),
+            "trial_seed_rule": (
+                "lookup uses the seed values stored in the completions file; "
+                "no endpoint seed is requested by a replay"
+            ),
             "note": (
                 "re-score of stored completions; no endpoint was called and "
                 "this directory is not a real-inference artifact"
             ),
         }
+        if replay_trial_seed_base != args.seed:
+            runconfig["replay"]["legacy_seed_note"] = (
+                f"the frozen completions record trial seed base {replay_trial_seed_base}, "
+                f"not the generation seed {args.seed}; replaying those bytes does not "
+                "retroactively change what the original run requested"
+            )
     (run_dir / "runconfig.json").write_text(json.dumps(runconfig, indent=2))
 
     tracker = BudgetTracker(args.max_cost) if mode == RUNNER_REAL else None
@@ -360,6 +405,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 sampling=sampling,
                 log=log,
                 replay=replay,
+                trial_seed_base=replay_trial_seed_base,
             )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
@@ -386,6 +432,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             use_stub,
             args.seed,
             args.max_steps,
+            real_sampling=runconfig.get("endpoint") if mode == RUNNER_REAL else None,
         )
         print(f"  {model_id}: pass={summary['pass_at_1']:.3f} "
               f"pass^k={summary['pass_k']:.3f} parse={summary['parse_rate']:.3f} "

@@ -57,19 +57,31 @@ def _runner_for(
         runner = cast(ModelRunner, RecordingRunner(runner, log))
     return runner if tracker is None else BudgetedRunner(runner, tracker)
 
-def _evaluate_arm(runner_for_domain, seed: int, n_tasks: int, trials: int, max_steps: int):
+def _evaluate_arm(
+    runner_for_domain,
+    seed: int,
+    n_tasks: int,
+    trials: int,
+    max_steps: int,
+    trial_seed_base: int | None = None,
+):
     """Evaluate one arm across all domains; returns (tasks, results, summary).
 
     ``runner_for_domain(domain, domain_tasks)`` builds the runner. Results
-    are ordered task-major (all trials of task 0, then task 1, ...).
+    are ordered task-major (all trials of task 0, then task 1, ...). The
+    suite is generated with ``seed``; by default trial t is run with
+    ``seed + t``. ``trial_seed_base`` exists only so a replay can address the
+    seed values recorded in an old completions file; it is never a licence to
+    relabel that file as a new run.
     """
+    base = seed if trial_seed_base is None else trial_seed_base
     tasks = []
     results = []
     for domain in DOMAINS:
         domain_tasks = generate_suite(domain, seed=seed, n_tasks=n_tasks // len(DOMAINS))
         harness = EvalHarness(runner_for_domain(domain, domain_tasks), max_steps=max_steps)
         tasks.extend(domain_tasks)
-        results.extend(harness.run_suite(domain_tasks, trials=trials, seed=1))
+        results.extend(harness.run_suite(domain_tasks, trials=trials, seed=base))
     return tasks, results, summarize_suite(results)
 
 def _evaluate_model(
@@ -85,6 +97,7 @@ def _evaluate_model(
     sampling=None,
     log=None,
     replay=None,
+    trial_seed_base: int | None = None,
 ):
     """Evaluate one model across all domains; returns (tasks, results, summary)."""
     return _evaluate_arm(
@@ -95,6 +108,7 @@ def _evaluate_model(
         n_tasks,
         trials,
         max_steps,
+        trial_seed_base=trial_seed_base,
     )
 
 def _arm_classes(

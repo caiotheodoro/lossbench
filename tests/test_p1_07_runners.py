@@ -121,7 +121,7 @@ class _SeedProbeOpenAI:
         self.chat = type("Chat", (), {"completions": completions})()
 
 
-def test_openai_compat_forwards_seed_to_wire(monkeypatch):
+def test_openai_compat_forwards_seed_and_temperature_to_wire(monkeypatch):
     monkeypatch.setenv("LOSSBENCH_TEST_API_KEY", "sk-test-123")
     _SeedProbeOpenAI.requests = []
     monkeypatch.setattr(openai_compat.openai, "OpenAI", _SeedProbeOpenAI)
@@ -129,8 +129,11 @@ def test_openai_compat_forwards_seed_to_wire(monkeypatch):
         "openai_compat",
         model_id="some-model",
         api_key_env="LOSSBENCH_TEST_API_KEY",
+        temperature=0.0,
     )
     runner.decide("prompt", seed=123)
     runner.decide("prompt")
     assert _SeedProbeOpenAI.requests[0]["seed"] == 123
+    assert _SeedProbeOpenAI.requests[0]["temperature"] == 0.0
     assert "seed" not in _SeedProbeOpenAI.requests[1]
+    assert _SeedProbeOpenAI.requests[1]["temperature"] == 0.0
