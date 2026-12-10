@@ -1,0 +1,1853 @@
+{
+  "models": {
+    "phi-4-mini-instruct-q4_k_m": {
+      "answer_rate": 1.0,
+      "error_count": 933,
+      "error_counts_by_severity": {
+        "CRITICAL": 0,
+        "HIGH": 241,
+        "LOW": 264,
+        "MEDIUM": 428
+      },
+      "error_rate": 0.311,
+      "missing_stated_p_error_count": 0,
+      "n_rows": 3000,
+      "outcome_classes": {
+        "correct": 2067,
+        "false_positive_review": 153,
+        "other_error": 780
+      },
+      "parse_rate": 1.0,
+      "profiles": {
+        "flat": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 824.0,
+              "c_human": 1.0,
+              "escalated": 162.0,
+              "loss": 986.0,
+              "review_cost": 162.0,
+              "review_load": 0.054,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 865.0,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 933.0,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 865.0,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 933.0,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 933.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 933.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 153.0,
+          "frozen_v1_loss": 933.0,
+          "loss_delta_review_minus_frozen": 0.0,
+          "other_error_cost": 780.0,
+          "review_semantics_loss": 933.0
+        },
+        "principal_risk": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 197924.0,
+              "c_human": 1.0,
+              "escalated": 162.0,
+              "loss": 198086.0,
+              "review_cost": 162.0,
+              "review_load": 0.054,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 237934.0,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 238002.0,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 237934.0,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 238002.0,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 245544.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 245544.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 153.0,
+          "frozen_v1_loss": 245544.0,
+          "loss_delta_review_minus_frozen": 0.0,
+          "other_error_cost": 245391.0,
+          "review_semantics_loss": 245544.0
+        },
+        "reconciliation": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 2481.2000000000035,
+              "c_human": 1.0,
+              "escalated": 162.0,
+              "loss": 2643.2000000000035,
+              "review_cost": 162.0,
+              "review_load": 0.054,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 2882.2000000000025,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 2950.2000000000025,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 2882.2000000000025,
+              "c_human": 1.0,
+              "escalated": 68.0,
+              "loss": 2950.2000000000025,
+              "review_cost": 68.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 3013.2000000000016,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3013.2000000000016,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 153.0,
+          "frozen_v1_loss": 2890.8,
+          "loss_delta_review_minus_frozen": 122.4,
+          "other_error_cost": 2860.2,
+          "review_semantics_loss": 3013.2
+        },
+        "review_heavy": {
+          "c_human": 25.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 25.0,
+              "escalated": 3000.0,
+              "loss": 75000.0,
+              "review_cost": 75000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 15466.0,
+              "c_human": 25.0,
+              "escalated": 162.0,
+              "loss": 19516.0,
+              "review_cost": 4050.0,
+              "review_load": 0.054,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 17471.0,
+              "c_human": 25.0,
+              "escalated": 68.0,
+              "loss": 19171.0,
+              "review_cost": 1700.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 17471.0,
+              "c_human": 25.0,
+              "escalated": 68.0,
+              "loss": 19171.0,
+              "review_cost": 1700.0,
+              "review_load": 0.02266666666666667,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 18126.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18126.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 3825.0,
+          "frozen_v1_loss": 14454.0,
+          "loss_delta_review_minus_frozen": 3672.0,
+          "other_error_cost": 14301.0,
+          "review_semantics_loss": 18126.0
+        }
+      },
+      "provider_error_count": 0
+    },
+    "qwen2.5-7b-instruct-q4_k_m": {
+      "answer_rate": 1.0,
+      "error_count": 1060,
+      "error_counts_by_severity": {
+        "CRITICAL": 0,
+        "HIGH": 299,
+        "LOW": 357,
+        "MEDIUM": 404
+      },
+      "error_rate": 0.35333333333333333,
+      "missing_stated_p_error_count": 0,
+      "n_rows": 3000,
+      "outcome_classes": {
+        "correct": 1940,
+        "false_positive_review": 64,
+        "other_error": 996
+      },
+      "parse_rate": 1.0,
+      "profiles": {
+        "flat": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 602.0,
+              "c_human": 1.0,
+              "escalated": 1411.0,
+              "loss": 2013.0,
+              "review_cost": 1411.0,
+              "review_load": 0.4703333333333333,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 1060.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 1060.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 64.0,
+          "frozen_v1_loss": 1060.0,
+          "loss_delta_review_minus_frozen": 0.0,
+          "other_error_cost": 996.0,
+          "review_semantics_loss": 1060.0
+        },
+        "principal_risk": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 52982.0,
+              "c_human": 1.0,
+              "escalated": 1411.0,
+              "loss": 54393.0,
+              "review_cost": 1411.0,
+              "review_load": 0.4703333333333333,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 303397.0,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 303397.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 64.0,
+          "frozen_v1_loss": 303397.0,
+          "loss_delta_review_minus_frozen": 0.0,
+          "other_error_cost": 303333.0,
+          "review_semantics_loss": 303397.0
+        },
+        "reconciliation": {
+          "c_human": 1.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 1.0,
+              "escalated": 3000.0,
+              "loss": 3000.0,
+              "review_cost": 3000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 826.4000000000015,
+              "c_human": 1.0,
+              "escalated": 1411.0,
+              "loss": 2237.4000000000015,
+              "review_cost": 1411.0,
+              "review_load": 0.4703333333333333,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 3516.6000000000076,
+              "c_human": 1.0,
+              "escalated": 0.0,
+              "loss": 3516.6000000000076,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 64.0,
+          "frozen_v1_loss": 3465.4,
+          "loss_delta_review_minus_frozen": 51.2,
+          "other_error_cost": 3452.6,
+          "review_semantics_loss": 3516.6
+        },
+        "review_heavy": {
+          "c_human": 25.0,
+          "coverage_curve": [
+            {
+              "business_loss": 0.0,
+              "c_human": 25.0,
+              "escalated": 3000.0,
+              "loss": 75000.0,
+              "review_cost": 75000.0,
+              "review_load": 1.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.0
+            },
+            {
+              "business_loss": 4132.0,
+              "c_human": 25.0,
+              "escalated": 1411.0,
+              "loss": 39407.0,
+              "review_cost": 35275.0,
+              "review_load": 0.4703333333333333,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.05
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.1
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.15
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.2
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.25
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.3
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.35
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.4
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.45
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.5
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.55
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.6
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.65
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.7
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.75
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.8
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.85
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.9
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 0.95
+            },
+            {
+              "business_loss": 18863.0,
+              "c_human": 25.0,
+              "escalated": 0.0,
+              "loss": 18863.0,
+              "review_cost": 0.0,
+              "review_load": 0.0,
+              "reviewer_error_rate": 0.0,
+              "threshold": 1.0
+            }
+          ],
+          "coverage_curve_points": 21,
+          "coverage_note": "cost-included risk-coverage curve over stated P(error); missing stated confidence makes the curve not measurable rather than imputed",
+          "false_positive_review_cost": 1600.0,
+          "frozen_v1_loss": 17327.0,
+          "loss_delta_review_minus_frozen": 1536.0,
+          "other_error_cost": 17263.0,
+          "review_semantics_loss": 18863.0
+        }
+      },
+      "provider_error_count": 0
+    }
+  },
+  "provenance": {
+    "canonical_arms": [
+      "qwen2.5-7b-instruct-q4_k_m",
+      "phi-4-mini-instruct-q4_k_m"
+    ],
+    "completion_rows": 6000,
+    "completion_rows_sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f",
+    "expected_completion_rows_sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f",
+    "module_sha256": "9e50b685032b06c33dea20583b0bedadcfcebb77c0f29d3efb8ef7c5f171d6f8",
+    "source_runconfig_sha256": "f1bfdf04b77feb188bcbca5ed42c541ceb7cc58d05ca9c62f9f93619c3644c24"
+  },
+  "review_cost_semantics": {
+    "c_human_meaning": "cost of one human review, charged once per escalation",
+    "c_human_yaml_field": "escalate_cost",
+    "coverage_rule": "risk-coverage loss uses exact per-outcome error costs under the same review-cost semantics (false-positive reviews at c_human, other errors at K(task.severity), correct rows zero), plus c_human times escalated cases; reviewer_error_rate defaults to the explicit perfect-review assumption 0.0",
+    "false_positive_rule": "an explicit EXCEPTION verdict on a clean reconciliation MATCH task is priced at c_human instead of the task LOW severity band; the review cost is not charged twice",
+    "id": "review-cost-semantics-v1",
+    "other_errors_rule": "all other verifier-failed outcomes keep K(task.severity)"
+  },
+  "schema": "lossbench.cost-risk-replay.v1",
+  "source_artifact": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1",
+  "status": "post hoc stored-completion sensitivity; zero inference; not a new measurement outcome",
+  "suite": {
+    "n_tasks": 3000,
+    "seed": 7,
+    "task_manifest_sha256": "3b4dd40ae1ec1fe08ebb2758b72ac538e81a028759e9557de15ab212084f4760",
+    "task_order_sha256": "ebeae800d9b5bc5095242355855a1eb906f4d334694f06e5bc175e854746668e",
+    "tasks_per_domain": 1000
+  }
+}

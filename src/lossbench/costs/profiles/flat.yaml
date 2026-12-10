@@ -2,6 +2,7 @@ id: flat
 description: >-
   Flat cost model. Every severity costs the same. Used for the H0 theorem
   test: with flat K, loss ranking must equal accuracy ranking.
+  Flat severity control; escalate_cost is c_human, the cost of one human review.
 version: "0.1.0"
 severity_costs:
   LOW: 1.0

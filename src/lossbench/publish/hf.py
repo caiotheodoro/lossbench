@@ -33,6 +33,11 @@ from pathlib import Path
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.metrics.dataset_composition import (
+    critical_outcome_evidence,
+    dataset_composition_document,
+    render_card_composition_table,
+)
 from lossbench.schema import Severity
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -1036,6 +1041,19 @@ def _build_payload_into(
         json.dumps(weights, indent=2, default=str) + "\n", encoding="utf-8"
     )
 
+    cost_risk_path = _REPO_ROOT / "derived-artifacts/cost-risk-replay-seed7/cost_risk_replay.json"
+    critical_outcome = (
+        critical_outcome_evidence(json.loads(cost_risk_path.read_text(encoding="utf-8")))
+        if cost_risk_path.exists()
+        else None
+    )
+    composition = dataset_composition_document(
+        {
+            "eval": (EVAL_SEED, eval_tasks),
+            "train": (TRAIN_SEED, train_tasks),
+        },
+        critical_outcome=critical_outcome,
+    )
     card = exporter.build_dataset_card(
         benchmark_id="LossBench finance-v1",
         description=(
@@ -1075,6 +1093,7 @@ def _build_payload_into(
         contact="https://github.com/caiotheodoro/lossbench/issues",
         results_table=results_table,
         coverage_note=coverage_note,
+        severity_composition_table=render_card_composition_table(composition),
         honest_limits=_honest_limits(bool(generated_at)),
     )
     (out / "README.md").write_text(card, encoding="utf-8")

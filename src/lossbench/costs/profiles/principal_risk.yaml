@@ -3,6 +3,7 @@ description: >-
   Large-value settlement emphasis. Fat-tailed: a missed HIGH/CRITICAL
   exception is principal at risk (multi-million exposure), review is cheap
   relative to the tail.
+  escalate_cost is c_human, the cost of one human review; review-cost-semantics-v1 prices a clean reconciliation false-positive review once at c_human rather than LOW.
 version: "0.1.0"
 sources:
   - title: "BIS Triennial FX survey 2022"

@@ -3,6 +3,7 @@ description: >-
   Operational back-office costs for reconciliation exception handling.
   Representative ratios (unit = one analyst review unit); empirical anchors
   to be added in P1.14 severity-cost registry.
+  escalate_cost is c_human, the cost of one human review; review-cost-semantics-v1 prices a clean reconciliation false-positive review once at c_human rather than LOW.
 version: "0.1.0"
 sources:
   - title: "Fed Payments Study 2024 topline"

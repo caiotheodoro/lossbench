@@ -78,6 +78,10 @@ $severity_bullets
 Severity bands describe the business impact of failure and are assigned at
 generation time, never inferred from model outputs.
 
+## Severity composition
+
+$severity_composition_table
+
 ## Cost models
 
 Severity costs are **pluggable inputs**, not constants of the dataset. Each
@@ -87,6 +91,13 @@ Loss numbers therefore depend on the chosen cost model, and conclusions must
 be shown across a K range — sweeping the severity-cost scale as well as the
 pass@k window — so that rankings do not silently depend on one arbitrary
 operating point.
+
+The serialized `escalate_cost` field is exactly `c_human`, the cost of one
+human review. Under `review-cost-semantics-v1`, an explicit EXCEPTION verdict
+on a clean reconciliation MATCH task is a false-positive review and is priced
+once at `c_human`, rather than as the task's LOW severity band; other failed
+outcomes retain their severity cost. Frozen finance-v1 leaderboard losses are
+not rewritten by this forward sensitivity semantics.
 
 ## Results
 
