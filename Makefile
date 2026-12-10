@@ -47,7 +47,8 @@ artifact-check:
 	@# check that the revision it records is an ancestor of HEAD.
 	@set -e; a=$$(mktemp -d); trap 'rm -rf "$$a"' EXIT; \
 	uv run python -m scripts.check_artifact --regenerate-into "$$a"; \
-	uv run python scripts/operational_loss_replay.py --check
+	uv run python scripts/operational_loss_replay.py --check; \
+	uv run python scripts/contamination_input_only_audit.py --check
 
 reproduce: artifact-check
 	@# The headline from committed artifacts: replay above, then rebuild the

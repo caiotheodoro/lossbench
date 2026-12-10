@@ -1,6 +1,6 @@
 # Plan status
 
-Status date: 2026-12-09. This page reports delivery against the written plan;
+Status date: 2026-12-10. This page reports delivery against the written plan;
 it does not narrow the plan. Evidence paths are relative to this repository.
 `spec:Lnnn` references are line numbers in
 `docs/superpowers/specs/2026-08-14-regretbench-design.md` at this revision.

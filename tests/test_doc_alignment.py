@@ -145,3 +145,55 @@ def test_launch_blog_cli_example_uses_existing_simulate_contract():
         "--cost-model reconciliation"
     ) in launch
     assert "no zero-code `lossbench proxy` command" in launch
+
+
+def test_control_plane_auth_docs_match_fail_closed_reference_boundary():
+    readme = _squash(_text("README.md"))
+    security = _squash(_text("SECURITY.md"))
+    architecture = _squash(_text("docs/ARCHITECTURE.md"))
+    assert "Tenant HTTP surfaces now fail closed unless" in readme
+    assert "constructor-injected bearer authentication" in readme
+    assert "health is public by default unless configured" in readme
+    assert "only a local reference" in readme
+    assert "boundary correction" in readme
+    assert "development reference only" in readme
+    assert security.count("fixed as a local code boundary") >= 2
+    assert "not production-security, deployment, or external validation evidence" in security
+    assert "does not solve redaction, ledger anchoring, secret management" in security
+    assert "constructor-injected bearer authentication and tenant authorization" in architecture
+    assert "local reference boundary only" in architecture
+    assert "POST /v1/decide (development only: no authentication)" not in readme
+
+
+def test_cost_provenance_docs_do_not_launder_assumptions_into_extractions():
+    from lossbench.costs.provenance import provenance_summary
+
+    assert provenance_summary() == {
+        "direct_source_field": 1,
+        "documented_transformation": 0,
+        "context_only_analogy": 9,
+        "owner_order_of_magnitude_assumption": 20,
+    }
+    architecture = _squash(_text("docs/ARCHITECTURE.md"))
+    paper = _squash(_text("docs/paper/lossbench-draft.md"))
+    launch = _squash(_text("docs/blog/lossbench-launch.md"))
+    significance = _squash(_text("docs/blog/why-lossbench-significant.md"))
+    for text in (architecture, paper, launch, significance):
+        assert "context-only" in text
+        assert "assumption" in text
+    assert (
+        "context-only sources and owner assumptions are not direct numeric extraction"
+        in architecture
+    )
+    assert "Most registry cost fields are currently assumptions or context" in paper
+    assert "the only current direct source-field extraction" in launch
+    assert "not direct numeric support from the opened Fedwire page" in significance
+    assert "## The empirical anchors" not in launch
+    assert "ten sourced anchors" not in significance
+    assert "registry of empirical anchors with citations" not in significance
+
+
+def test_artifact_check_reproduces_committed_input_contamination_audit():
+    makefile = _text("Makefile")
+    artifact_check = makefile.split("artifact-check:", 1)[1].split("\n\nreproduce:", 1)[0]
+    assert "scripts/contamination_input_only_audit.py --check" in artifact_check

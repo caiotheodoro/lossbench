@@ -145,8 +145,13 @@ def test_the_readme_interface_block_is_true():
     assert import_line
     for name in import_line.group(1).split(","):
         assert hasattr(lossbench, name.strip()), name
-    assert "no authentication" in readme
-    assert (ROOT / "SECURITY.md").exists()
+    assert "Tenant HTTP surfaces now fail closed unless" in readme
+    assert "constructor-injected bearer authentication" in readme
+    assert "only a local reference" in readme
+    assert "boundary correction" in readme
+    security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert "fixed as a local code boundary" in security
+    assert "not production-security, deployment, or external validation evidence" in security
 
 
 def test_the_published_blog_does_not_state_a_measured_divergence():

@@ -49,10 +49,12 @@ accuracy/loss divergence; see the H1 status below before citing the claim.
   plugin bridge, all over an append-only, hash-chained audit ledger.
 
 > [!WARNING]
-> Not for production use. The HTTP service has no authentication and trusts
-> the tenant id in the request, the ledger detects a naive edit but not a
-> truncation or a full rewrite, and nothing is redacted. See
-> [SECURITY.md](SECURITY.md).
+> Not for production use. Tenant HTTP surfaces now fail closed unless the app
+> uses constructor-injected bearer authentication and receives a valid credential
+> for the requested tenant; health is public by default unless configured
+> otherwise. That is only a local reference boundary correction: the ledger
+> detects a naive edit but not a truncation or a full rewrite, and nothing is
+> redacted. See [SECURITY.md](SECURITY.md).
 
 ## Results
 
@@ -91,8 +93,8 @@ claim follows.
 > Severity-weighted expected loss over agent trajectories ranks models and
 > policies differently from accuracy — and the divergence grows with cost
 > asymmetry. When severity is flat, loss ranking reduces to accuracy ranking
-> (an executable theorem test). Cost models are versioned, sourced, swappable
-> inputs; every conclusion is shown across a K range.
+> (an executable theorem test). Cost models are versioned, swappable inputs
+> with explicit extraction provenance; every conclusion is shown across a K range.
 
 Status: the flat-cost half (H0) is an identity and is tested. The divergence
 half (H1) has one pre-registered real-model measurement: two small quantised
@@ -119,8 +121,10 @@ or which rule, works its exception queue. H1 decides how they should choose:
 by pass rate, or by expected loss. If the two orders disagree and the team
 picks by pass rate, the cost is the loss gap between the two picks. On the
 seed-7 suite that gap is $74,767.83 per 1,000 tasks (95% interval
-[$28,230.95, $122,705.55]) under the sourced USD profile
-`usd_back_office_v1`, between the lookup table (highest pass rate among the
+[$28,230.95, $122,705.55]) under the USD profile
+`usd_back_office_v1` (whose registry inputs carry machine-readable extraction
+provenance rather than uniform empirical support), between the lookup table
+(highest pass rate among the
 deployable candidates) and phi-4-mini (lowest loss)
 (`derived-artifacts/stakes-usd-seed7/stakes.json`,
 `profiles.usd_back_office_v1.pick_by_accuracy_vs_loss`). That pair includes a
@@ -261,7 +265,7 @@ LossBench Control exposes five integration surfaces:
   CLI        lossbench costs/decide/metrics/simulate/version
   Library    from lossbench import PolicyEngine, LossGuardMiddleware
   OTel/proxy OpenAI-compatible capture, zero code change
-  Service    POST /v1/decide (development only: no authentication)
+  Service    POST /v1/decide (constructor-injected bearer auth; development reference only)
   Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
 ```
 

@@ -41,29 +41,29 @@ The benchmark is the measurement; the control plane is what turns the measuremen
 
 The loop is: **record** every decision as an append-only, hash-chained ledger event; **calibrate** risk features against resolved outcomes; **decide** with a Bayes-optimal rule — route to the model minimizing `p̂·K + price`, escalate when expected avoided loss exceeds review cost; **escalate** through durable review workflows with SLAs; and **replay** policies offline.
 
-The flagship demo is the replay step: re-run last month's workload under a different risk policy. Flip a threshold, replay the recorded events deterministically — zero LLM calls, because the decisions were already made and recorded — and read the counterfactual: total cost before and after, review load before and after, per-case differences. That turns "should we tighten the escalation threshold?" from a debate into a report. And because the ledger is hash-chained, the record you replayed is verifiably the record that happened; `verify()` recomputes the chain and detects tampering.
+The flagship demo is the replay step: re-run last month's workload under a different risk policy. Flip a threshold, replay the recorded events deterministically — zero LLM calls, because the decisions were already made and recorded — and read the counterfactual: total cost before and after, review load before and after, per-case differences. That turns "should we tighten the escalation threshold?" from a debate into a report. The ledger is hash-chained, and `verify()` recomputes the chain to detect edits to retained events; it does not by itself detect truncation or a wholesale rewrite without an external head anchor.
 
-One design rule keeps this from becoming marketing: cost models are sourced, versioned, pluggable inputs, and conclusions are always shown across a K range, never at one K. `K` is a versioned input to the benchmark, not a hidden constant. The report tells you where the answer holds and where it changes.
+One design rule keeps this from becoming marketing: cost models are versioned, pluggable inputs with machine-readable extraction provenance, and conclusions are always shown across a K range, never at one K. `K` is a versioned input to the benchmark, not a hidden constant. The report tells you where the answer holds and where it changes.
 
-## The empirical anchors
+## Cost anchors and provenance
 
-None of this is usable without numbers, and numbers are the contested part, so the anchors are published in an open registry with sources and confidence levels. Ten entries so far, order-of-magnitude:
+None of this is usable without numbers, and numbers are the contested part, so the anchors are published in an open registry with sources and a separate machine-readable extraction ledger (`src/lossbench/costs/data/source_extractions.yaml`). Ten entries so far, order-of-magnitude. The ledger is deliberately conservative: the ACH credit average below is the only current direct source-field extraction; the other numeric fields are explicitly context-only analogies or owner order-of-magnitude assumptions unless the ledger says otherwise.
 
-- **Misrouted wire:** typical $5M, range $1M–10M — the principal exposure when a Fedwire transfer lands in the wrong account (Fedwire service overview).
-- **Misposted ACH credit:** typical $3,881 — the average ACH credit value from the Federal Reserve Payments Study 2024, with the range spanning small retail to corporate postings.
-- **Fraud multiplier:** $3.75 of total cost per dollar of direct loss, range 2.5–5.0 (LexisNexis True Cost of Fraud).
-- **AML false-positive review:** $3–10 per analyst review — in a regime where more than 90% of AML alerts are false positives (LexisNexis). That number is why calibration and escalation precision are first-class metrics: review load is real money.
-- **Missed SAR:** $1M–100M regulatory penalty exposure (FinCEN enforcement actions).
-- **Settlement failure:** up to the $1B high bound, reflecting large-value FX turnover (BIS).
+- **Misposted ACH credit:** typical $3,881 — the average ACH credit value directly extracted from the Federal Reserve Payments Study 2024 and used as a transaction-value anchor, not a measured correction cost; the low/high correction-cost endpoints are owner assumptions.
+- **Misrouted wire:** typical $5M, range $1M–10M — context-informed owner assumptions. The opened Fedwire service overview supports large-value payment context but does not state these exact incident-cost numbers.
+- **Fraud multiplier:** $3.75 of total cost per dollar of direct loss, range 2.5–5.0 — owner order-of-magnitude assumptions, not direct extraction from the cited fraud source.
+- **AML false-positive review:** $3–10 per analyst review — owner order-of-magnitude assumptions. Treat review load as a contestable cost input, not a validated actuarial rate.
+- **Missed SAR:** $1M–100M regulatory penalty exposure — owner order-of-magnitude assumptions; the cited enforcement source was not usable as exact numeric extraction for this range.
+- **Settlement failure:** up to the $1B high bound — a context-only analogy informed by aggregate large-value FX turnover, not an extracted failed-settlement incident cost.
 
-The caveat is deliberate: these are public, order-of-magnitude anchors, not actuarial values. The registry says so, entry by entry, and invites you to contest them with your own ledger. The benchmark ships multiple cost profiles — flat, reconciliation, principal-risk, review-heavy — and your own YAML drops in.
+The caveat is deliberate: these are public, order-of-magnitude inputs, not actuarial values, and most are not direct numeric extractions. The registry and provenance sidecar say so entry by entry and invite you to contest them with your own ledger. The benchmark ships multiple cost profiles — flat, reconciliation, principal-risk, review-heavy — and your own YAML drops in.
 
 ## What's still open
 
 Keeping the negative results, as before:
 
 - **All data is synthetic.** There is no production financial data in the benchmark. The methodology is the subject; the claim is that the measurement is defensible, not that synthetic severity equals real financial loss. That equivalence is explicitly out of scope and we will not pretend otherwise.
-- **Severity costs are contested inputs.** The registry anchors are public and sourced, but "the cost of a misposted ACH" is not a physical constant. This is why every conclusion is shown across a K range.
+- **Severity costs are contested inputs.** The registry anchors are public and carry explicit extraction provenance, but many are context-only analogies or owner assumptions, and "the cost of a misposted ACH" is not a physical constant. This is why every conclusion is shown across a K range.
 - **The local judge calibration gap carries forward.** In the separate ReconForge project, a rubric fix was reported to take the DeepSeek judge from kappa 0.74 to 0.90 while the local fine-tuned judge regressed from 0.74 to 0.37; those imported figures are **NOT_VERIFIED-here** — extra rules pushed it off its training distribution. That gap stays open until a judge-specific fine-tune exists. LossBench inherits it.
 - **No production deployment data yet.** The replay lab runs on recorded traces from our own harnesses and the control plane's adapters. The 12-month goal — a finance operator or fintech team running the control plane on real workload — is a milestone, not an achievement.
 - **Small-n statistics.** Where runs use few seeds or few tasks, the reports say so and pair per-seed deltas with confidence intervals instead of hiding variance behind a single number. (As implemented today: paired task-bootstrap intervals within one suite seed; per-seed deltas are not implemented.)

@@ -4,12 +4,14 @@ LossBench is a research instrument. The control half (policy engine, HTTP
 service, ledger, adapters) is a reference implementation for experiments on
 synthetic data. Do not put it in front of real payments or real customer
 data. The limits below were observed by an independent audit of commit
-`2d0ea52` and are still true unless marked fixed.
+`2d0ea52` and are still true unless marked fixed. "Fixed" means only that the
+narrow reference-implementation code boundary changed in this repository; it
+is not production-security, deployment, or external validation evidence.
 
 | Area | Limit | Status |
 |---|---|---|
-| HTTP service | No authentication. Any caller can post decisions and events. | open |
-| HTTP service | The tenant id is read from the request body and trusted, so one caller can write ledger events for another tenant. | open |
+| HTTP service | Before the round-85 correction there was no authentication and any caller could post decisions and events. Tenant decision, configuration, and ledger-event surfaces now fail closed unless a constructor-injected authenticator accepts exactly one bearer credential; health is public by default unless explicitly configured otherwise. | fixed as a local code boundary |
+| HTTP service | Before the round-85 correction the tenant id was read from the request body and trusted, so one caller could write ledger events for another tenant. The authenticated principal's tenant must now match the requested tenant before those surfaces run. This does not solve redaction, ledger anchoring, secret management, or production deployment safety. | fixed as a local code boundary |
 | Ledger | The hash chain catches an edit to one stored event. It does not catch removal of the newest events (truncation) or a rewrite of the whole chain, because no head hash is anchored outside the store. | open |
 | Redaction | `proposed_action` and `observed_outcome` are stored as received. | open |
 | Policy engine | A severity that was supplied but not recognised (`"SEV1"`, `null`, a number) used to be read as LOW and routed without a human. It is now escalated; `"critical"` in any letter case is read as CRITICAL. `tests/test_engine_fail_closed.py`. | fixed |
