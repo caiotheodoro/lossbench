@@ -1,8 +1,10 @@
 import pytest
 
 from lossbench.costs.registry import (
+    cost_provenance_summary,
     list_cost_profiles,
     load_cost_profile,
+    validate_shipped_cost_source_provenance,
     wholly_unsourced_cost_profile_refusal,
 )
 from lossbench.run import cli as run_cli
@@ -59,6 +61,15 @@ def test_all_profiles_have_all_severities():
     for pid in list_cost_profiles():
         profile = load_cost_profile(pid)
         assert set(profile.severity_costs) == {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+
+
+def test_shipped_cost_source_extraction_sidecar_is_valid_through_registry_api():
+    validate_shipped_cost_source_provenance()
+    summary = cost_provenance_summary()
+    assert sum(summary.values()) == 30
+    assert summary["direct_source_field"] == 1
+    assert summary["context_only_analogy"] > 0
+    assert summary["owner_order_of_magnitude_assumption"] > 0
 
 
 def test_wholly_unsourced_non_control_profile_is_refused():

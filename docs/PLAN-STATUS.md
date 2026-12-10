@@ -1,6 +1,6 @@
 # Plan status
 
-Status date: 2026-12-09. This page reports delivery against the written plan;
+Status date: 2026-12-10. This page reports delivery against the written plan;
 it does not narrow the plan. Evidence paths are relative to this repository.
 `spec:Lnnn` references are line numbers in
 `docs/superpowers/specs/2026-08-14-regretbench-design.md` at this revision.
@@ -32,7 +32,7 @@ larger external-impact claim is delivered.
 | external model or agent evaluated by another party (`spec:L871`) | open | No independent external execution evidence; the measured boundary is in `docs/CLAIMS.md` | Independent external execution plus a citable artifact; cannot be produced by the owner or agents |
 | benchmark cited or integrated by a model/harness project (`spec:L872`) | open | No external citation/integration evidence; the measured boundary is in `docs/CLAIMS.md` | External adoption evidence; cannot be fabricated or self-supplied |
 | at least one finance operator or fintech team testing the control plane (`spec:L873`) | open | No operator/practitioner test evidence; production-use limits are in `SECURITY.md` | Real operator use, permissioned evidence, privacy/security review |
-| reproducible evidence that loss-aware policy beats cost-only routing at a fixed budget (`spec:L874`) | open | No related-work head-to-head artifact is present in the current integrated tree; the only committed measurement roster is `artifacts/2026-12-05T003713-openai_compat-seed7-steps1/runconfig.json` | Land a reviewed, protocol-exact offline head-to-head implementation and inspect its verdict at `experiments/related_work_h2h/results/h2h_seed7_llm.json`; if the evidence does not meet the criterion, change this row to `tested-not-met` |
+| reproducible evidence that loss-aware policy beats cost-only routing at a fixed budget (`spec:L874`) | tested-not-met | `experiments/related_work_h2h/results/h2h_seed7_llm.json` is present and complete; its post hoc routing comparisons record `loss_aware_beats_cost_only: false` for `reconciliation`, `principal_risk`, and `usd_back_office_v1` on the stored seed-7 workload | A future reviewed, protocol-exact governed measurement whose artifact meets the routing criterion, or an explicit maintainer-approved spec amendment; the present artifact is a workload-specific offline comparison, not live routing or external-validity evidence |
 | a credible decision between staff/lab adoption and product commercialization (`spec:L876`) | open | No owner decision record in `docs/DECISIONS.md` | Explicit owner/maintainer decision; agents cannot substitute for it |
 
 ## Baseline matrix arms promised by the spec
@@ -67,7 +67,7 @@ local open-weight models, one seed, one generation per task. H1 is
 `not_observed` under the frozen stored-severity construct. The USD stakes
 artifact is descriptive post hoc evidence, not H1 evidence. The stub artifact
 is pipeline smoke output only. The reproduction-gate and USD-stakes changes are
-present in this integration through the squash merges on
-current main (#54/#55, after #53). This integration does not include the
-engineering-quality or related-work head-to-head branches, and no row above may
-claim their results before maintainer review and integration.
+present in this integration. The offline related-work head-to-head artifact is
+also present and is the negative routing evidence behind the `tested-not-met`
+row above. No engineering-quality measurement artifact is present in the
+current tree. No row may claim future, external, or unintegrated evidence.

@@ -36,18 +36,25 @@ pre-registered real-model measurement did **not** observe the hypothesized
 accuracy/loss divergence; see the H1 status below before citing the claim.
 
 - **Evaluation half**: seeded finance back-office benchmarks (reconciliation,
-  payment repair, settlement risk) with verifier-as-oracle ground truth,
-  severity-weighted loss, cost-sensitivity analysis, and outcome-verified
-  scoring (pass^k, Trajectory Proper Score, false-success detection).
+  payment repair, settlement risk) with input-blind verifier-as-oracle ground
+  truth (internal deterministic self-verification, not independently implemented
+  or externally supplied labels), severity-weighted loss, cost-sensitivity
+  analysis, and outcome-verified
+  pass@k/pass^k scoring. Trajectory Proper Score and false-success detection are
+  implemented control-plane/adapter components, not measurements in the
+  committed flagship benchmark artifact; false success is structurally not
+  applicable to that self-verifying harness.
 - **Control half**: record -> calibrate -> decide -> escalate -> replay.
   Library, CLI, HTTP service, LangGraph middleware, and DeepSeek Harness
   plugin bridge, all over an append-only, hash-chained audit ledger.
 
 > [!WARNING]
-> Not for production use. The HTTP service has no authentication and trusts
-> the tenant id in the request, the ledger detects a naive edit but not a
-> truncation or a full rewrite, and nothing is redacted. See
-> [SECURITY.md](SECURITY.md).
+> Not for production use. Tenant HTTP surfaces now fail closed unless the app
+> uses constructor-injected bearer authentication and receives a valid credential
+> for the requested tenant; health is public by default unless configured
+> otherwise. That is only a local reference boundary correction: the ledger
+> detects a naive edit but not a truncation or a full rewrite, and nothing is
+> redacted. See [SECURITY.md](SECURITY.md).
 
 ## Results
 
@@ -86,8 +93,8 @@ claim follows.
 > Severity-weighted expected loss over agent trajectories ranks models and
 > policies differently from accuracy — and the divergence grows with cost
 > asymmetry. When severity is flat, loss ranking reduces to accuracy ranking
-> (an executable theorem test). Cost models are versioned, sourced, swappable
-> inputs; every conclusion is shown across a K range.
+> (an executable theorem test). Cost models are versioned, swappable inputs
+> with explicit extraction provenance; every conclusion is shown across a K range.
 
 Status: the flat-cost half (H0) is an identity and is tested. The divergence
 half (H1) has one pre-registered real-model measurement: two small quantised
@@ -114,8 +121,10 @@ or which rule, works its exception queue. H1 decides how they should choose:
 by pass rate, or by expected loss. If the two orders disagree and the team
 picks by pass rate, the cost is the loss gap between the two picks. On the
 seed-7 suite that gap is $74,767.83 per 1,000 tasks (95% interval
-[$28,230.95, $122,705.55]) under the sourced USD profile
-`usd_back_office_v1`, between the lookup table (highest pass rate among the
+[$28,230.95, $122,705.55]) under the USD profile
+`usd_back_office_v1` (whose registry inputs carry machine-readable extraction
+provenance rather than uniform empirical support), between the lookup table
+(highest pass rate among the
 deployable candidates) and phi-4-mini (lowest loss)
 (`derived-artifacts/stakes-usd-seed7/stakes.json`,
 `profiles.usd_back_office_v1.pick_by_accuracy_vs_loss`). That pair includes a
@@ -128,9 +137,10 @@ model-free arm, so it is outside the H1 rule, and the figure is post hoc.
 | Hidden-state v0 floor, control only (D017, C18) | All four registered gates pass on 600 fixed synthetic tasks with zero model calls. The strongest trivial control passes 0.2867. | H1 |
 | First model pilot of that extension (D030, C19) | **`INCOMPLETE_NO_MODEL_EVIDENCE`**. The CPU-generation stop fired after 402 of 600 first evaluation rows. No accuracy scorer ran. | model capability, H1 |
 | Amended successor (D034, C20) | **`INFEASIBLE_ENVIRONMENT`**. The screen requires 110,149.48775 generation CPU-seconds against the 100,800-second hard cap, so no generation call was authorized. | model capability, H1, a validated harness |
+| HSR-micro corrective generation run (`D038`-`D040`) | **`VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`**. Generation completed, but validation fails `wire_response_hash_and_session_crosscheck` on repeat cache fields. | model capability, incapacity, hidden-state reasoning, H1 |
 
 <details>
-<summary>The three outcomes in full</summary>
+<summary>The hidden-state outcomes in full</summary>
 
 That lookup-table defeat is now being made interpretable rather than hidden:
 D017 registered a bounded hidden-state v0 extension with noisy witness
@@ -183,6 +193,20 @@ pending a future freeze, not a D034 amendment or measurement. No model capabilit
 or incapacity result, comparator separation, H1 evidence, or external-validity
 evidence exists. See C20 in `docs/CLAIMS.md` and
 `experiments/vnext_hidden_v1/README.md`.
+
+The later HSR-micro corrective line is separate from those stopped pilots. Under
+`D038`-`D040`, generation completed blinded and strict scoring ran. The committed
+summary artifact's strict parse, strict schema-valid, and strict correct counts are all
+zero, but the governing validation report does not pass:
+`wire_response_hash_and_session_crosscheck` reports repeat-phase cache-field
+mismatches. Under the frozen protocol the outcome is exactly
+**`VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`**. The validation failure is
+surfaced as governance fact only; it is not a repair, resumption, capability or
+incapacity result, hidden-state-reasoning result, or H1 result. The boundary is
+also noted in `docs/CLAIMS.md`; see
+`experiments/hsr_micro_v1/results/model_hsr_micro_v1_qwen15_r45_corrective/summary.json`
+and
+`experiments/hsr_micro_v1/validation/model_hsr_micro_v1_qwen15_r45_corrective/validation_report.json`.
 
 </details>
 
@@ -241,7 +265,7 @@ LossBench Control exposes five integration surfaces:
   CLI        lossbench costs/decide/metrics/simulate/version
   Library    from lossbench import PolicyEngine, LossGuardMiddleware
   OTel/proxy OpenAI-compatible capture, zero code change
-  Service    POST /v1/decide (development only: no authentication)
+  Service    POST /v1/decide (constructor-injected bearer auth; development reference only)
   Adapters   lossbench-langgraph middleware, lossbench-dsh plugin
 ```
 
@@ -261,9 +285,13 @@ interface mechanism only; it does not validate a domain scientifically.
 1. Every decision lands in the audit ledger as a `DecisionEvent`
    (model, prompt hash, calibrated risk, expected loss, policy revision, cost).
 2. `ReplayLab.simulate(events, policy, new_threshold)` re-decides the whole
-   workload deterministically — zero LLM calls.
+   workload deterministically — zero LLM calls. Missing severity keys keep the
+   documented LOW default; present malformed or explicit-null severity fails
+   closed instead of being priced as LOW.
 3. Read the counterfactual: total loss, review load, per-case diffs with
-   evidence bundles.
+   evidence bundles. The default zero missed-review rate is an explicit perfect
+   review assumption; `review_miss_rate` is only a bounded sensitivity-scenario
+   input, not measured human-review effectiveness.
 
 ```python
 from lossbench.ledger import AuditLedger

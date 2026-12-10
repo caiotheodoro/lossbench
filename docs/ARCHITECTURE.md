@@ -11,10 +11,16 @@ and status log live in `docs/IMPLEMENTATION.md`.
 
 LossBench is one project with two halves sharing one trajectory contract.
 
-- **Evaluation half (the benchmark)**: seeded task generators with
-  verifier-as-oracle, outcome-verified scoring (pass^k, TPS, false-success
-  detection), severity-weighted loss, cost-sensitivity analysis, and the
-  frontier report. Public artifact: dataset + leaderboard on Hugging Face.
+- **Evaluation half (the benchmark)**: seeded task generators with an
+  input-blind verifier-as-oracle admission check (internal deterministic
+  self-verification, not independently implemented or externally supplied
+  labels), outcome-verified pass@k/pass^k scoring, severity-weighted loss,
+  calibration, cost-sensitivity analysis, and the frontier report. TPS and
+  false-success detection are implemented scoring
+  components for recorded trajectories/claim-then-verify adapters; the committed
+  flagship benchmark artifact carries no TPS measurement and marks false success
+  as not applicable to its self-verifying harness. Hugging Face packaging exists,
+  but no live external dataset/leaderboard artifact is claimed.
 - **Control half (the control plane)**: record -> calibrate -> decide ->
   escalate -> replay. Library, CLI, HTTP service, and harness adapters
   (LangGraph middleware, dsh plugin bridge) that consume and produce the same
@@ -24,12 +30,12 @@ LossBench is one project with two halves sharing one trajectory contract.
 flowchart TB
     subgraph BENCH[Evaluation half]
         GEN[Task generators<br/>reconciliation / payment_repair / settlement]
-        VER[Verifier-as-oracle<br/>100% agreement, sealed]
+        VER[Input-blind verifier-as-oracle<br/>100% generator/verifier agreement]
         EVAL[Eval harness<br/>trajectories, pass^k]
-        SCORE[Scoring engine<br/>loss / TPS / false-success]
+        SCORE[Benchmark scoring<br/>loss / pass^k / calibration]
         SENS[Cost-sensitivity<br/>rankings vs K ratios]
         REP[Frontier report]
-        HF[(HF dataset + leaderboard)]
+        HF[(HF packaging<br/>not currently published)]
         GEN --> VER
         GEN --> EVAL
         EVAL --> SCORE
@@ -39,7 +45,7 @@ flowchart TB
     end
 
     subgraph CONTROL[Control half]
-        REC[Recorder<br/>OTel spans / proxy / CLI wrap]
+        REC[Recorder<br/>OTel spans / library proxy]
         LEDGER[(Audit ledger<br/>Postgres/DuckDB, hash-chained)]
         FEAT[Risk features]
         CAL[Calibration<br/>scipy + scikit-learn]
@@ -62,8 +68,10 @@ flowchart TB
 
 ## 2. The metric (one paragraph)
 
-`K(σ)` is the business cost of a failure at severity σ, from a versioned,
-sourced `CostProfile`. The severity band is therefore a construct, not a
+`K(σ)` is the business cost of a failure at severity σ, from a versioned
+`CostProfile` whose registry inputs carry machine-readable extraction
+provenance; context-only sources and owner assumptions are not direct numeric
+extraction. The severity band is therefore a construct, not a
 cosmetic label: frozen finance-v1 loss uses stored `task.severity`; settlement
 also has a state-derived `exposure_class`; and the cost profiles apply no
 additional exposure or amount multiplier. The exact distinction, generated
@@ -104,7 +112,7 @@ sequenceDiagram
     H->>C: cache_key(model, prompt_hash, seed)
     C-->>H: hit ? reuse : runner.decide(...)
     H->>S: TrialResult list
-    S->>S: pass@k, pass^k, TPS (false_success_rate n/a: self-verifying harness)
+    S->>S: pass@k, pass^k, loss, calibration (false_success_rate n/a: self-verifying harness)
     S->>R: losses + sensitivities + calibration
     R->>R: markdown / HTML, honest limits
 ```
@@ -127,7 +135,7 @@ sequenceDiagram
         H-->>M: APPROVE / REJECT / AMEND
         H->>L: REVIEW_RESOLVED event
     end
-    L->>L: verify() recomputes chain (tamper detection)
+    L->>L: verify() recomputes chain (stored-edit detection)
 ```
 
 ### 3.3 Replay flow (offline counterfactual, zero LLM calls)
@@ -145,7 +153,11 @@ ReplayOutcome { before_loss, after_loss,
 ```
 
 The flagship demo: "re-run last month under a different risk policy" — flip a
-threshold, replay the recorded workload, read the counterfactual cost.
+threshold, replay the recorded workload, read the counterfactual cost. Replay
+preflights severity before pricing: an absent severity key keeps the documented
+LOW default, while a present malformed or explicit-null value fails closed. Its
+zero missed-review default is a scenario assumption, and `review_miss_rate` is
+a bounded sensitivity input, not measured human-review effectiveness.
 
 ## 4. Module map
 
@@ -153,27 +165,29 @@ threshold, replay the recorded workload, read the counterfactual cost.
 |---|---|---|
 | `lossbench.schema` | `schema.py` | Contract registry: `DecisionEvent`, `Task`, `DecisionRequest/Response`, `CostProfile`, `PolicyBundle`, `Severity`, `DecisionKind` |
 | `lossbench.severity_v1` | `severity_v1.py` | Frozen `lossbench.loss-severity.v1` construct schema, exact forward mappings, and legacy-evidence provenance boundary |
+| `lossbench.economic` | `economic.py` | Shared finite nonnegative money/loss scalar validation used at economic ingress boundaries |
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
-| `lossbench.costs` | `registry.py`, `registry_data.py`, `profiles/*.yaml`, `data/registry.yaml` | Versioned cost profiles + 10-entry empirical severity-cost registry; strict custom YAML loading |
+| `lossbench.costs` | `registry.py`, `registry_data.py`, `provenance.py`, `profiles/*.yaml`, `data/registry.yaml`, `data/source_extractions.yaml` | Versioned cost profiles, registry inputs, and strict offline extraction-provenance validation; strict custom YAML loading |
 | `lossbench.extensions` | `extensions.py` | Explicit in-process registry for third-party domains, verifier dispatch names and model-runner kinds; custom verifier dispatch is bridged through a process-local synthetic module outside the frozen harness closure, while shipped finance-v1 verifier names keep the frozen lazy-import path unless explicitly replaced |
 | `lossbench.generate` | `reconciliation.py`, `payment_repair.py`, `settlement.py`, `taxonomy.py` | Seeded generators with verifier-as-oracle, task signatures |
-| `lossbench.contamination` | `monitor.py` | exact and content (prompt-independent) signature overlap, leak detection in train, digit-masked template-twin rate |
+| `lossbench.contamination` | `monitor.py` | exact, answer-inclusive/content, gold-independent input, and digit-masked template signatures; historical certificate meanings are preserved while input overlap is reported explicitly |
 | `lossbench.cache` | `store.py` | Byte-identical response cache (DuckDB), hit-rate accounting |
 | `lossbench.calibrate` | `methods.py`, `pipeline.py` | Temperature/Platt/isotonic calibration; ledger-label -> policy fitting |
 | `lossbench.features` | `extract.py` | Risk feature extraction (per-event + trajectory aggregates) |
-| `lossbench.policy` | `bundle.py`, `engine.py`, `fit.py` | YAML policy loading, decision engine (5-rule precedence), threshold fitting |
-| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py` | Model runner protocol; stub; OpenAI-compatible; baseline registry |
+| `lossbench.policy` | `bundle.py`, `engine.py`, `fit.py`, `severity.py` | YAML policy loading, decision engine (5-rule precedence), threshold fitting, replay severity key-presence contract |
+| `lossbench.run` | `pricing.py` | Paid-run price parsing and admission checks with finite nonnegative price validation |
+| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py`, `budget.py` | Model runner protocol; stub; OpenAI-compatible; baseline registry; fail-closed paid-run spend ceiling accounting |
 | `lossbench.record` | `recorder.py`, `proxy.py` | OTel span recorder, event_from_trace, OpenAI-compatible proxy |
 | `lossbench.cli` | `main.py`, `commands.py` | `lossbench` CLI: metrics, costs, decide, simulate, version |
-| `lossbench.ledger` | `store.py` | Append-only audit ledger with SHA-256 hash chain, tamper verification |
+| `lossbench.ledger` | `store.py` | Append-only audit ledger with SHA-256 hash chain and stored-edit verification; truncation/full rewrite requires an external anchor not implemented here |
 | `lossbench.scoring` | `tps.py`, `passk.py`, `false_success.py` | Trajectory Proper Score; outcome-verified pass@k/pass^k; false-success rate (claim-then-verify adapters only — n/a for the self-verifying harness) |
 | `lossbench.eval` | `harness.py` | Agent-mode evaluation harness with caching and domain verifier dispatch |
-| `lossbench.replay` | `simulator.py` | Counterfactual policy replay (deterministic, no LLM calls) |
+| `lossbench.replay` | `simulator.py` | Counterfactual policy replay (deterministic, no LLM calls), fail-closed malformed-severity handling, finite loss inputs, explicit review-miss scenario input |
 | `lossbench.hitl` | `review.py` | Review requests/resolutions backed by the ledger |
 | `lossbench.adapters` | `langgraph.py`, `dsh/plugin.py` | LangGraph middleware; dsh plugin bridge + manifest |
 | `lossbench.report` | `generator.py`, `templates.py`, `frontier.py` | Markdown/HTML report rendering; frontier report assembly |
-| `lossbench.server` | `app.py`, `store.py` | Multitenant FastAPI decision service |
+| `lossbench.server` | `app.py`, `auth.py`, `store.py` | Multitenant FastAPI decision service with constructor-injected bearer authentication and tenant authorization |
 | `lossbench.util` | `canonical.py`, `determinism.py`, `yaml_config.py` | Canonical JSON, hashing, seed policy, fail-closed YAML model loading |
 | `packaging/hf` | `exporter.py`, `eval.yaml` | HF Community Evals registration + dataset card packaging |
 | `packaging/dsh` | `plugin.manifest.json` | dsh plugin manifest template |
@@ -185,13 +199,15 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `DecisionEvent` | Append-only record of one decision point | `event_id`, `trace_id`, `trajectory_id`, `tenant_id`, `prompt_hash`, `model_id`, `calibrated_probability`, `expected_loss`, `decision`, `policy_id`, `cost_model_id`, `token_usage`, costs, `evidence_hash` |
 | `Task` | Benchmark task; must pass its domain verifier | `id`, `domain`, `prompt`, `initial_state`, `gold`, `severity`, `verifier`, `cost_model_ref`, `signature` |
 | `DecisionRequest/Response` | Policy point I/O | request: `tenant_id`, `task_type`, `proposed_action`, `risk_features`, `available_models`; response: `decision`, `selected_model`, `requires_human`, `expected_loss` |
-| `CostProfile` | Versioned, sourced `K(σ)` | `severity_costs[LOW..CRITICAL]`, `escalate_cost`, `judge_cost`, `sources` |
+| `CostProfile` | Versioned `K(σ)` with source/provenance metadata | `severity_costs[LOW..CRITICAL]`, `escalate_cost`, `judge_cost`, `sources` |
 | `PolicyBundle` | Versioned policy | `escalation_threshold`, `model_tiers`, `allowlist`, `deny`, `spend_cap` |
 
 Conventions (ratified):
 
 - Severity of an event lives in `observed_outcome["severity"]` (risk_features
-  is float-typed by contract).
+  is float-typed by contract). No severity key is the documented LOW default;
+  a present malformed, empty, non-string, explicit-null, or unknown severity is
+  invalid rather than silently LOW.
 - The canonical calibrated-risk key in `risk_features` is `calibrated_p`.
 - Judge cost is subtracted only when conditionally invoked; unconditional
   judge cost cancels in policy comparisons.
@@ -229,7 +245,8 @@ The same rule holds outside the harness, through one helper
 ## 6. Cost model flow
 
 ```text
-data/registry.yaml (empirical anchors, sourced)
+data/registry.yaml + data/source_extractions.yaml
+(cost anchors plus explicit extraction/context/assumption provenance)
         |
         v
 registry_data.py -> profile_from_registry(event_type, scale)
@@ -249,9 +266,9 @@ cost-sensitivity curves: conclusions shown ACROSS a K range (never one K)
 | Mode | Surface | When |
 |---|---|---|
 | Embedded | `PolicyEngine` + `LossGuardMiddleware` in-process | Inside LangGraph/Deep Agents apps |
-| CLI | `lossbench record/decide/simulate/evaluate/report` | Wrap any agent, zero code |
-| Proxy | `lossbench proxy` / `run_proxy` (OpenAI-compatible) | Capture without code changes |
-| Service | FastAPI `/v1/decide`, `/v1/tenants/{id}/...` | Multitenant, policy-isolated decisioning |
+| CLI | `lossbench costs/decide/metrics/simulate/version` | Inspect cost profiles, decide one request, compute stream metrics, and simulate a recorded JSONL workload; no `lossbench record`, `evaluate`, `report`, or `proxy` command exists |
+| Capture | `TrajectoryRecorder` / `event_from_trace` / `run_proxy` (OpenAI-compatible library function) | Library-assisted recording and OpenAI-compatible call capture; not a zero-code CLI proxy |
+| Service | FastAPI `/v1/decide`, `/v1/tenants/{id}/...` | Multitenant, policy-isolated decisioning behind constructor-injected bearer authentication and tenant authorization; local reference boundary only |
 | Plugin | `lossbench-dsh` bridge + manifest | DeepSeek Harness (via JS shim -> HTTP bridge) |
 | Review | `ReviewService` on the audit ledger | HITL with SLA, durable, audit-able |
 
@@ -260,7 +277,7 @@ cost-sensitivity curves: conclusions shown ACROSS a K range (never one K)
 - Seeded generation; same seed => byte-identical suites (tested per domain).
 - Canonical JSON + SHA-256 everywhere (evidence, prompts, inputs, chain).
 - Contamination monitor: overlap 0 on clean, 1.0 detection on injected leaks.
-- Hash-chained audit ledger with tamper verification (`verify()`).
+- Hash-chained audit ledger with stored-edit verification (`verify()`); truncation or full rewrite is not detected without an external head anchor.
 - Policy-only counterfactuals: deterministic, zero LLM calls.
 - Paired seeded trials; per-seed envelopes; honest-limits sections.
 - H0 theorem test (flat K => loss ranking == accuracy ranking) is executable.

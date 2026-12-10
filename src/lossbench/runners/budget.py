@@ -16,12 +16,15 @@ What is charged (docs/DECISIONS.md D007):
 
 ``spent`` is therefore an upper bound on the bill whenever
 ``spent_upper_bound`` is above zero; ``spent - spent_upper_bound`` is the
-metered part.
+metered part. Every value entering this accounting must be finite and
+non-negative: NaN would disable comparisons, and infinity would make the
+ceiling meaningless.
 """
 
 from __future__ import annotations
 
-from lossbench.runners.base import ModelRunner, RunnerResult, possible_charge
+from lossbench.economic import finite_nonnegative, finite_nonnegative_sum
+from lossbench.runners.base import POSSIBLE_CHARGE_ATTR, ModelRunner, RunnerResult
 
 
 class BudgetExceeded(RuntimeError):
@@ -46,20 +49,35 @@ class BudgetTracker:
         self.n_possibly_billed_failures = 0
         self._last_cost = 0.0
 
+    @property
+    def ceiling_usd(self) -> float:
+        return self._ceiling_usd
+
+    @ceiling_usd.setter
+    def ceiling_usd(self, value: float) -> None:
+        self._ceiling_usd = finite_nonnegative(value, name="budget ceiling_usd")
+
     def check(self) -> None:
         """Raise if the next call is likely to cross the ceiling."""
+        spent = finite_nonnegative(self.spent, name="budget spend accumulator")
+        last_cost = finite_nonnegative(self._last_cost, name="budget next-call estimate")
         if self.ceiling_usd <= 0.0:
             return
-        if self.spent + self._last_cost > self.ceiling_usd:
+        prospective = finite_nonnegative_sum(
+            spent, last_cost, name="budget prospective spend"
+        )
+        if prospective > self.ceiling_usd:
             raise BudgetExceeded(
-                f"spend ceiling reached: ${self.spent:.2f} spent of "
-                f"${self.ceiling_usd:.2f}, next call ~${self._last_cost:.2f}"
+                f"spend ceiling reached: ${spent:.2f} spent of "
+                f"${self.ceiling_usd:.2f}, next call ~${last_cost:.2f}"
             )
 
     def charge(self, cost: float) -> None:
         """Record what a completed call actually cost."""
-        self.spent += cost
-        self._last_cost = cost
+        amount = finite_nonnegative(cost, name="metered completion cost")
+        new_spent = finite_nonnegative_sum(self.spent, amount, name="budget spend")
+        self.spent = new_spent
+        self._last_cost = amount
 
     def charge_upper_bound(self, cost: float) -> None:
         """Record an amount that is a bound on a charge nobody metered.
@@ -67,9 +85,14 @@ class BudgetTracker:
         The next-call estimate is raised, never lowered, by it: one cheap
         bound must not hide that the last metered call was expensive.
         """
-        self.spent += cost
-        self.spent_upper_bound += cost
-        self._last_cost = max(self._last_cost, cost)
+        amount = finite_nonnegative(cost, name="unmetered or failure charge upper bound")
+        new_spent = finite_nonnegative_sum(self.spent, amount, name="budget spend")
+        new_upper = finite_nonnegative_sum(
+            self.spent_upper_bound, amount, name="budget upper-bound spend"
+        )
+        self.spent = new_spent
+        self.spent_upper_bound = new_upper
+        self._last_cost = max(self._last_cost, amount)
 
 
 class BudgetedRunner:
@@ -83,6 +106,10 @@ class BudgetedRunner:
     def name(self) -> str:
         return self._runner.name
 
+    @staticmethod
+    def _valid_result_amount(value: float, *, name: str) -> float:
+        return finite_nonnegative(value, name=name)
+
     def decide(self, prompt: str, **params) -> RunnerResult:
         """Refuse if the ceiling is in reach, else call and charge the tracker."""
         self._tracker.check()
@@ -91,19 +118,33 @@ class BudgetedRunner:
         except BudgetExceeded:
             raise
         except Exception as exc:
-            bound = possible_charge(exc)
+            raw_bound = getattr(exc, POSSIBLE_CHARGE_ATTR, 0.0)
+            try:
+                bound = finite_nonnegative(
+                    raw_bound, name="possible charge reported by a failed runner call"
+                )
+            except ValueError as invalid:
+                raise ValueError(
+                    "runner reported a non-finite or negative possible charge"
+                ) from invalid
             if bound > 0.0:
                 self._tracker.n_possibly_billed_failures += 1
                 self._tracker.charge_upper_bound(bound)
             raise
+        # Validate every economic field before mutating any accounting. A
+        # provider/runner bug must not leave a half-charged success behind.
+        cost = self._valid_result_amount(result.cost, name="runner completion cost")
+        failed_attempt_charge = self._valid_result_amount(
+            result.failed_attempt_charge, name="runner failed-attempt charge"
+        )
         if result.usage_reported:
-            self._tracker.charge(result.cost)
+            self._tracker.charge(cost)
         else:
             self._tracker.n_unmetered_completions += 1
-            self._tracker.charge_upper_bound(result.cost)
-        if result.failed_attempt_charge > 0.0:
+            self._tracker.charge_upper_bound(cost)
+        if failed_attempt_charge > 0.0:
             self._tracker.n_possibly_billed_failures += 1
-            self._tracker.charge_upper_bound(result.failed_attempt_charge)
+            self._tracker.charge_upper_bound(failed_attempt_charge)
         return result
 
 

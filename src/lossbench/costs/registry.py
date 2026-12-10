@@ -11,6 +11,13 @@ import math
 import re
 from pathlib import Path
 
+from lossbench.costs.provenance import (
+    CostValueExtraction,
+    has_numeric_source_support,
+    provenance_summary,
+    validate_source_extraction_ledger,
+    value_extraction,
+)
 from lossbench.schema import CostProfile, Severity
 from lossbench.util.yaml_config import YamlConfigError, load_yaml_model
 
@@ -93,6 +100,32 @@ def wholly_unsourced_cost_profile_refusal(
         "benchmark scoring is unknown_blocked rather than treating unsourced "
         "rates as empirical costs"
     )
+
+
+def validate_shipped_cost_source_provenance() -> None:
+    """Fail closed if the shipped registry extraction sidecar is inconsistent.
+
+    Validation is offline: it compares the committed sidecar to the committed
+    registry and never re-opens source URLs. It does not reject explicit
+    assumptions; it rejects assumptions that are represented as numeric
+    extraction or provenance that no longer matches the registry values.
+    """
+    validate_source_extraction_ledger()
+
+
+def cost_value_provenance(entry_id: str, field_name: str) -> CostValueExtraction:
+    """Validated provenance for one shipped registry cost field."""
+    return value_extraction(entry_id, field_name)
+
+
+def cost_value_has_numeric_source_support(entry_id: str, field_name: str) -> bool:
+    """Whether a registry cost field has direct or transformed numeric support."""
+    return has_numeric_source_support(entry_id, field_name)
+
+
+def cost_provenance_summary() -> dict[str, int]:
+    """Counts of shipped registry cost fields by provenance support class."""
+    return provenance_summary()
 
 
 def _looks_like_path(value: str) -> bool:

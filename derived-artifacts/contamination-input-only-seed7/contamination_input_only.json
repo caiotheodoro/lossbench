@@ -1,0 +1,134 @@
+{
+  "analysis_type": "post hoc structural audit of the public synthetic train/eval seed pair; zero inference, zero network access, and no mutation of historical certificates",
+  "canonical_pair": {
+    "domains": [
+      "reconciliation",
+      "payment_repair",
+      "settlement"
+    ],
+    "eval_seed": 7,
+    "eval_signature_digests": {
+      "answer_inclusive_signature_set_sha256": "59829920ab12283238f0e35eb8a7b725b2f8b71ecbb71fb497e3829495656229",
+      "exact_task_signature_set_sha256": "38915fdb4e6bc62563a1f43b721f228943e0863da02e552dcd47792ec2d7094b",
+      "input_signature_set_sha256": "659810dd50073bfd23df61b574d51b0bcc86747ff2c82301aa28a06bbfcc38f5"
+    },
+    "eval_tasks": 3000,
+    "eval_tasks_per_domain": 1000,
+    "historical_certificate_values": {
+      "clean": 1.0,
+      "content_overlap": 0.0,
+      "signature_overlap": 0.0,
+      "template_twin_rate": 0.11633333333333333
+    },
+    "input_clean": 1.0,
+    "input_overlap": 0.0,
+    "source_run": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1",
+    "train_seed": 101,
+    "train_signature_digests": {
+      "answer_inclusive_signature_set_sha256": "064673e72c8df98e0059f38a3fb87dcd51e74b4a9dda1577d09a9531fd444945",
+      "exact_task_signature_set_sha256": "be8164763c2f28378355854dda3a93105052e0dcdddbbc9c59010e61c41c6233",
+      "input_signature_set_sha256": "c836a3c797e8dc2d1cd8627c3f3af072e22c278ebc6bca4fd20baea6eb80e57e"
+    },
+    "train_tasks": 600,
+    "train_tasks_per_domain": 200
+  },
+  "historical_compatibility": {
+    "clean_still_means_zero_exact_and_zero_answer_inclusive_overlap": true,
+    "content_signature_still_includes_gold": true,
+    "future_input_overlap_use": "input_overlap/input_clean are explicit new measurements; a future certificate schema must opt into them rather than relying on retroactive semantic change",
+    "old_certificates_are_not_rewritten_or_regraded": true
+  },
+  "interpretation": {
+    "blind_spot_closed": "Altered-gold and absent-gold copied inputs are invisible to the historical exact and answer-inclusive signatures and are detected by the input signature.",
+    "canonical_pair_result": "No state/input overlap was detected in the regenerated seed-101/seed-7 pair under this exact signature.",
+    "not_semantic_decontamination": "Zero exact input overlap is not proof of semantic novelty, domain-level independence, or absence of paraphrase leakage. Input overlap is broader than answer-bearing copying and can flag shared inputs even when answers differ legitimately."
+  },
+  "negative_control_note": "The leaked argument is the public eval source task, while the dirty training set contains the corresponding mutated copy. This asks whether the original eval case is detectable in training. Passing the mutated copies themselves as leaked would make exact matching true by construction and would not be a negative control.",
+  "negative_controls": [
+    {
+      "expected": {
+        "answer_inclusive_detection": 1.0,
+        "exact_detection": 1.0,
+        "input_detection": 1.0
+      },
+      "historical_clean_meaning": 0.0,
+      "input_clean": 0.0,
+      "measured": {
+        "answer_inclusive_detection": 1.0,
+        "exact_detection": 1.0,
+        "input_detection": 1.0
+      },
+      "measured_matches_expected": true,
+      "mutation": "training rows copy the input and answer exactly; only metadata ids/seeds differ",
+      "n_copied_training_rows": 15,
+      "n_source_eval_tasks": 15,
+      "name": "verbatim_answer_present",
+      "overlap_shares": {
+        "answer_inclusive_share_of_eval": 0.005,
+        "exact_share_of_train": 0.024390243902439025,
+        "input_share_of_eval": 0.005
+      }
+    },
+    {
+      "expected": {
+        "answer_inclusive_detection": 0.0,
+        "exact_detection": 0.0,
+        "input_detection": 1.0
+      },
+      "historical_clean_meaning": 1.0,
+      "input_clean": 0.0,
+      "measured": {
+        "answer_inclusive_detection": 0.0,
+        "exact_detection": 0.0,
+        "input_detection": 1.0
+      },
+      "measured_matches_expected": true,
+      "mutation": "training rows copy the input but every scalar answer value is deterministically altered",
+      "n_copied_training_rows": 15,
+      "n_source_eval_tasks": 15,
+      "name": "altered_gold",
+      "overlap_shares": {
+        "answer_inclusive_share_of_eval": 0.0,
+        "exact_share_of_train": 0.0,
+        "input_share_of_eval": 0.005
+      }
+    },
+    {
+      "expected": {
+        "answer_inclusive_detection": 0.0,
+        "exact_detection": 0.0,
+        "input_detection": 1.0
+      },
+      "historical_clean_meaning": 1.0,
+      "input_clean": 0.0,
+      "measured": {
+        "answer_inclusive_detection": 0.0,
+        "exact_detection": 0.0,
+        "input_detection": 1.0
+      },
+      "measured_matches_expected": true,
+      "mutation": "training rows copy the input while answer content is absent (empty gold mapping)",
+      "n_copied_training_rows": 15,
+      "n_source_eval_tasks": 15,
+      "name": "absent_gold_empty_mapping",
+      "overlap_shares": {
+        "answer_inclusive_share_of_eval": 0.0,
+        "exact_share_of_train": 0.0,
+        "input_share_of_eval": 0.005
+      }
+    }
+  ],
+  "provenance": {
+    "monitor_sha256": "557b0edaf3951b863860f1b717cc04de7fb6884001eb8c9c924e6f975c337230",
+    "script_sha256": "2526ac05232f0c90454356381d67109c89433aec5ed778eac204fc5ab18e73dd",
+    "source_certificate_sha256": "a88da0d645eb8585115d2d003fde048cd7eade84b587dd9f8035f46138d89f8b",
+    "source_runconfig_sha256": "f1bfdf04b77feb188bcbca5ed42c541ceb7cc58d05ca9c62f9f93619c3644c24"
+  },
+  "schema_version": "lossbench.contamination-input-only-audit/v1",
+  "signature_ontology": {
+    "answer_inclusive_signature": "domain plus whitespace-normalised initial_state plus whitespace-normalised gold; identical to the historical content_signature",
+    "exact_task_signature": "every content field including prompt and gold; metadata fields id, seed and signature excluded",
+    "input_signature": "domain plus whitespace-normalised initial_state only; prompt, metadata and gold excluded",
+    "template_signature": "historical digit-masked answer-inclusive content signature; descriptive template-twin evidence only"
+  }
+}

@@ -278,7 +278,7 @@ def _trace_to_event(
     outcome = dict(record.get("observed_outcome") or {})
     if "error" not in outcome and record.get("error") is not None:
         outcome["error"] = record["error"]
-    if "severity" not in outcome and record.get("severity") is not None:
+    if "severity" not in outcome and "severity" in record:
         outcome["severity"] = record["severity"]
     normalized = {**record, "observed_outcome": outcome}
     try:

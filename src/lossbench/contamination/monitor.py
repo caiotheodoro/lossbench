@@ -1,16 +1,27 @@
 """Signature-based contamination detection between train and eval task sets.
 
-Three signals, from strictest to loosest:
+Four signals, from strictest to loosest:
 
 * ``task_signature``: every content field, prompt included. Catches verbatim
   copies only; one trailing space in the prompt defeats it.
-* ``content_signature``: ``domain + initial_state + gold`` with string
-  whitespace normalised, prompt ignored. Catches a re-worded or re-formatted
-  copy of the same underlying case.
-* ``template_signature``: the content signature with every digit masked.
-  Reported as a rate (``template_twin_rate``), never as pass/fail: the
-  generators share templates by design, so twins are expected. It is a lower
-  bound on template reuse, because names and bank codes are not masked.
+* ``answer_inclusive_signature``: ``domain + initial_state + gold`` with string
+  whitespace normalised, prompt ignored. ``content_signature`` is the
+  historical name of this same signature and is retained byte-compatibly.
+* ``input_signature``: ``domain + initial_state`` with string whitespace
+  normalised, prompt and gold excluded. This is the gold-independent state/input
+  signature: it catches a copied input even when the answer key was altered or
+  omitted, and it is deliberately broader than the answer-inclusive signature.
+* ``template_signature``: the answer-inclusive content signature with every
+  digit masked. Reported as a rate (``template_twin_rate``), never as
+  pass/fail: the generators share templates by design, so twins are expected.
+  It is a lower bound on template reuse, because names and bank codes are not
+  masked.
+
+The historical meanings are preserved: ``content_signature`` still includes
+``gold`` exactly as it always has, ``template_signature`` is unchanged, and a
+``monitor_report``'s ``clean`` key still means zero exact plus zero
+answer-inclusive overlap. New input-only results are reported under explicit
+``input_*`` keys rather than retroactively changing the meaning of ``clean``.
 """
 
 from __future__ import annotations
@@ -57,12 +68,13 @@ def _normalise(value: Any, mask_digits: bool = False) -> Any:
     return value
 
 
-def content_signature(task: Task) -> str:
-    """Signature of the underlying case: domain + initial_state + gold.
+def answer_inclusive_signature(task: Task) -> str:
+    """Signature of the underlying case plus its answer: domain + state + gold.
 
     Ignores the prompt and all metadata, and collapses whitespace inside
-    strings, so a leaked task survives prompt re-wording, re-formatting and
-    stray spaces.
+    strings, so a leaked answer-bearing task survives prompt re-wording,
+    re-formatting and stray spaces. This is the explicit name for the
+    historical ``content_signature`` semantics.
     """
     return _sha(
         {
@@ -73,8 +85,35 @@ def content_signature(task: Task) -> str:
     )
 
 
+def content_signature(task: Task) -> str:
+    """Historical alias of :func:`answer_inclusive_signature`.
+
+    The name is retained for compatibility with existing callers and artifact
+    semantics. In particular, this signature has always included ``gold`` and
+    continues to do so; use :func:`input_signature` for gold-independent input
+    overlap.
+    """
+    return answer_inclusive_signature(task)
+
+
+def input_signature(task: Task) -> str:
+    """Gold-independent state/input signature: domain + initial_state.
+
+    The prompt, metadata and answer are excluded; string whitespace is
+    collapsed. Because this signature is intentionally broader than the
+    answer-inclusive signature, it must be interpreted as an input-overlap
+    check, not as proof that the same answer key was present in training.
+    """
+    return _sha(
+        {
+            "domain": task.domain,
+            "initial_state": _normalise(task.initial_state),
+        }
+    )
+
+
 def template_signature(task: Task) -> str:
-    """Content signature with every digit masked (template identity)."""
+    """Answer-inclusive content signature with every digit masked."""
     return _sha(
         {
             "domain": task.domain,
@@ -142,28 +181,48 @@ def monitor_report(
     """Overlap statistics for a train/eval pair.
 
     Keys: ``overlap`` (exact signature, share of train), ``content_overlap``
-    (content signature, share of eval), ``template_twin_rate`` (digit-masked,
-    share of eval; descriptive only), ``clean`` (1.0 iff both the exact and
-    the content overlap are zero), ``detection`` (share of ``leaked`` found
-    in train by the content signature; ``None`` when no leak set was given,
-    because nothing was measured), ``detection_exact`` (same, exact
-    signature). ``false_fire`` is a deprecated alias of ``clean`` kept for
-    one release; its name was the opposite of its value.
+    and its explicit alias ``answer_inclusive_overlap`` (answer-inclusive
+    signature, share of eval), ``input_overlap`` (gold-independent state/input
+    signature, share of eval), ``template_twin_rate`` (digit-masked,
+    answer-inclusive share of eval; descriptive only), ``clean`` (1.0 iff both
+    the exact and the answer-inclusive overlap are zero), ``input_clean``
+    (1.0 iff input overlap is zero), ``detection`` (share of ``leaked`` found
+    in train by the answer-inclusive signature; ``None`` when no leak set was
+    given, because nothing was measured), ``detection_input`` (same,
+    state/input signature), and ``detection_exact`` (same, exact signature).
+    ``false_fire`` is a deprecated alias of ``clean`` kept for one release;
+    its name was the opposite of its value.
+
+    ``clean`` intentionally retains its historical answer-inclusive meaning.
+    It is not widened retroactively: an input-only collision is surfaced in
+    ``input_overlap``/``input_clean`` so older certificates remain interpretable
+    under the schema in force when they were written.
     """
     overlap = signature_overlap(train, eval_set)
-    content = eval_overlap(train, eval_set, content_signature)
+    content = eval_overlap(train, eval_set, answer_inclusive_signature)
+    input_overlap = eval_overlap(train, eval_set, input_signature)
     clean = 1.0 if overlap == 0.0 and content == 0.0 else 0.0
+    input_clean = 1.0 if input_overlap == 0.0 else 0.0
     if leaked is None:
-        detection = detection_exact = None
+        detection = detection_exact = detection_input = None
     else:
-        detection = leak_fraction_detected(train, eval_set, leaked, signature=content_signature)
+        detection = leak_fraction_detected(
+            train, eval_set, leaked, signature=answer_inclusive_signature
+        )
+        detection_input = leak_fraction_detected(
+            train, eval_set, leaked, signature=input_signature
+        )
         detection_exact = leak_fraction_detected(train, eval_set, leaked)
     return {
         "overlap": overlap,
         "content_overlap": content,
+        "answer_inclusive_overlap": content,
+        "input_overlap": input_overlap,
         "template_twin_rate": eval_overlap(train, eval_set, template_signature),
         "clean": clean,
+        "input_clean": input_clean,
         "false_fire": clean,
         "detection": detection,
+        "detection_input": detection_input,
         "detection_exact": detection_exact,
     }
