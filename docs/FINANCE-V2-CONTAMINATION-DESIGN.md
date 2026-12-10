@@ -1,6 +1,6 @@
 # Finance-v2 contamination design: pre-registered bounds and disjoint-entity generation
 
-Status: **prefreeze pre-registered design surface, recorded in D054 (2026-12-10).**
+Status: **prefreeze pre-registered design surface, recorded in D054 and corrected pre-integration in D055 (both 2026-12-10).**
 This document registers contamination bounds and a generator design for a
 future finance-v2 suite *before* that suite is generated, frozen, or measured.
 It is not a freeze, not a generator implementation, not a contamination
@@ -108,9 +108,9 @@ entity mentions) are drawn from pools that are:
    distinct surface forms per entity type per partition per domain, so that
    within-partition diversity does not itself collapse into near-duplication;
 2. **partitioned disjointly by construction** into a train partition and an
-   eval partition. The partition rule is a deterministic hash of the entity
-   surface form plus the suite role (`train`/`eval`), fixed in generator code
-   before generation — never a manual or outcome-informed assignment;
+   eval partition using the exact role-independent keyed comparison in §3.1.1,
+   fixed before generation — never a manual or outcome-informed assignment,
+   and never a hash whose input includes the output role being assigned;
 3. verified at build time: the generator emits per-task entity-membership
    metadata, and the build fails closed if any entity surface form appears in
    both partitions.
@@ -118,10 +118,48 @@ entity mentions) are drawn from pools that are:
 Entity *types* stay shared (both partitions need plausible beneficiaries);
 entity *instances* never cross.
 
+#### 3.1.1 Role-independent keyed partition construction
+
+The partition construction is a fixed design contract, not implemented in this
+document:
+
+1. For each domain and entity type, first fix an even-sized candidate pool of
+   at least 80 distinct canonical surface forms. Canonicalization is Unicode
+   NFC, case folding, replacement of every whitespace sequence by one ASCII
+   space, and stripping of leading and trailing whitespace. Empty canonical
+   forms and canonical duplicates are rejected. If the fixed pool has fewer
+   than 80 distinct canonical forms or has odd size, the build fails closed.
+2. Sort the fixed candidate pool by canonical UTF-8 bytes and form
+   consecutive unordered pairs. For each canonical surface form, compute a
+   keyed BLAKE2s-256 digest with the fixed public 32-byte ASCII key
+   `lossbench-financev2-partition-v1` over the byte concatenation
+   `domain || NUL || entity-type || NUL || canonical-surface-form`. The key
+   is domain separation, not a secret. The suite role (`train` or `eval`) is
+   not an input at any point.
+3. Within each unordered pair, compare the two digest bytes exactly. If the
+   digests are equal, the build fails closed; otherwise the surface form with
+   the lower keyed digest is assigned to train and the surface form with the
+   higher keyed digest is assigned to eval. Each pair therefore contributes
+   exactly one surface form to each partition. This comparison is symmetric in
+   the two surface forms and deterministic, and because neither digest input
+   contains the role being assigned, the construction is not circular.
+4. The candidate pools, canonicalization, key, byte ordering, pairing rule,
+   digest-comparison rule, and train/eval orientation are fixed before
+   generation and are part of generation metadata. Changing any of them after
+   generation or outcome inspection requires a new dated decision and marks
+   the affected construction post hoc.
+
 ### 3.2 Held-out template families
 
 Statement/ledger/narrative text templates are versioned into named template
-families. Each family is assigned exactly one partition. Eval-split tasks are
+families. For each domain, the fixed set of template families is assigned by
+the same role-independent keyed comparison defined in §3.1.1, except that the
+hash context is `domain || NUL || template-family || NUL ||
+canonical-template-family-identifier`, with identifiers canonicalized under
+the §3.1.1 rules; the output role is likewise never an input. The fixed
+template-family set must have even size. Within each unordered pair, the
+lower-digest family is train-only and the higher-digest family is eval-only,
+with equal digests failing closed exactly as in §3.1.1. Eval-split tasks are
 generated only from eval-only template families that appear nowhere in train
 (and vice versa for train-only families). Family membership is recorded per
 task in generation metadata and audited under B6. This is the "held-out
@@ -157,9 +195,9 @@ is no path in which the audit is produced after outcomes are seen.
 
 ## 4. Explicit boundaries of this document
 
-- This is a prefreeze design surface under D054. It implements nothing: no
-  generator change, no audit extension, no suite, no freeze, no evaluation
-  rows, no contamination verdict for finance-v2.
+- This is a prefreeze design surface under D054, corrected pre-integration by
+  D055. It implements nothing: no generator change, no audit extension, no
+  suite, no freeze, no evaluation rows, no contamination verdict for finance-v2.
 - It does not re-measure, re-grade, or reinterpret finance-v1. The finance-v1
   audit values cited above are quoted from the committed artifact only as
   motivation.

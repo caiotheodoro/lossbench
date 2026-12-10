@@ -19,6 +19,17 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
+def _bound_row(bound: str) -> str:
+    prefix = f"| {bound} |"
+    rows = [
+        line.strip()
+        for line in DOC.read_text(encoding="utf-8").splitlines()
+        if line.strip().startswith(prefix)
+    ]
+    assert len(rows) == 1
+    return rows[0]
+
+
 def test_design_document_exists_and_is_marked_prefreeze():
     text = _squash(DOC.read_text(encoding="utf-8"))
     assert "prefreeze pre-registered design surface" in text
@@ -42,6 +53,35 @@ def test_registered_bounds_are_present_with_exact_values():
     assert "lossbench-input-state-minhash-v1" in text
 
 
+def test_b5_entity_disjointness_acceptance_value_is_exact():
+    assert _bound_row("B5") == (
+        "| B5 | Entity-vocabulary disjointness by construction (§3.1) | "
+        "zero shared entity surface forms across the train/eval partition, "
+        "per domain |"
+    )
+
+
+def test_b6_template_disjointness_acceptance_value_is_exact():
+    assert _bound_row("B6") == (
+        "| B6 | Template-family disjointness by construction (§3.2) | "
+        "zero shared template families across the train/eval partition, "
+        "per domain |"
+    )
+
+
+def test_partition_construction_is_exact_and_role_independent():
+    text = _squash(DOC.read_text(encoding="utf-8"))
+    assert "keyed BLAKE2s-256 digest" in text
+    assert "`lossbench-financev2-partition-v1`" in text
+    assert "The suite role (`train` or `eval`) is not an input at any point." in text
+    assert "the output role is likewise never an input" in text
+    assert "compare the two digest bytes exactly" in text
+    assert "If the digests are equal, the build fails closed" in text
+    assert "the lower keyed digest is assigned to train" in text
+    assert "the higher keyed digest is assigned to eval" in text
+    assert "surface form plus the suite role" not in text
+
+
 def test_verdict_categories_and_inconclusive_floor_are_registered():
     text = _squash(DOC.read_text(encoding="utf-8"))
     assert "PASS / FAIL / INCONCLUSIVE" in text
@@ -52,13 +92,16 @@ def test_verdict_categories_and_inconclusive_floor_are_registered():
 
 def test_disjoint_entity_design_invariants_are_registered():
     text = _squash(DOC.read_text(encoding="utf-8"))
-    assert "at least 40" in text
-    assert "train partition" in text and "eval partition" in text
-    assert "held-out" in text or "template families" in text
-    assert "Reference-namespace disjointness" in text or "reference namespaces" in text
+    assert (
+        "at least 40 distinct surface forms per entity type per partition per domain"
+        in text
+    )
+    assert "train partition and an eval partition" in text
+    assert "Held-out template families" in text
+    assert "Reference-namespace disjointness" in text
     # Shared realistic distributions are explicitly not partitioned.
-    assert "not" in text and "partitioned" in text
     assert "Amounts, currencies, value dates" in text
+    assert "are **not** partitioned" in text
 
 
 def test_motivation_is_cited_from_the_committed_finance_v1_artifact_only():
@@ -83,3 +126,13 @@ def test_d054_entry_exists_and_is_prefreeze_bounded():
     assert "before any finance-v2 suite generation" in text
     assert "implements nothing" in text
     assert "post hoc and is not authorized" in text
+
+
+def test_d055_correction_entry_is_append_only_and_no_implementation():
+    text = _squash(DECISIONS.read_text(encoding="utf-8"))
+    assert "D055 (2026-12-10)" in text
+    assert "pre-integration correction" in text
+    assert "It implements nothing and measures nothing" in text
+    assert "Frozen evidence and stored completions are unchanged" in text
+    assert "D054 remains append-only history" in text
+    assert "zero-sharing acceptance values" in text
