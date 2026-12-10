@@ -61,3 +61,4 @@ are display facts, not renumbering or approval to edit history.
 | 52 | D052 | 2026-12-10 | canonical review-cost semantics, degenerate deferral corrections, and zero-inference cost/risk replay | 1755 | no |
 | 53 | D053 | 2026-12-10 | bounded MinHash input near-duplicate audit; retirement of the inverted contamination alias | 1772 | no |
 | 54 | D054 | 2026-12-10 | oracle-free harness v1; schema recovery only, frozen corrective path preserved | 1789 | no |
+| 55 | D055 | 2026-12-10 | additive spec governance for identity, publication shape, and statistical qualification | 1804 | no |
