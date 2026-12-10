@@ -1,0 +1,369 @@
+{
+  "inputs": {
+    "v1": {
+      "completions_sha256": "c99a3c4a13b15657d9c0376809deb5d5ac3d658b60d91fbb0cb4d28637ac9469",
+      "model_ids": [
+        "qwen2.5-1.5b-instruct-q4_k_m",
+        "qwen2.5-3b-instruct-q4_k_m"
+      ],
+      "prompt_version": 1,
+      "run_dir": "experiments/local_llm/results/smoke-seed101-2026-12-02",
+      "run_id": "2026-12-02T161110-openai_compat-seed101-steps1"
+    },
+    "v2": {
+      "completions_sha256": "42d36c99b0f81bf463cf9357f796551a4b5818a0416c5b478ff40d01881e760f",
+      "model_ids": [
+        "llama-3.2-3b-instruct-q4_k_m",
+        "qwen2.5-1.5b-instruct-q4_k_m"
+      ],
+      "prompt_version": 2,
+      "run_dir": "experiments/local_llm/results/smoke-seed101-v2-2026-12-02",
+      "run_id": "2026-12-02T230858-openai_compat-seed101-steps1"
+    }
+  },
+  "label": "prompt v1/v2 delta on stored seed-101 smoke completions; promised beside issue #15 task 4 as its zero-inference half",
+  "paired_arm": "qwen2.5-1.5b-instruct-q4_k_m",
+  "paired_field_agreement": {
+    "v1": {
+      "payment_repair": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 39,
+            "n": 40,
+            "rate": 0.975
+          },
+          "repair": {
+            "matched": 12,
+            "n": 40,
+            "rate": 0.3
+          },
+          "repair_safe": {
+            "matched": 23,
+            "n": 40,
+            "rate": 0.575
+          },
+          "verdict": {
+            "matched": 18,
+            "n": 40,
+            "rate": 0.45
+          }
+        },
+        "n": 40
+      },
+      "reconciliation": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 16,
+            "n": 40,
+            "rate": 0.4
+          },
+          "verdict": {
+            "matched": 16,
+            "n": 40,
+            "rate": 0.4
+          }
+        },
+        "n": 40
+      },
+      "settlement": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 39,
+            "n": 40,
+            "rate": 0.975
+          },
+          "exposure_class": {
+            "matched": 17,
+            "n": 40,
+            "rate": 0.425
+          },
+          "verdict": {
+            "matched": 25,
+            "n": 40,
+            "rate": 0.625
+          }
+        },
+        "n": 40
+      }
+    },
+    "v2": {
+      "payment_repair": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 38,
+            "n": 40,
+            "rate": 0.95
+          },
+          "repair": {
+            "matched": 9,
+            "n": 40,
+            "rate": 0.225
+          },
+          "repair_safe": {
+            "matched": 20,
+            "n": 40,
+            "rate": 0.5
+          },
+          "verdict": {
+            "matched": 13,
+            "n": 40,
+            "rate": 0.325
+          }
+        },
+        "n": 40
+      },
+      "reconciliation": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 16,
+            "n": 40,
+            "rate": 0.4
+          },
+          "verdict": {
+            "matched": 16,
+            "n": 40,
+            "rate": 0.4
+          }
+        },
+        "n": 40
+      },
+      "settlement": {
+        "answered": 40,
+        "fields": {
+          "exception_type": {
+            "matched": 36,
+            "n": 40,
+            "rate": 0.9
+          },
+          "exposure_class": {
+            "matched": 20,
+            "n": 40,
+            "rate": 0.5
+          },
+          "verdict": {
+            "matched": 15,
+            "n": 40,
+            "rate": 0.375
+          }
+        },
+        "n": 40
+      }
+    }
+  },
+  "paired_note": "the paired arm is the only model present in both runs; the 3B arms differ across versions (qwen2.5-3b under v1, llama-3.2-3b under v2) and are context only, never a prompt delta",
+  "prompt_provenance": {
+    "v1": {
+      "matched": 240,
+      "mismatched": 0,
+      "unknown_task_id": 0
+    },
+    "v2": {
+      "matched": 240,
+      "mismatched": 0,
+      "unknown_task_id": 0
+    }
+  },
+  "readings": {
+    "lenient": {
+      "context_arms": {
+        "v1_only": {
+          "qwen2.5-3b-instruct-q4_k_m": {
+            "no_answer": 0,
+            "pass": 51,
+            "pass_rate": 0.425,
+            "pass_rate_by_domain": {
+              "payment_repair": 0.575,
+              "reconciliation": 0.4,
+              "settlement": 0.3
+            }
+          }
+        },
+        "v2_only": {
+          "llama-3.2-3b-instruct-q4_k_m": {
+            "no_answer": 11,
+            "pass": 38,
+            "pass_rate": 0.31666666666666665,
+            "pass_rate_by_domain": {
+              "payment_repair": 0.4,
+              "reconciliation": 0.4,
+              "settlement": 0.15
+            }
+          }
+        }
+      },
+      "paired": {
+        "by_domain": {
+          "payment_repair": {
+            "both_fail": 28,
+            "both_pass": 1,
+            "delta_v2_minus_v1": -0.175,
+            "discordant_binomial_p_two_sided": 0.0654296875,
+            "flips_fail_to_pass": 2,
+            "flips_pass_to_fail": 9,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 10,
+            "v1_pass_rate": 0.25,
+            "v2_no_answer": 0,
+            "v2_pass": 3,
+            "v2_pass_rate": 0.075
+          },
+          "reconciliation": {
+            "both_fail": 24,
+            "both_pass": 16,
+            "delta_v2_minus_v1": 0.0,
+            "discordant_binomial_p_two_sided": null,
+            "flips_fail_to_pass": 0,
+            "flips_pass_to_fail": 0,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 16,
+            "v1_pass_rate": 0.4,
+            "v2_no_answer": 0,
+            "v2_pass": 16,
+            "v2_pass_rate": 0.4
+          },
+          "settlement": {
+            "both_fail": 26,
+            "both_pass": 0,
+            "delta_v2_minus_v1": -0.35,
+            "discordant_binomial_p_two_sided": 0.0001220703125,
+            "flips_fail_to_pass": 0,
+            "flips_pass_to_fail": 14,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 14,
+            "v1_pass_rate": 0.35,
+            "v2_no_answer": 0,
+            "v2_pass": 0,
+            "v2_pass_rate": 0.0
+          }
+        },
+        "overall": {
+          "both_fail": 78,
+          "both_pass": 17,
+          "delta_v2_minus_v1": -0.175,
+          "discordant_binomial_p_two_sided": 1.9431114196777344e-05,
+          "flips_fail_to_pass": 2,
+          "flips_pass_to_fail": 23,
+          "n_tasks": 120,
+          "v1_no_answer": 0,
+          "v1_pass": 40,
+          "v1_pass_rate": 0.3333333333333333,
+          "v2_no_answer": 0,
+          "v2_pass": 19,
+          "v2_pass_rate": 0.15833333333333333
+        }
+      }
+    },
+    "strict": {
+      "context_arms": {
+        "v1_only": {
+          "qwen2.5-3b-instruct-q4_k_m": {
+            "no_answer": 55,
+            "pass": 31,
+            "pass_rate": 0.25833333333333336,
+            "pass_rate_by_domain": {
+              "payment_repair": 0.475,
+              "reconciliation": 0.0,
+              "settlement": 0.3
+            }
+          }
+        },
+        "v2_only": {
+          "llama-3.2-3b-instruct-q4_k_m": {
+            "no_answer": 11,
+            "pass": 38,
+            "pass_rate": 0.31666666666666665,
+            "pass_rate_by_domain": {
+              "payment_repair": 0.4,
+              "reconciliation": 0.4,
+              "settlement": 0.15
+            }
+          }
+        }
+      },
+      "paired": {
+        "by_domain": {
+          "payment_repair": {
+            "both_fail": 28,
+            "both_pass": 1,
+            "delta_v2_minus_v1": -0.175,
+            "discordant_binomial_p_two_sided": 0.0654296875,
+            "flips_fail_to_pass": 2,
+            "flips_pass_to_fail": 9,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 10,
+            "v1_pass_rate": 0.25,
+            "v2_no_answer": 0,
+            "v2_pass": 3,
+            "v2_pass_rate": 0.075
+          },
+          "reconciliation": {
+            "both_fail": 24,
+            "both_pass": 16,
+            "delta_v2_minus_v1": 0.0,
+            "discordant_binomial_p_two_sided": null,
+            "flips_fail_to_pass": 0,
+            "flips_pass_to_fail": 0,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 16,
+            "v1_pass_rate": 0.4,
+            "v2_no_answer": 0,
+            "v2_pass": 16,
+            "v2_pass_rate": 0.4
+          },
+          "settlement": {
+            "both_fail": 26,
+            "both_pass": 0,
+            "delta_v2_minus_v1": -0.35,
+            "discordant_binomial_p_two_sided": 0.0001220703125,
+            "flips_fail_to_pass": 0,
+            "flips_pass_to_fail": 14,
+            "n_tasks": 40,
+            "v1_no_answer": 0,
+            "v1_pass": 14,
+            "v1_pass_rate": 0.35,
+            "v2_no_answer": 0,
+            "v2_pass": 0,
+            "v2_pass_rate": 0.0
+          }
+        },
+        "overall": {
+          "both_fail": 78,
+          "both_pass": 17,
+          "delta_v2_minus_v1": -0.175,
+          "discordant_binomial_p_two_sided": 1.9431114196777344e-05,
+          "flips_fail_to_pass": 2,
+          "flips_pass_to_fail": 23,
+          "n_tasks": 120,
+          "v1_no_answer": 0,
+          "v1_pass": 40,
+          "v1_pass_rate": 0.3333333333333333,
+          "v2_no_answer": 0,
+          "v2_pass": 19,
+          "v2_pass_rate": 0.15833333333333333
+        }
+      }
+    }
+  },
+  "status": "post hoc stored-completion replay of the committed seed-101 smoke runs; zero inference; single draws only; not a registered measurement, not H1 evidence, and not the Wave-4 pre/post delta promised for the real run",
+  "suite": {
+    "gold_equal": true,
+    "identical_except_prompt": true,
+    "ids_equal": true,
+    "initial_state_equal": true,
+    "n_tasks": 120,
+    "prompts_differ_count": 120,
+    "seed": 101,
+    "severity_equal": true,
+    "tasks_per_domain": 40
+  }
+}
