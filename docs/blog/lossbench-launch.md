@@ -28,16 +28,16 @@ Now the honest special case, because we want to be falsified if it doesn't hold.
 
 The benchmark covers three finance back-office domains: reconciliation (carrying forward ReconForge's nine-class exception taxonomy and severity scheme), payment exception repair, and settlement-risk escalation. Every task is generated from a seed, verified, and scored. The properties we require of the benchmark itself are enforced by code:
 
-- **Verifier-as-oracle.** An independent verifier recomputes the gold outcome from the task state alone, never reading the label the generator attached. No task is accepted unless verifier and generator agree: 100% agreement, by construction, with a self-check loop that throws out and regenerates disagreeing candidates.
+- **Verifier-as-oracle.** An input-blind domain verifier computes the expected outcome from the task state alone, never reading `task.gold`. No task is accepted unless verifier and generator agree: 100% agreement, by construction, with a self-check loop that throws out and regenerates disagreeing candidates. This is internal deterministic self-verification, not an independently implemented, expert, or external label source.
 - **Seeded determinism.** Same seed, byte-identical task suite, every time. The honest variance in results comes from the sampling marginal at inference, not from the benchmark.
 - **Contamination monitoring.** Every task gets a SHA-256 signature over its sorted field values. A second signature covers only the underlying case (domain, input state, gold) with whitespace normalised, so a re-worded or re-formatted copy is still caught. On generated suites, 20 of 100 eval tasks copied into train are found at 1.0 whether copied verbatim or with a trailing space added to the prompt (the exact signature alone finds 0 of the 20 in the second case), and tasks that were never copied into train score 0.0. The certificate compares train against the suite the run actually scored and fails when they overlap. It does not detect paraphrased inputs or changed numbers; the digit-masked template-twin rate is reported as a number, not a verdict.
-- **Outcome-verified pass^k with false-success correction.** A trajectory counts as successful only if the final ledger state is what the verifier says it should be. An agent that says "fixed it" and leaves the state wrong is not a success — it's the worst kind of error, because it looks like a win. We track that rate explicitly.
-- **Trajectory Proper Score.** A scoring implementation that is proper over trajectories: you can't game it by hedging, and calibration is scored, not assumed.
+- **Outcome-verified pass^k and a false-success component.** A trajectory counts as successful only if the final ledger state is what the verifier says it should be. An agent that says "fixed it" and leaves the state wrong is not a success — it's the worst kind of error, because it looks like a win. The false-success detector is implemented for claim-then-verify adapter trajectories; it is structurally not applicable to the self-verifying flagship harness, so the flagship artifact does not carry it as a measurement.
+- **Trajectory Proper Score.** A scoring implementation that is proper over recorded control-plane trajectories: you can't game it by hedging, and calibration is scored, not assumed. The committed flagship benchmark artifact does not carry a TPS measurement.
 - **Cost-sensitivity analysis.** Every report shows how rankings change as severity cost ratios change. Where the ordering flips as K ratios move, that flip is a finding, not an edge case to bury.
 
 ## The control plane: record, calibrate, decide, escalate, replay
 
-The benchmark is the measurement; the control plane is what turns the measurement into operating decisions. It's a thin layer over any harness — CLI, Python middleware, OpenAI-compatible proxy, OpenTelemetry recorder — consuming and producing one stable event contract.
+The benchmark is the measurement; the control plane is what turns the measurement into operating decisions. It's a thin layer over instrumented harness code — CLI decision/replay commands, Python middleware, library-assisted OpenAI-compatible capture, OpenTelemetry recorder — consuming and producing one stable event contract. There is no zero-code `lossbench proxy` command.
 
 The loop is: **record** every decision as an append-only, hash-chained ledger event; **calibrate** risk features against resolved outcomes; **decide** with a Bayes-optimal rule — route to the model minimizing `p̂·K + price`, escalate when expected avoided loss exceeds review cost; **escalate** through durable review workflows with SLAs; and **replay** policies offline.
 
@@ -79,7 +79,7 @@ make install && make validate
 That gives you the full benchmark with the theorem tests green. The control-plane path is one command:
 
 ```sh
-lossbench simulate --trace traces.parquet --policy policy-v2.yaml
+lossbench simulate --trace traces.jsonl --policy policy-v2.yaml --cost-model reconciliation
 ```
 
 flip a threshold in the policy YAML, and read the counterfactual cost and review load.

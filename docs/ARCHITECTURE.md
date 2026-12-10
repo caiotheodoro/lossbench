@@ -11,10 +11,16 @@ and status log live in `docs/IMPLEMENTATION.md`.
 
 LossBench is one project with two halves sharing one trajectory contract.
 
-- **Evaluation half (the benchmark)**: seeded task generators with
-  verifier-as-oracle, outcome-verified scoring (pass^k, TPS, false-success
-  detection), severity-weighted loss, cost-sensitivity analysis, and the
-  frontier report. Public artifact: dataset + leaderboard on Hugging Face.
+- **Evaluation half (the benchmark)**: seeded task generators with an
+  input-blind verifier-as-oracle admission check (internal deterministic
+  self-verification, not independently implemented or externally supplied
+  labels), outcome-verified pass@k/pass^k scoring, severity-weighted loss,
+  calibration, cost-sensitivity analysis, and the frontier report. TPS and
+  false-success detection are implemented scoring
+  components for recorded trajectories/claim-then-verify adapters; the committed
+  flagship benchmark artifact carries no TPS measurement and marks false success
+  as not applicable to its self-verifying harness. Hugging Face packaging exists,
+  but no live external dataset/leaderboard artifact is claimed.
 - **Control half (the control plane)**: record -> calibrate -> decide ->
   escalate -> replay. Library, CLI, HTTP service, and harness adapters
   (LangGraph middleware, dsh plugin bridge) that consume and produce the same
@@ -24,12 +30,12 @@ LossBench is one project with two halves sharing one trajectory contract.
 flowchart TB
     subgraph BENCH[Evaluation half]
         GEN[Task generators<br/>reconciliation / payment_repair / settlement]
-        VER[Verifier-as-oracle<br/>100% agreement, sealed]
+        VER[Input-blind verifier-as-oracle<br/>100% generator/verifier agreement]
         EVAL[Eval harness<br/>trajectories, pass^k]
-        SCORE[Scoring engine<br/>loss / TPS / false-success]
+        SCORE[Benchmark scoring<br/>loss / pass^k / calibration]
         SENS[Cost-sensitivity<br/>rankings vs K ratios]
         REP[Frontier report]
-        HF[(HF dataset + leaderboard)]
+        HF[(HF packaging<br/>not currently published)]
         GEN --> VER
         GEN --> EVAL
         EVAL --> SCORE
@@ -39,7 +45,7 @@ flowchart TB
     end
 
     subgraph CONTROL[Control half]
-        REC[Recorder<br/>OTel spans / proxy / CLI wrap]
+        REC[Recorder<br/>OTel spans / library proxy]
         LEDGER[(Audit ledger<br/>Postgres/DuckDB, hash-chained)]
         FEAT[Risk features]
         CAL[Calibration<br/>scipy + scikit-learn]
@@ -104,7 +110,7 @@ sequenceDiagram
     H->>C: cache_key(model, prompt_hash, seed)
     C-->>H: hit ? reuse : runner.decide(...)
     H->>S: TrialResult list
-    S->>S: pass@k, pass^k, TPS (false_success_rate n/a: self-verifying harness)
+    S->>S: pass@k, pass^k, loss, calibration (false_success_rate n/a: self-verifying harness)
     S->>R: losses + sensitivities + calibration
     R->>R: markdown / HTML, honest limits
 ```
@@ -249,8 +255,8 @@ cost-sensitivity curves: conclusions shown ACROSS a K range (never one K)
 | Mode | Surface | When |
 |---|---|---|
 | Embedded | `PolicyEngine` + `LossGuardMiddleware` in-process | Inside LangGraph/Deep Agents apps |
-| CLI | `lossbench record/decide/simulate/evaluate/report` | Wrap any agent, zero code |
-| Proxy | `lossbench proxy` / `run_proxy` (OpenAI-compatible) | Capture without code changes |
+| CLI | `lossbench costs/decide/metrics/simulate/version` | Inspect cost profiles, decide one request, compute stream metrics, and simulate a recorded JSONL workload; no `lossbench record`, `evaluate`, `report`, or `proxy` command exists |
+| Capture | `TrajectoryRecorder` / `event_from_trace` / `run_proxy` (OpenAI-compatible library function) | Library-assisted recording and OpenAI-compatible call capture; not a zero-code CLI proxy |
 | Service | FastAPI `/v1/decide`, `/v1/tenants/{id}/...` | Multitenant, policy-isolated decisioning |
 | Plugin | `lossbench-dsh` bridge + manifest | DeepSeek Harness (via JS shim -> HTTP bridge) |
 | Review | `ReviewService` on the audit ledger | HITL with SLA, durable, audit-able |

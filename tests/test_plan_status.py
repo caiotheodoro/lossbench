@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -126,7 +127,8 @@ def test_spec_line_references_point_at_the_promised_text():
 
 def test_every_row_has_a_tracked_evidence_path_and_every_named_path_exists():
     prefixes = (
-        "docs/", "src/", "tests/", "artifacts/", "packaging/", "spaces/", ".github/",
+        "docs/", "src/", "tests/", "artifacts/", "experiments/", "packaging/", "spaces/",
+        ".github/",
         "README.md", "SECURITY.md",
     )
     for row in _rows():
@@ -137,7 +139,7 @@ def test_every_row_has_a_tracked_evidence_path_and_every_named_path_exists():
             assert list(ROOT.glob(token)), (row["promise"], token)
 
 
-def test_cli_record_is_not_inflated_and_routing_is_not_overintegrated():
+def test_cli_record_is_not_inflated_and_routing_status_follows_the_h2h_artifact():
     rows = _rows()
     cli = next(row for row in rows if "CLI can record and simulate" in row["promise"])
     assert cli["status"] == "partial"
@@ -150,10 +152,43 @@ def test_cli_record_is_not_inflated_and_routing_is_not_overintegrated():
     routing = next(
         row for row in rows if "loss-aware policy beats cost-only routing" in row["promise"]
     )
-    if not (ROOT / "experiments/related_work_h2h/results/h2h_seed7_llm.json").exists():
+    artifact_path = ROOT / "experiments/related_work_h2h/results/h2h_seed7_llm.json"
+    if not artifact_path.exists():
         assert routing["status"] == "open"
         assert "in the current integrated tree" in routing["evidence"]
-    assert "tested-not-met" in routing["trigger"]
+        return
+
+    artifact = json.loads(artifact_path.read_text())
+    assert artifact["status"] == "complete"
+    comparisons = artifact["routing"]["comparisons"]
+    assert {row["profile"] for row in comparisons} == {
+        "reconciliation",
+        "principal_risk",
+        "usd_back_office_v1",
+    }
+    assert all(row["loss_aware_beats_cost_only"] is False for row in comparisons)
+    assert all(row["loss_diff_cost_only_minus_loss_aware"] < 0 for row in comparisons)
+    assert all(row["loss_diff_p_holm"] < 0.05 for row in comparisons)
+    rows_by_profile = {row["profile"]: row for row in artifact["routing"]["rows"]}
+    assert all(
+        rows_by_profile[profile]["loss_aware"]["loss_per_1000"]
+        > rows_by_profile[profile]["cost_only"]["loss_per_1000"]
+        for profile in ("reconciliation", "principal_risk", "usd_back_office_v1")
+    )
+
+    assert routing["status"] == "tested-not-met", routing
+    assert "experiments/related_work_h2h/results/h2h_seed7_llm.json" in routing["evidence"]
+    assert "loss_aware_beats_cost_only: false" in routing["evidence"]
+    for profile in ("reconciliation", "principal_risk", "usd_back_office_v1"):
+        assert profile in routing["evidence"]
+    assert "workload-specific offline comparison" in routing["trigger"]
+    assert "not live routing or external-validity evidence" in routing["trigger"]
+
+    assert "No related-work head-to-head artifact is present" not in TEXT
+    stale_integration_sentence = (
+        "does not include the\nengineering-quality or related-work head-to-head branches"
+    )
+    assert stale_integration_sentence not in TEXT
 
 
 def test_cost_sensitivity_and_external_rows_remain_honest():

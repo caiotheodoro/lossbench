@@ -36,9 +36,14 @@ pre-registered real-model measurement did **not** observe the hypothesized
 accuracy/loss divergence; see the H1 status below before citing the claim.
 
 - **Evaluation half**: seeded finance back-office benchmarks (reconciliation,
-  payment repair, settlement risk) with verifier-as-oracle ground truth,
-  severity-weighted loss, cost-sensitivity analysis, and outcome-verified
-  scoring (pass^k, Trajectory Proper Score, false-success detection).
+  payment repair, settlement risk) with input-blind verifier-as-oracle ground
+  truth (internal deterministic self-verification, not independently implemented
+  or externally supplied labels), severity-weighted loss, cost-sensitivity
+  analysis, and outcome-verified
+  pass@k/pass^k scoring. Trajectory Proper Score and false-success detection are
+  implemented control-plane/adapter components, not measurements in the
+  committed flagship benchmark artifact; false success is structurally not
+  applicable to that self-verifying harness.
 - **Control half**: record -> calibrate -> decide -> escalate -> replay.
   Library, CLI, HTTP service, LangGraph middleware, and DeepSeek Harness
   plugin bridge, all over an append-only, hash-chained audit ledger.
@@ -128,9 +133,10 @@ model-free arm, so it is outside the H1 rule, and the figure is post hoc.
 | Hidden-state v0 floor, control only (D017, C18) | All four registered gates pass on 600 fixed synthetic tasks with zero model calls. The strongest trivial control passes 0.2867. | H1 |
 | First model pilot of that extension (D030, C19) | **`INCOMPLETE_NO_MODEL_EVIDENCE`**. The CPU-generation stop fired after 402 of 600 first evaluation rows. No accuracy scorer ran. | model capability, H1 |
 | Amended successor (D034, C20) | **`INFEASIBLE_ENVIRONMENT`**. The screen requires 110,149.48775 generation CPU-seconds against the 100,800-second hard cap, so no generation call was authorized. | model capability, H1, a validated harness |
+| HSR-micro corrective generation run (`D038`-`D040`) | **`VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`**. Generation completed, but validation fails `wire_response_hash_and_session_crosscheck` on repeat cache fields. | model capability, incapacity, hidden-state reasoning, H1 |
 
 <details>
-<summary>The three outcomes in full</summary>
+<summary>The hidden-state outcomes in full</summary>
 
 That lookup-table defeat is now being made interpretable rather than hidden:
 D017 registered a bounded hidden-state v0 extension with noisy witness
@@ -183,6 +189,20 @@ pending a future freeze, not a D034 amendment or measurement. No model capabilit
 or incapacity result, comparator separation, H1 evidence, or external-validity
 evidence exists. See C20 in `docs/CLAIMS.md` and
 `experiments/vnext_hidden_v1/README.md`.
+
+The later HSR-micro corrective line is separate from those stopped pilots. Under
+`D038`-`D040`, generation completed blinded and strict scoring ran. The committed
+summary artifact's strict parse, strict schema-valid, and strict correct counts are all
+zero, but the governing validation report does not pass:
+`wire_response_hash_and_session_crosscheck` reports repeat-phase cache-field
+mismatches. Under the frozen protocol the outcome is exactly
+**`VALIDATION_FAILED_NO_CONFIRMATIONAL_RESULT`**. The validation failure is
+surfaced as governance fact only; it is not a repair, resumption, capability or
+incapacity result, hidden-state-reasoning result, or H1 result. The boundary is
+also noted in `docs/CLAIMS.md`; see
+`experiments/hsr_micro_v1/results/model_hsr_micro_v1_qwen15_r45_corrective/summary.json`
+and
+`experiments/hsr_micro_v1/validation/model_hsr_micro_v1_qwen15_r45_corrective/validation_report.json`.
 
 </details>
 
