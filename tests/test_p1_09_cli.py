@@ -172,6 +172,19 @@ def test_simulate_threshold_effect(tmp_path: Path):
     assert data["review_load_after"] == 0.5
 
 
+def test_simulate_explicit_null_legacy_severity_fails_closed(tmp_path: Path):
+    policy = _write(tmp_path / "policy.yaml", POLICY_YAML)
+    record = json.loads(_sim_event(1, 0.9, "HIGH", True))
+    record["severity"] = None
+    trace = _write(tmp_path / "trace.jsonl", json.dumps(record, sort_keys=True) + "\n")
+    result = _invoke_simulate(
+        "--trace", str(trace), "--policy", str(policy), "--cost-model", "reconciliation"
+    )
+    assert result.exit_code == 1
+    assert "refuses to price it as LOW" in result.output
+    assert not result.output.strip().startswith("{")
+
+
 def test_metrics_check_bad_line_raises():
     result = runner.invoke(cli, ["metrics", "check"], input='{"errors": [true\n')
     assert result.exit_code == 1
