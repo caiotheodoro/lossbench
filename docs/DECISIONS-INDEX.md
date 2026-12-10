@@ -64,3 +64,5 @@ are display facts, not renumbering or approval to edit history.
 | 55 | D055 | 2026-12-10 | additive spec governance for identity, publication shape, and statistical qualification | 1804 | no |
 | 56 | D056 | 2026-12-10 | token-cost naming, offline rate-source validation, and local-compute cost non-measurement | 1821 | no |
 | 57 | D057 | 2026-12-10 | pre-integration correction of the prompt-ladder replay gate and pairing schema | 1838 | no |
+| 58 | D058 | 2026-12-10 | finance-v2 pre-registered contamination bounds and disjoint-entity generator design (prefreeze design surface, no implementation) | 1852 | no |
+| 59 | D059 | 2026-12-10 | pre-integration correction of the finance-v2 contamination-design partition specification and regression binding (no implementation) | 1868 | no |
