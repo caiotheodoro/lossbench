@@ -356,14 +356,38 @@
   },
   "status": "post hoc stored-completion replay of the committed seed-101 smoke runs; zero inference; single draws only; not a registered measurement, not H1 evidence, and not the Wave-4 pre/post delta promised for the real run",
   "suite": {
-    "gold_equal": true,
-    "identical_except_prompt": true,
-    "ids_equal": true,
-    "initial_state_equal": true,
+    "all_checked_fields_equal": true,
+    "checked_field_equality": {
+      "available_tools": true,
+      "cost_model_ref": true,
+      "difficulty": true,
+      "domain": true,
+      "gold": true,
+      "id": true,
+      "initial_state": true,
+      "policy_id": true,
+      "seed": true,
+      "severity": true,
+      "verifier": true
+    },
+    "equality_checked_fields": [
+      "id",
+      "domain",
+      "initial_state",
+      "available_tools",
+      "policy_id",
+      "gold",
+      "severity",
+      "verifier",
+      "cost_model_ref",
+      "difficulty",
+      "seed"
+    ],
     "n_tasks": 120,
     "prompts_differ_count": 120,
     "seed": 101,
-    "severity_equal": true,
+    "task_signature_disclosure": "Task.signature is a derived field and differs under prompt v2 exactly as D013 records; it is therefore disclosed separately and is not one of the equality-checked pairing fields",
+    "task_signatures_differ_count": 120,
     "tasks_per_domain": 40
   }
 }

@@ -51,6 +51,31 @@ STATUS = (
 
 READERS = {"strict": strict_pass, "lenient": lenient_pass}
 
+# The pairing precondition is deliberately narrower than Task-object identity.
+# These are the fields compared positionally across the two regenerated suites.
+# Rendered prompt text is expected to differ, and Task.signature is derived from
+# that rendered prompt, so signature is disclosed separately rather than lumped
+# into an overbroad "identical except prompt" claim.
+EQUALITY_CHECKED_TASK_FIELDS = (
+    "id",
+    "domain",
+    "initial_state",
+    "available_tools",
+    "policy_id",
+    "gold",
+    "severity",
+    "verifier",
+    "cost_model_ref",
+    "difficulty",
+    "seed",
+)
+
+TASK_SIGNATURE_DISCLOSURE = (
+    "Task.signature is a derived field and differs under prompt v2 exactly as D013 "
+    "records; it is therefore disclosed separately and is not one of the "
+    "equality-checked pairing fields"
+)
+
 
 def generate_suite_at_version(version: int) -> list[Task]:
     """Regenerate the seed-101 suite exactly as a run under one prompt version saw it."""
@@ -82,25 +107,28 @@ def read_rows(run_dir: Path) -> list[dict[str, Any]]:
 
 
 def verify_task_identity(v1_tasks: list[Task], v2_tasks: list[Task]) -> dict[str, Any]:
-    """Everything except the rendered prompt text must be identical across versions."""
-    ids_equal = [t.id for t in v1_tasks] == [t.id for t in v2_tasks]
-    gold_equal = all(a.gold == b.gold for a, b in zip(v1_tasks, v2_tasks, strict=True))
-    state_equal = all(
-        json.dumps(a.initial_state, sort_keys=True, default=str)
-        == json.dumps(b.initial_state, sort_keys=True, default=str)
-        for a, b in zip(v1_tasks, v2_tasks, strict=True)
-    )
-    severity_equal = all(a.severity == b.severity for a, b in zip(v1_tasks, v2_tasks, strict=True))
-    prompts_differ = sum(
-        a.prompt != b.prompt for a, b in zip(v1_tasks, v2_tasks, strict=True)
-    )
+    """Check the exact task fields the paired replay depends on.
+
+    This is not a claim that every non-prompt ``Task`` attribute is identical.
+    In particular ``Task.signature`` is derived from the rendered prompt and is
+    expected to differ under prompt v2 (D013). The checked field list is part
+    of the artifact schema so downstream readers do not have to infer the
+    comparison's scope from its name.
+    """
+    pairs = list(zip(v1_tasks, v2_tasks, strict=True))
+    checked_field_equality = {
+        field: all(getattr(a, field) == getattr(b, field) for a, b in pairs)
+        for field in EQUALITY_CHECKED_TASK_FIELDS
+    }
+    prompts_differ = sum(a.prompt != b.prompt for a, b in pairs)
+    signatures_differ = sum(a.signature != b.signature for a, b in pairs)
     return {
-        "ids_equal": ids_equal,
-        "gold_equal": gold_equal,
-        "initial_state_equal": state_equal,
-        "severity_equal": severity_equal,
+        "equality_checked_fields": list(EQUALITY_CHECKED_TASK_FIELDS),
+        "checked_field_equality": checked_field_equality,
+        "all_checked_fields_equal": all(checked_field_equality.values()),
         "prompts_differ_count": prompts_differ,
-        "identical_except_prompt": ids_equal and gold_equal and state_equal and severity_equal,
+        "task_signatures_differ_count": signatures_differ,
+        "task_signature_disclosure": TASK_SIGNATURE_DISCLOSURE,
     }
 
 
@@ -247,10 +275,10 @@ def build_document() -> dict[str, Any]:
     v1_tasks = generate_suite_at_version(1)
     v2_tasks = generate_suite_at_version(2)
     identity = verify_task_identity(v1_tasks, v2_tasks)
-    if not identity["identical_except_prompt"]:
+    if not identity["all_checked_fields_equal"]:
         raise RuntimeError(
-            "regenerated v1/v2 suites differ beyond prompt text; the delta "
-            "analysis requires identical tasks"
+            "regenerated v1/v2 suites differ in an equality-checked pairing field; "
+            "the delta analysis requires those declared fields to match"
         )
 
     v1_rows = read_rows(V1_RUN)
@@ -383,10 +411,13 @@ def render_markdown(document: dict[str, Any]) -> str:
         [
             "",
             f"- paired arm: `{document['paired_arm']}` ({document['paired_note']})",
-            f"- suite identical except prompt text: {suite['identical_except_prompt']} "
-            f"(ids {suite['ids_equal']}, gold {suite['gold_equal']}, "
-            f"initial_state {suite['initial_state_equal']}, severity {suite['severity_equal']}; "
-            f"{suite['prompts_differ_count']} of {suite['n_tasks']} prompts differ)",
+            "- declared pairing-field equality: "
+            f"{suite['all_checked_fields_equal']} for exactly these fields: "
+            + ", ".join(f"`{field}`" for field in suite["equality_checked_fields"])
+            + f"; {suite['prompts_differ_count']} of {suite['n_tasks']} prompts differ",
+            f"- derived `Task.signature` differs for "
+            f"{suite['task_signatures_differ_count']} of {suite['n_tasks']} tasks; "
+            "this is the D013 prompt-derived signature change, not a pairing-input mismatch",
             f"- stored prompt hashes match regenerated v1 prompts: "
             f"{prov['v1']['matched']} matched, {prov['v1']['mismatched']} mismatched",
             f"- stored prompt hashes match regenerated v2 prompts: "
@@ -486,22 +517,30 @@ def render_markdown(document: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _json_bytes(document: dict[str, Any]) -> bytes:
+    return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _markdown_bytes(document: dict[str, Any]) -> bytes:
+    return render_markdown(document).encode("utf-8")
+
+
 def write_outputs(document: dict[str, Any]) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / JSON_NAME).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
-    (OUT_DIR / MD_NAME).write_text(render_markdown(document))
+    (OUT_DIR / JSON_NAME).write_bytes(_json_bytes(document))
+    (OUT_DIR / MD_NAME).write_bytes(_markdown_bytes(document))
 
 
 def check_outputs(document: dict[str, Any]) -> int:
     ok = True
-    expected_json = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    for name, expected in ((JSON_NAME, expected_json), (MD_NAME, render_markdown(document))):
+    expected_outputs = ((JSON_NAME, _json_bytes(document)), (MD_NAME, _markdown_bytes(document)))
+    for name, expected in expected_outputs:
         path = OUT_DIR / name
         if not path.exists():
             print(f"missing {path}; run python -m experiments.prompt_ladder_delta.run")
             ok = False
             continue
-        if path.read_text() != expected:
+        if path.read_bytes() != expected:
             print(f"{path} does not rebuild byte-exactly from the committed inputs")
             ok = False
     if ok:

@@ -18,25 +18,48 @@ RESULTS = ROOT / "experiments/prompt_ladder_delta/results"
 
 def test_committed_json_rebuilds_byte_exactly():
     document = delta.build_document()
-    expected = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    assert (RESULTS / delta.JSON_NAME).read_text() == expected
+    expected = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    assert (RESULTS / delta.JSON_NAME).read_bytes() == expected
 
 
 def test_committed_markdown_rebuilds_byte_exactly():
     document = delta.build_document()
-    assert (RESULTS / delta.MD_NAME).read_text() == delta.render_markdown(document)
+    expected = delta.render_markdown(document).encode("utf-8")
+    assert (RESULTS / delta.MD_NAME).read_bytes() == expected
 
 
 def test_check_gate_passes():
     assert delta.main(["--check"]) == 0
 
 
-def test_suites_are_identical_except_prompt_text():
+def test_check_gate_rejects_newline_byte_mutation(tmp_path, monkeypatch):
+    """A clean rebuild passes, but LF-to-CRLF mutation is not normalized away."""
+    monkeypatch.setattr(delta, "OUT_DIR", tmp_path)
+    delta.write_outputs(delta.build_document())
+    assert delta.main(["--check"]) == 0
+
+    json_path = tmp_path / delta.JSON_NAME
+    original = json_path.read_bytes()
+    mutated = original.replace(b"\n", b"\r\n")
+    assert mutated != original
+    json_path.write_bytes(mutated)
+    assert delta.main(["--check"]) == 1
+
+
+def test_declared_pairing_fields_match_and_task_signatures_differ():
     v1 = delta.generate_suite_at_version(1)
     v2 = delta.generate_suite_at_version(2)
     identity = delta.verify_task_identity(v1, v2)
-    assert identity["identical_except_prompt"] is True
+    assert identity["equality_checked_fields"] == list(delta.EQUALITY_CHECKED_TASK_FIELDS)
+    assert {"id", "gold", "initial_state", "severity"} <= set(
+        identity["equality_checked_fields"]
+    )
+    assert identity["all_checked_fields_equal"] is True
+    assert all(identity["checked_field_equality"].values())
     assert identity["prompts_differ_count"] == len(v1)
+    assert identity["task_signatures_differ_count"] == len(v1)
+    assert "D013" in identity["task_signature_disclosure"]
+    assert "identical_except_prompt" not in identity
 
 
 def test_stored_prompt_hashes_match_regenerated_prompts():

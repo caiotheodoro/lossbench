@@ -16,7 +16,8 @@ never new inference — and pairs the one arm present in both runs.
 | v2 | `experiments/local_llm/results/smoke-seed101-v2-2026-12-02` | 2 | `42d36c99b0f81bf4…` |
 
 - paired arm: `qwen2.5-1.5b-instruct-q4_k_m` (the paired arm is the only model present in both runs; the 3B arms differ across versions (qwen2.5-3b under v1, llama-3.2-3b under v2) and are context only, never a prompt delta)
-- suite identical except prompt text: True (ids True, gold True, initial_state True, severity True; 120 of 120 prompts differ)
+- declared pairing-field equality: True for exactly these fields: `id`, `domain`, `initial_state`, `available_tools`, `policy_id`, `gold`, `severity`, `verifier`, `cost_model_ref`, `difficulty`, `seed`; 120 of 120 prompts differ
+- derived `Task.signature` differs for 120 of 120 tasks; this is the D013 prompt-derived signature change, not a pairing-input mismatch
 - stored prompt hashes match regenerated v1 prompts: 240 matched, 0 mismatched
 - stored prompt hashes match regenerated v2 prompts: 240 matched, 0 mismatched
 
