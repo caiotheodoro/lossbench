@@ -55,21 +55,7 @@ def completion_metadata_audit(run_dir: str | Path) -> dict[str, Any]:
                 lambda row: isinstance(row.get("latency_ms"), (int, float)),
                 absent_label="absent_100pct",
             ),
-            "cost": {
-                **_coverage(
-                    rows,
-                    lambda row: isinstance(row.get("cost"), (int, float)),
-                    absent_label="absent_100pct",
-                ),
-                "zero": sum(row.get("cost") == 0.0 for row in rows),
-                "nonzero": sum(
-                    isinstance(row.get("cost"), (int, float)) and row.get("cost") != 0.0
-                    for row in rows
-                ),
-                "coverage": "zero_unsourced" if not priced else "present_priced",
-                "priced_run": priced,
-                "unmetered": bool(endpoint.get("unmetered", False)),
-            },
+            "cost": _cost_coverage(rows, priced=priced, endpoint=endpoint),
             "token_usage": _coverage(
                 rows,
                 lambda row: bool(row.get("token_usage")),
@@ -98,6 +84,45 @@ def completion_metadata_audit(run_dir: str | Path) -> dict[str, Any]:
             ),
         },
     }
+
+
+def _cost_coverage(
+    rows: list[dict[str, Any]], *, priced: bool, endpoint: dict[str, Any]
+) -> dict[str, Any]:
+    """Cost-field coverage derived from the rows, never from the endpoint alone.
+
+    The label vocabulary is deliberately narrow because the audit has no
+    per-row cost provenance: ``zero_unsourced`` means every row carries a
+    numeric zero and therefore provides no nonzero priced-cost evidence;
+    ``present_priced`` requires both a nonzero numeric cost and endpoint
+    pricing; a nonzero numeric cost without endpoint pricing is
+    ``nonzero_unsourced``. Missing values dominate either endpoint metadata
+    (``absent_100pct``) or value classes (``partial``).
+    """
+    base = _coverage(rows, _has_numeric_cost, absent_label="absent_100pct")
+    zero = sum(_has_numeric_cost(row) and row["cost"] == 0.0 for row in rows)
+    nonzero = sum(_has_numeric_cost(row) and row["cost"] != 0.0 for row in rows)
+    if base["present"] == 0:
+        coverage = "absent_100pct"
+    elif base["absent"]:
+        coverage = "partial"
+    elif nonzero:
+        coverage = "present_priced" if priced else "nonzero_unsourced"
+    else:
+        coverage = "zero_unsourced"
+    return {
+        **base,
+        "zero": zero,
+        "nonzero": nonzero,
+        "coverage": coverage,
+        "priced_run": priced,
+        "unmetered": bool(endpoint.get("unmetered", False)),
+    }
+
+
+def _has_numeric_cost(row: dict[str, Any]) -> bool:
+    # bool is an int subclass, but a JSON true/false is not cost metadata.
+    return type(row.get("cost")) in (int, float)
 
 
 def _coverage(

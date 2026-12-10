@@ -44,6 +44,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from lossbench.artifact_manifest import write_manifest
+from lossbench.costs.registry import (
+    load_cost_profile,
+    wholly_unsourced_cost_profile_refusal,
+)
 from lossbench.generate import DOMAINS
 from lossbench.generate.prompt import prompt_version
 from lossbench.ledger import AuditLedger
@@ -204,6 +208,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         prices = parse_prices(args.price)
     except ValueError as exc:
         parser.error(str(exc))
+    try:
+        cost_profile = load_cost_profile(args.cost_model)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if refusal := wholly_unsourced_cost_profile_refusal(
+        cost_profile, theorem_control=args.cost_model == "flat"
+    ):
+        parser.error(f"refusing to start benchmark scoring: {refusal}")
     base_url = args.base_url or os.environ.get("LOSSBENCH_BASE_URL")
     replay = None
     if mode == RUNNER_REAL:

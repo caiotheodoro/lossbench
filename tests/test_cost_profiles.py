@@ -1,7 +1,12 @@
 import pytest
 
-from lossbench.costs.registry import list_cost_profiles, load_cost_profile
-from lossbench.schema import Severity
+from lossbench.costs.registry import (
+    list_cost_profiles,
+    load_cost_profile,
+    wholly_unsourced_cost_profile_refusal,
+)
+from lossbench.run import cli as run_cli
+from lossbench.schema import CostProfile, Severity
 
 EXPECTED = {"flat", "reconciliation", "principal_risk", "review_heavy"}
 
@@ -54,3 +59,68 @@ def test_all_profiles_have_all_severities():
     for pid in list_cost_profiles():
         profile = load_cost_profile(pid)
         assert set(profile.severity_costs) == {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+
+
+def test_wholly_unsourced_non_control_profile_is_refused():
+    profile = CostProfile(
+        id="unsourced_probe",
+        description="probe",
+        severity_costs={"LOW": 1.0, "MEDIUM": 2.0, "HIGH": 4.0, "CRITICAL": 8.0},
+    )
+    refusal = wholly_unsourced_cost_profile_refusal(profile)
+    assert refusal is not None
+    assert "unknown_blocked" in refusal
+    assert "no CostSource entries" in refusal
+
+
+def test_flat_theorem_control_and_sourced_profiles_pass_the_narrow_gate():
+    unsourced_flat = CostProfile(
+        id="flat",
+        description="theorem control",
+        severity_costs={"LOW": 1.0, "MEDIUM": 1.0, "HIGH": 1.0, "CRITICAL": 1.0},
+    )
+    assert wholly_unsourced_cost_profile_refusal(unsourced_flat, theorem_control=True) is None
+    for profile_id in ("reconciliation", "principal_risk", "review_heavy"):
+        assert wholly_unsourced_cost_profile_refusal(load_cost_profile(profile_id)) is None
+
+
+def test_full_run_refuses_an_unsourced_custom_cost_profile_before_scoring(tmp_path, capsys):
+    profile_path = tmp_path / "unsourced.yaml"
+    profile_path.write_text(
+        "id: unsourced_probe\n"
+        "description: probe\n"
+        "severity_costs:\n"
+        "  LOW: 1.0\n"
+        "  MEDIUM: 2.0\n"
+        "  HIGH: 4.0\n"
+        "  CRITICAL: 8.0\n"
+    )
+    out = tmp_path / "artifacts"
+    with pytest.raises(SystemExit):
+        run_cli.main(
+            [
+                "--out", str(out),
+                "--seed", "7",
+                "--n-tasks", "3",
+                "--cost-model", str(profile_path),
+            ]
+        )
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "unknown_blocked" in err
+    assert "no CostSource entries" in err
+
+
+def test_flat_theorem_control_still_scores_a_tiny_offline_run(tmp_path):
+    out = tmp_path / "artifacts"
+    run_cli.main(
+        [
+            "--out", str(out),
+            "--seed", "7",
+            "--n-tasks", "3",
+            "--trials", "1",
+            "--cost-model", "flat",
+        ]
+    )
+    leaderboard = next(out.glob("*/leaderboard.json"))
+    assert '"cost_model": "flat"' in leaderboard.read_text()
