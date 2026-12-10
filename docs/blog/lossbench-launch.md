@@ -41,7 +41,7 @@ The benchmark is the measurement; the control plane is what turns the measuremen
 
 The loop is: **record** every decision as an append-only, hash-chained ledger event; **calibrate** risk features against resolved outcomes; **decide** with a Bayes-optimal rule — route to the model minimizing `p̂·K + price`, escalate when expected avoided loss exceeds review cost; **escalate** through durable review workflows with SLAs; and **replay** policies offline.
 
-The flagship demo is the replay step: re-run last month's workload under a different risk policy. Flip a threshold, replay the recorded events deterministically — zero LLM calls, because the decisions were already made and recorded — and read the counterfactual: total cost before and after, review load before and after, per-case differences. That turns "should we tighten the escalation threshold?" from a debate into a report. The ledger is hash-chained, and `verify()` recomputes the chain to detect edits to retained events; it does not by itself detect truncation or a wholesale rewrite without an external head anchor.
+The flagship demo is the replay step: re-run last month's workload under a different risk policy. Flip a threshold, replay the recorded events deterministically — zero LLM calls, because the decisions were already made and recorded — and read the counterfactual: total cost before and after, review load before and after, per-case differences. Replay keeps the documented LOW default only when severity is absent; a present malformed or explicit-null severity fails closed. Its default perfect-review correction is an explicit scenario assumption, and `review_miss_rate` is a sensitivity input rather than measured human-review effectiveness. That turns "should we tighten the escalation threshold?" from a debate into a report. The ledger is hash-chained, and `verify()` recomputes the chain to detect edits to retained events; it does not by itself detect truncation or a wholesale rewrite without an external head anchor.
 
 One design rule keeps this from becoming marketing: cost models are versioned, pluggable inputs with machine-readable extraction provenance, and conclusions are always shown across a K range, never at one K. `K` is a versioned input to the benchmark, not a hidden constant. The report tells you where the answer holds and where it changes.
 
@@ -82,7 +82,7 @@ That gives you the full benchmark with the theorem tests green. The control-plan
 lossbench simulate --trace traces.jsonl --policy policy-v2.yaml --cost-model reconciliation
 ```
 
-flip a threshold in the policy YAML, and read the counterfactual cost and review load.
+flip a threshold in the policy YAML, and read the counterfactual cost and review load. Treat the default replay review path as perfect-review scenario accounting, not evidence about reviewer performance.
 
 The twelve-week plan named release artifacts, but they are not delivered or live merely because this draft mentions them: the Hugging Face dataset, leaderboard Space, interactive demo, full baseline matrix, arXiv paper, and Switchyard issue remain subject to the explicit statuses and triggers in `docs/PLAN-STATUS.md`. No external publication or adoption is claimed here.
 

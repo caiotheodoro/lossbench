@@ -57,3 +57,4 @@ are display facts, not renumbering or approval to edit history.
 | 48 | D048 | 2026-12-09 | project and artifact naming | 1698 | no |
 | 49 | D049 | 2026-12-09 | H2H portability correction; frozen W2 control inputs and exact-rational risk estimation | 1708 | no |
 | 50 | D050 | 2026-12-10 | round-85 integrity integration; input contamination signatures, control-plane authentication boundary, and cost extraction provenance | 1722 | no |
+| 51 | D051 | 2026-12-10 | corrected economic/replay ingress integration; rejected L3 original is not standalone evidence | 1738 | no |

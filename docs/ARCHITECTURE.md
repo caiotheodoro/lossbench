@@ -153,7 +153,11 @@ ReplayOutcome { before_loss, after_loss,
 ```
 
 The flagship demo: "re-run last month under a different risk policy" — flip a
-threshold, replay the recorded workload, read the counterfactual cost.
+threshold, replay the recorded workload, read the counterfactual cost. Replay
+preflights severity before pricing: an absent severity key keeps the documented
+LOW default, while a present malformed or explicit-null value fails closed. Its
+zero missed-review default is a scenario assumption, and `review_miss_rate` is
+a bounded sensitivity input, not measured human-review effectiveness.
 
 ## 4. Module map
 
@@ -161,6 +165,7 @@ threshold, replay the recorded workload, read the counterfactual cost.
 |---|---|---|
 | `lossbench.schema` | `schema.py` | Contract registry: `DecisionEvent`, `Task`, `DecisionRequest/Response`, `CostProfile`, `PolicyBundle`, `Severity`, `DecisionKind` |
 | `lossbench.severity_v1` | `severity_v1.py` | Frozen `lossbench.loss-severity.v1` construct schema, exact forward mappings, and legacy-evidence provenance boundary |
+| `lossbench.economic` | `economic.py` | Shared finite nonnegative money/loss scalar validation used at economic ingress boundaries |
 | `lossbench.decision` | `decision.py` | Bayes core: `bayes_route`, `escalate_iff`, `expected_escalation_gain` |
 | `lossbench.metrics` | `loss.py`, `coverage.py`, `calibration.py`, `deferral.py`, `sensitivity.py`, `severity_construct.py` | Pure loss math, risk-coverage curves, ECE/Brier, escalation quality, cost-sensitivity/ranking-stability, stored-completion severity-construct sensitivity |
 | `lossbench.costs` | `registry.py`, `registry_data.py`, `provenance.py`, `profiles/*.yaml`, `data/registry.yaml`, `data/source_extractions.yaml` | Versioned cost profiles, registry inputs, and strict offline extraction-provenance validation; strict custom YAML loading |
@@ -170,14 +175,15 @@ threshold, replay the recorded workload, read the counterfactual cost.
 | `lossbench.cache` | `store.py` | Byte-identical response cache (DuckDB), hit-rate accounting |
 | `lossbench.calibrate` | `methods.py`, `pipeline.py` | Temperature/Platt/isotonic calibration; ledger-label -> policy fitting |
 | `lossbench.features` | `extract.py` | Risk feature extraction (per-event + trajectory aggregates) |
-| `lossbench.policy` | `bundle.py`, `engine.py`, `fit.py` | YAML policy loading, decision engine (5-rule precedence), threshold fitting |
-| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py` | Model runner protocol; stub; OpenAI-compatible; baseline registry |
+| `lossbench.policy` | `bundle.py`, `engine.py`, `fit.py`, `severity.py` | YAML policy loading, decision engine (5-rule precedence), threshold fitting, replay severity key-presence contract |
+| `lossbench.run` | `pricing.py` | Paid-run price parsing and admission checks with finite nonnegative price validation |
+| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py`, `budget.py` | Model runner protocol; stub; OpenAI-compatible; baseline registry; fail-closed paid-run spend ceiling accounting |
 | `lossbench.record` | `recorder.py`, `proxy.py` | OTel span recorder, event_from_trace, OpenAI-compatible proxy |
 | `lossbench.cli` | `main.py`, `commands.py` | `lossbench` CLI: metrics, costs, decide, simulate, version |
 | `lossbench.ledger` | `store.py` | Append-only audit ledger with SHA-256 hash chain and stored-edit verification; truncation/full rewrite requires an external anchor not implemented here |
 | `lossbench.scoring` | `tps.py`, `passk.py`, `false_success.py` | Trajectory Proper Score; outcome-verified pass@k/pass^k; false-success rate (claim-then-verify adapters only — n/a for the self-verifying harness) |
 | `lossbench.eval` | `harness.py` | Agent-mode evaluation harness with caching and domain verifier dispatch |
-| `lossbench.replay` | `simulator.py` | Counterfactual policy replay (deterministic, no LLM calls) |
+| `lossbench.replay` | `simulator.py` | Counterfactual policy replay (deterministic, no LLM calls), fail-closed malformed-severity handling, finite loss inputs, explicit review-miss scenario input |
 | `lossbench.hitl` | `review.py` | Review requests/resolutions backed by the ledger |
 | `lossbench.adapters` | `langgraph.py`, `dsh/plugin.py` | LangGraph middleware; dsh plugin bridge + manifest |
 | `lossbench.report` | `generator.py`, `templates.py`, `frontier.py` | Markdown/HTML report rendering; frontier report assembly |
@@ -199,7 +205,9 @@ threshold, replay the recorded workload, read the counterfactual cost.
 Conventions (ratified):
 
 - Severity of an event lives in `observed_outcome["severity"]` (risk_features
-  is float-typed by contract).
+  is float-typed by contract). No severity key is the documented LOW default;
+  a present malformed, empty, non-string, explicit-null, or unknown severity is
+  invalid rather than silently LOW.
 - The canonical calibrated-risk key in `risk_features` is `calibrated_p`.
 - Judge cost is subtracted only when conditionally invoked; unconditional
   judge cost cancels in policy comparisons.

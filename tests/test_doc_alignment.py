@@ -193,6 +193,35 @@ def test_cost_provenance_docs_do_not_launder_assumptions_into_extractions():
     assert "registry of empirical anchors with citations" not in significance
 
 
+def test_replay_docs_state_severity_and_review_miss_truth_boundary():
+    readme = _squash(_text("README.md"))
+    architecture = _squash(_text("docs/ARCHITECTURE.md"))
+    launch = _squash(_text("docs/blog/lossbench-launch.md"))
+
+    assert "present malformed or explicit-null severity fails" in readme
+    assert "perfect review assumption" in readme
+    assert "not measured human-review effectiveness" in readme
+    assert (
+        "present malformed, empty, non-string, explicit-null, or unknown severity"
+        in architecture
+    )
+    assert "zero missed-review default is a scenario assumption" in architecture
+    assert "fail-closed malformed-severity handling" in architecture
+    assert "finite nonnegative money/loss scalar validation" in architecture
+    assert "explicit-null severity fails closed" in launch
+    assert "sensitivity input rather than measured human-review effectiveness" in launch
+    assert (
+        "perfect-review scenario accounting, not evidence about reviewer performance" in launch
+    )
+
+    decisions = _text("docs/DECISIONS.md")
+    assert (
+        "db7d85f09e9f0d25cb71b02b8e20881099a1c431` was independently rejected" in decisions
+    )
+    assert "53b0182f6fb6932f112f86400afe00dfedb0129f" in decisions
+    assert "not accepted as a standalone lane result" in decisions
+
+
 def test_artifact_check_reproduces_committed_input_contamination_audit():
     makefile = _text("Makefile")
     artifact_check = makefile.split("artifact-check:", 1)[1].split("\n\nreproduce:", 1)[0]

@@ -285,9 +285,13 @@ interface mechanism only; it does not validate a domain scientifically.
 1. Every decision lands in the audit ledger as a `DecisionEvent`
    (model, prompt hash, calibrated risk, expected loss, policy revision, cost).
 2. `ReplayLab.simulate(events, policy, new_threshold)` re-decides the whole
-   workload deterministically — zero LLM calls.
+   workload deterministically — zero LLM calls. Missing severity keys keep the
+   documented LOW default; present malformed or explicit-null severity fails
+   closed instead of being priced as LOW.
 3. Read the counterfactual: total loss, review load, per-case diffs with
-   evidence bundles.
+   evidence bundles. The default zero missed-review rate is an explicit perfect
+   review assumption; `review_miss_rate` is only a bounded sensitivity-scenario
+   input, not measured human-review effectiveness.
 
 ```python
 from lossbench.ledger import AuditLedger
