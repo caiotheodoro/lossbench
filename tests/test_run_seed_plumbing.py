@@ -138,7 +138,16 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
         task.id for domain in DOMAINS for task in generate_suite(domain, seed=7, n_tasks=1)
     }
 
+    leaderboard = json.loads((real_dir / "leaderboard.json").read_text())
+    (probe_row,) = leaderboard["models"]
+    assert probe_row["mean_token_cost_usd_per_task"] is None
+    assert "total_cost" not in probe_row
+    assert leaderboard["cost_reporting"]["local_compute_cost_status"] == (
+        "not_measured_no_sourced_local_compute_rate"
+    )
+
     card = (real_dir / "model_cards" / "probe-seed.md").read_text()
+    assert "n/a — unmetered endpoint; local compute cost not measured" in card
     assert "seed 7" in card
     assert "temperature 0.0" in card
     assert "trial-seed base 7" in card
@@ -166,7 +175,7 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
             "--n-tasks", str(len(DOMAINS)),
             "--trials", "2",
             "--models", "probe-seed",
-            "--replay-completions", str(legacy_file),
+            "--replay-completions", str(legacy_file), "--unmetered",
         ]
     )
     replay_dir = _one_run_dir(replay_out)

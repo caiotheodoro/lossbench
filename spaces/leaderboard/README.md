@@ -2,7 +2,8 @@
 
 Gradio Space that renders the LossBench leaderboard from a **static JSON**
 artifact — no live database, fully deterministic. It shows per-model
-severity-weighted loss, pass^k, ECE, escalation counts and total cost, plus
+severity-weighted loss, pass^k, ECE, escalation counts and mean endpoint token
+cost per task (never severity-weighted operational loss), plus
 the cost-sensitivity crossover summary and honest limits from the frontier
 report.
 
@@ -33,8 +34,8 @@ condition is now met, and no live publication is claimed here.
 {
   "models": [
     {"model_id": "demo-model-a", "severity_weighted_loss": 0.42, "pass_k": 0.87,
-     "ece": 0.031, "escalated": 14, "total_cost": 92.5},
-    {"model_id": "demo-model-b", "severity_weighted_loss": 1.6, "escalated": 21, "total_cost": 210.0}
+     "ece": 0.031, "escalated": 14},
+    {"model_id": "demo-model-b", "severity_weighted_loss": 1.6, "escalated": 21}
   ],
   "sensitivities": {
     "demo-model-a": [{"ratio": 1.0, "loss": 0.42}, {"ratio": 10.0, "loss": 4.02}]
@@ -47,6 +48,11 @@ condition is now met, and no live publication is claimed here.
 - `models` is required; `model_id` and `severity_weighted_loss` (the key the run
   artifacts and `scripts/full_run.py` emit; the legacy `loss` alias is still
   read) are required per entry, the rest are optional (absent -> `-` in the table).
+- `mean_token_cost_usd_per_task` is optional token/API spend normalized per
+  task under the run's trial configuration, not operational loss or local
+  compute cost; when absent the table renders `-`. Real artifacts carry its
+  offline rate provenance in `cost_reporting`. The synthetic fixture omits it
+  rather than inventing a price.
 - `banner` is optional; when present the UI renders it as a loud warning that
   the data is not a real result.
 - `sensitivities` and `honest_limits` are optional and come straight from the

@@ -61,7 +61,7 @@ def test_load_leaderboard_missing_optional(tmp_path):
     assert row.pass_k is None
     assert row.ece is None
     assert row.escalated is None
-    assert row.total_cost is None
+    assert row.mean_token_cost_usd_per_task is None
     assert row.model_id == "m"
     assert row.severity_weighted_loss == 0.5
 
@@ -77,14 +77,56 @@ def test_load_leaderboard_invalid_raises(tmp_path):
 
 def test_render_table_shape():
     rows = [
-        LeaderboardRow("model-a", 0.4219, pass_k=0.87, ece=0.0312, escalated=14, total_cost=92.5),
+        LeaderboardRow(
+            "model-a", 0.4219, pass_k=0.87, ece=0.0312, escalated=14,
+            mean_token_cost_usd_per_task=92.5,
+        ),
         LeaderboardRow("model-b", 1.6),
     ]
     out = leaderboard.render_table(rows)
     lines = out.splitlines()
-    assert lines[0] == "| Model | Loss | pass^k | ECE | Escalated | Cost |"
+    assert lines[0] == "| Model | Loss | pass^k | ECE | Escalated | Mean token cost/task |"
     assert "| model-a | 0.4219 | 0.8700 | 0.0312 | 14 | 92.5000 |" in lines
     assert "| model-b | 1.6000 | - | - | - | - |" in lines
+
+
+def test_token_cost_schema_is_accepted_and_ambiguous_duplicates_raise(tmp_path):
+    path = _write(
+        tmp_path / "board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {
+                    "m": {
+                        "status": "priced_from_user_supplied_rate_attestation",
+                        "rate_source": "test fixture rate card",
+                        "rate_date": "2026-12-10",
+                    }
+                },
+            },
+            "models": [{"model_id": "m", "severity_weighted_loss": 0.7,
+                        "mean_token_cost_usd_per_task": 0.25}],
+        },
+    )
+    assert leaderboard.load_leaderboard(path)[0].mean_token_cost_usd_per_task == 0.25
+    both = _write(
+        tmp_path / "both.json",
+        {"models": [{"model_id": "m", "severity_weighted_loss": 0.7,
+                     "mean_token_cost_usd_per_task": 0.25, "total_cost": 0.25}]},
+    )
+    with pytest.raises(ValueError, match="both mean_token_cost_usd_per_task and total_cost"):
+        leaderboard.load_leaderboard(both)
+
+
+def test_numeric_token_cost_without_provenance_is_rejected(tmp_path):
+    path = _write(
+        tmp_path / "board.json",
+        {"models": [{"model_id": "m", "severity_weighted_loss": 0.7,
+                    "mean_token_cost_usd_per_task": 0.25}]},
+    )
+    with pytest.raises(ValueError, match="without the token-cost reporting schema"):
+        leaderboard.load_leaderboard(path)
 
 
 def test_crossover_summary_with_crossings():

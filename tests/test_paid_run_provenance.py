@@ -63,6 +63,14 @@ SEED = 7
 N_TASKS = 300
 ARMS = ("probe-a", "probe-b")
 PROVIDER_SUFFIX = "-2026-01-snapshot"
+PRICE_SOURCE_ARGS = [
+    "--price-source", "probe-a=2026-12-10=scripted test fixture rate card",
+    "--price-source", "probe-b=2026-12-10=scripted test fixture rate card",
+]
+PRICE_SOURCES = {
+    "probe-a": {"date": "2026-12-10", "source": "scripted test fixture rate card"},
+    "probe-b": {"date": "2026-12-10", "source": "scripted test fixture rate card"},
+}
 PROMPT_TOKENS = 500
 COMPLETION_TOKENS = 40
 SECRET = "sk-test-not-a-real-key"
@@ -158,7 +166,7 @@ def real_run(patched, tmp_path_factory):
             "--trials", "1", "--models", ",".join(ARMS),
             "--base-url", f"http://user:{SECRET}@127.0.0.1:9/v1?api_key={SECRET}",
             "--max-cost", "5", "--price", "probe-a=1,4", "--price", "probe-b=2,8",
-            "--temperature", "0", "--max-tokens", "64",
+            *PRICE_SOURCE_ARGS, "--temperature", "0", "--max-tokens", "64",
         ]
     )
     run_dir = _only_run_dir(out)
@@ -173,11 +181,14 @@ def test_prices_parse_as_usd_per_million_tokens():
     for bad in ("m", "m=1", "m=1,2,3", "=1,2", "m=a,b", "m=-1,2", "m=nan,1"):
         with pytest.raises(ValueError):
             parse_prices([bad])
+    with pytest.raises(ValueError, match="given twice"):
+        parse_prices(["m=1,2", "m=2,3"])
 
 
 def test_a_real_run_with_a_ceiling_refuses_an_unpriced_model():
     refusals = real_run_refusals(
-        ["a", "b"], True, {"a": (1.0, 4.0)}, max_cost=10.0, unmetered=False, base_url="http://x/v1"
+        ["a", "b"], True, {"a": (1.0, 4.0)}, max_cost=10.0, unmetered=False, base_url="http://x/v1",
+        price_sources={"a": {"date": "2026-12-10", "source": "test fixture rate card"}},
     )
     assert len(refusals) == 1 and "['b']" in refusals[0]
     assert "ceiling would never fire" in refusals[0]
@@ -202,6 +213,10 @@ def test_other_unsafe_real_run_configurations_are_refused(kwargs, needle):
         "max_cost": 5.0,
         "unmetered": False,
         "base_url": "http://x/v1",
+        "price_sources": {
+            "a": {"date": "2026-12-10", "source": "test fixture rate card"},
+            "b": {"date": "2026-12-10", "source": "test fixture rate card"},
+        },
     }
     refusals = real_run_refusals(**{**base, **kwargs})
     assert any(needle in r for r in refusals), refusals
@@ -209,7 +224,13 @@ def test_other_unsafe_real_run_configurations_are_refused(kwargs, needle):
 
 def test_safe_real_run_configurations_are_not_refused():
     priced = {"a": (1.0, 4.0), "b": (1.0, 4.0)}
-    assert real_run_refusals(["a", "b"], True, priced, 5.0, False, "http://x/v1") == []
+    assert real_run_refusals(
+        ["a", "b"], True, priced, 5.0, False, "http://x/v1",
+        {
+            "a": {"date": "2026-12-10", "source": "test fixture rate card"},
+            "b": {"date": "2026-12-10", "source": "test fixture rate card"},
+        },
+    ) == []
     assert real_run_refusals(["a", "b"], True, {}, 0.0, True, "http://x/v1") == []
 
 
@@ -221,6 +242,7 @@ def test_the_cli_refuses_before_any_call(patched, tmp_path, capsys):
                 "--out", str(tmp_path), "--n-tasks", "30", "--trials", "1",
                 "--models", "probe-a,probe-b", "--base-url", "http://127.0.0.1:9/v1",
                 "--max-cost", "0.01", "--price", "probe-a=1,4",
+                "--price-source", "probe-a=2026-12-10=scripted test fixture rate card",
             ]
         )
     assert exc.value.code == 2
@@ -262,6 +284,7 @@ def test_the_ceiling_stops_the_run_at_the_priced_spend(patched, tmp_path):
             "--out", str(tmp_path), "--seed", "101", "--n-tasks", "60", "--trials", "1",
             "--models", "probe-b", "--base-url", "http://127.0.0.1:9/v1",
             "--max-cost", "0.01", "--price", "probe-b=2,8",
+            "--price-source", "probe-b=2026-12-10=scripted test fixture rate card",
         ]
     )
     per_call = (PROMPT_TOKENS * 2 + COMPLETION_TOKENS * 8) / 1e6
@@ -289,9 +312,36 @@ def test_runconfig_records_endpoint_sampling_and_provider_model(real_run):
     assert endpoint["provider_model_ids"] == {a: [a + PROVIDER_SUFFIX] for a in ARMS}
     assert endpoint["prices_usd_per_1m_tokens"]["probe-b"] == {"prompt": 2.0, "completion": 8.0}
     assert endpoint["max_cost_usd"] == 5.0 and endpoint["unmetered"] is False
+    reporting = endpoint["cost_reporting"]
+    assert reporting["schema"] == "lossbench-token-cost-reporting-v1"
+    assert reporting["rates_are_live_verified"] is False
+    assert reporting["models"]["probe-b"]["rate_source"] == "scripted test fixture rate card"
+    assert reporting["models"]["probe-b"]["rate_date"] == "2026-12-10"
+    rows = _docs(run_dir)["leaderboard"]["models"]
+    assert all("mean_token_cost_usd_per_task" in row and "total_cost" not in row for row in rows)
+    card = (run_dir / "model_cards" / "probe-b.md").read_text()
+    assert "mean endpoint token cost per task" in card
+    assert "rate source: scripted test fixture rate card; rate date: 2026-12-10" in card
     assert {c["params"]["temperature"] for c in calls} == {0.0}
     assert {c["params"]["max_tokens"] for c in calls} == {64}
     assert {c["model"] for c in calls} == set(ARMS)  # the id is sent verbatim
+
+
+def test_mean_token_cost_is_per_task_with_all_trials_not_per_trial(patched, tmp_path):
+    _ScriptedClient.calls.clear()
+    full_run.main(
+        [
+            "--out", str(tmp_path), "--seed", str(SEED), "--n-tasks", "3",
+            "--trials", "2", "--models", "probe-b",
+            "--base-url", "http://127.0.0.1:9/v1", "--max-cost", "1",
+            "--price", "probe-b=2,8",
+            "--price-source", "probe-b=2026-12-10=scripted test fixture rate card",
+            "--temperature", "0", "--max-tokens", "64",
+        ]
+    )
+    row = _docs(_only_run_dir(tmp_path))["leaderboard"]["models"][0]
+    per_call = (PROMPT_TOKENS * 2 + COMPLETION_TOKENS * 8) / 1e6
+    assert row["mean_token_cost_usd_per_task"] == pytest.approx(per_call * 2)
 
 
 def test_no_credential_is_written_to_the_run_directory(real_run):
@@ -362,6 +412,9 @@ def test_rescoring_from_stored_completions_reproduces_the_run(real_run, tmp_path
         ]
 
     assert rows(replayed) == rows(original)
+    assert replayed["leaderboard"]["cost_reporting"] == original["leaderboard"]["cost_reporting"]
+    replay_card = (_only_run_dir(tmp_path) / "model_cards" / "probe-b.md").read_text()
+    assert "mean endpoint token cost per task" in replay_card
     assert compare_replay(run_dir, _only_run_dir(tmp_path))  # what `make artifact-check` runs
     assert replayed["intervals"]["comparisons"] == original["intervals"]["comparisons"]
     assert replayed["intervals"]["families"] == original["intervals"]["families"]
@@ -565,6 +618,7 @@ def d005_run(patched, tmp_path_factory):
                 "--trials", "1", "--models", ",".join(ARMS),
                 "--base-url", "http://127.0.0.1:9/v1",
                 "--max-cost", "50", "--price", "probe-a=1,4", "--price", "probe-b=2,8",
+                *PRICE_SOURCE_ARGS,
                 "--temperature", "0", "--max-tokens", "64",
             ]
         )

@@ -24,6 +24,7 @@ def _runner_for(
     sampling=None,
     log=None,
     replay=None,
+    unmetered: bool = False,
 ):
     """Build the runner for one model.
 
@@ -32,9 +33,9 @@ def _runner_for(
     result. Real runners are wrapped in BudgetedRunner so one ceiling
     covers the whole run rather than one ceiling per model, and in
     RecordingRunner so every completion is kept. ``model_id`` is sent to the
-    provider verbatim. Prices are USD per 1M tokens from --price; a model
-    without one is charged 0, which real_run_refusals only allows under
-    --unmetered.
+    provider verbatim. Prices are USD per 1M tokens from --price. A model
+    without one raises here unless the caller explicitly declared the
+    endpoint unmetered; absence of a rate is never a silent zero price.
     """
     if mode == RUNNER_STUB:
         return make_stub_runner(
@@ -42,7 +43,15 @@ def _runner_for(
         )
     if mode == RUNNER_REPLAY:
         return ReplayRunner(model_id, replay)
-    price_in, price_out = (prices or {}).get(model_id, (0.0, 0.0))
+    if prices is None or model_id not in prices:
+        if not unmetered:
+            raise ValueError(
+                f"no token price for model {model_id!r}; pass an explicit sourced "
+                "price or declare the endpoint unmetered"
+            )
+        price_in, price_out = 0.0, 0.0
+    else:
+        price_in, price_out = prices[model_id]
     runner = make_runner(
         "openai_compat",
         model_id=model_id,
@@ -98,11 +107,13 @@ def _evaluate_model(
     log=None,
     replay=None,
     trial_seed_base: int | None = None,
+    unmetered: bool = False,
 ):
     """Evaluate one model across all domains; returns (tasks, results, summary)."""
     return _evaluate_arm(
         lambda _domain, domain_tasks: _runner_for(
-            model_id, domain_tasks, mode, tracker, base_url, prices, sampling, log, replay
+            model_id, domain_tasks, mode, tracker, base_url, prices, sampling, log, replay,
+            unmetered=unmetered,
         ),
         seed,
         n_tasks,

@@ -39,6 +39,7 @@ from lossbench.metrics.dataset_composition import (
     dataset_composition_document,
     render_card_composition_table,
 )
+from lossbench.run.pricing import TOKEN_COST_SCHEMA, price_source_fields_valid
 from lossbench.schema import Severity
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -344,7 +345,68 @@ def _validate_results_rows(data: dict) -> None:
         _validate_rate(row, index, "ece", allow_none=True)
         _validate_rate(row, index, "parse_rate")
         _validate_rate(row, index, "error_rate")
+        has_legacy_cost = "total_cost" in row
+        has_token_cost = "mean_token_cost_usd_per_task" in row
+        if has_legacy_cost and has_token_cost:
+            raise ValueError(
+                f"leaderboard model row {index} carries both ambiguous legacy "
+                "total_cost and mean_token_cost_usd_per_task"
+            )
         _validate_nonnegative(row, index, "total_cost")
+        if has_token_cost:
+            raw_reporting = data.get("cost_reporting")
+            if (
+                not isinstance(raw_reporting, dict)
+                or raw_reporting.get("schema") != TOKEN_COST_SCHEMA
+            ):
+                raise ValueError(
+                    f"leaderboard model row {index} carries mean_token_cost_usd_per_task "
+                    "without the token-cost reporting schema"
+                )
+            if raw_reporting.get("rates_are_live_verified") is not False:
+                raise ValueError(
+                    "leaderboard cost_reporting must explicitly record "
+                    "rates_are_live_verified: false"
+                )
+            raw_models = raw_reporting.get("models")
+            model_report = (
+                raw_models.get(row["model_id"], {}) if isinstance(raw_models, dict) else {}
+            )
+            if not isinstance(model_report, dict) or not model_report:
+                raise ValueError(
+                    f"leaderboard model row {index} has no cost-rate provenance entry"
+                )
+            token_cost = row["mean_token_cost_usd_per_task"]
+            unmetered_status = "not_applicable_unmetered_endpoint_no_token_rate"
+            priced_status = "priced_from_user_supplied_rate_attestation"
+            if token_cost is None:
+                if model_report.get("status") != unmetered_status:
+                    raise ValueError(
+                        f"leaderboard model row {index} mean_token_cost_usd_per_task "
+                        "may be null only when cost_reporting declares an unmetered endpoint"
+                    )
+                if (
+                    model_report.get("rate_source") is not None
+                    or model_report.get("rate_date") is not None
+                ):
+                    raise ValueError(
+                        f"leaderboard model row {index} unmetered endpoint must not "
+                        "carry a token rate source/date"
+                    )
+            else:
+                if model_report.get("status") != priced_status:
+                    raise ValueError(
+                        f"leaderboard model row {index} numeric token cost lacks "
+                        "priced-rate provenance status"
+                    )
+                if not price_source_fields_valid(
+                    model_report.get("rate_date"), model_report.get("rate_source")
+                ):
+                    raise ValueError(
+                        f"leaderboard model row {index} numeric token cost lacks "
+                        "a valid rate source/date attestation"
+                    )
+                _validate_nonnegative(row, index, "mean_token_cost_usd_per_task")
         _validate_nonnegative(row, index, "mean_duration_ms")
         _validate_joint_metric_coherence(data, row, index)
 
@@ -388,6 +450,7 @@ def _validate_results_rows(data: dict) -> None:
         "false_success_rate",
         "false_success_applicable",
         "total_cost",
+        "mean_token_cost_usd_per_task",
         "mean_duration_ms",
     )
     for key in optional_schema_keys:
@@ -645,8 +708,10 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         "- **Expected loss** charges each unreviewed error the severity cost "
         "`K` of the task it got wrong, so a HIGH miss outweighs a pile of LOW "
         "ones. It is not accuracy.\n"
-        "- Token cost is deliberately omitted: the repo prices runs from a "
-        "placeholder rate table, not from what the gateway actually billed.\n"
+        "- Token cost is deliberately omitted from this card. Where a run "
+        "leaderboard emits it, `mean_token_cost_usd_per_task` is endpoint API "
+        "spend normalized per task under the run's trial configuration, never operational loss or "
+        "local-compute cost; unmetered local endpoints are N/A rather than free.\n"
     )
     if not fs_applicable:
         note += (

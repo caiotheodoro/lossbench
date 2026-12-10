@@ -334,7 +334,8 @@ scaled to the family so the `separated` flag stays reachable at any roster
 size, and `null` where a comparison is not a measurement), `report.md`, `contamination_certificate.json`, `model_cards/`
 and `runconfig.json` (seed / runner / models / full git SHA / dirty flag /
 `uv.lock` hash; for a real run also the endpoint, sampling parameters,
-prices, spend and provider-reported model ids, with every completion kept in
+prices and their offline source/date attestations, spend and provider-reported
+model ids, with every completion kept in
 `completions.jsonl`). A real run also writes `artifact_manifest.json` for the
 files emitted at that point; external annexes added later require a manifest
 rewrite before commit. The run also writes a `workload.duckdb` ledger next to them;
