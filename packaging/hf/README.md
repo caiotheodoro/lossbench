@@ -213,8 +213,14 @@ When the first current publication happens:
 `tasks_to_jsonl` serializes via `model_dump_json` but **never writes the
 `signature` field** (the eval-set identity hash). Use it for training splits
 only; eval-set signatures must not appear in any artifact an adopter could
-fine-tune on. Eval sets are screened by the contamination monitor before each
-release. Note the gold labels (`gold`, `severity`) do ship in plaintext in
+fine-tune on. Eval sets are screened by the exact contamination monitor before
+each release, and the payload certificate also carries the finite-split
+input-state MinHash measurement (5-character shingles, 128 permutations,
+coefficient seed 11, threshold 0.8). The repository-level committed audit is
+`derived-artifacts/contamination-minhash-shipped-seed7/contamination_minhash.json`;
+read its histogram and probe controls before interpreting any count. MinHash
+similarity is not semantic decontamination and is not by itself proof of copying.
+Note the gold labels (`gold`, `severity`) do ship in plaintext in
 `data/eval.jsonl`: this is an open reference benchmark, and the dataset card
 says so — third-party leaderboard submissions should be treated as
 self-reported.

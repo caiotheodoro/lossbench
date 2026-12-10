@@ -1,0 +1,499 @@
+{
+  "analysis_type": "post hoc bounded input-state near-duplicate audit of the shipped public synthetic train/eval splits; zero inference and zero network access",
+  "canonical_pair": {
+    "domains": [
+      "reconciliation",
+      "payment_repair",
+      "settlement"
+    ],
+    "eval_domain_counts": {
+      "payment_repair": 1000,
+      "reconciliation": 1000,
+      "settlement": 1000
+    },
+    "eval_seed": 7,
+    "eval_tasks": 3000,
+    "eval_tasks_per_domain": 1000,
+    "input_hashes": {
+      "eval_ordered_rows_sha256": "764b64621b66e8f9f0907238141052385984bd7b483d82ebff86dacf927a47b2",
+      "eval_row_set_sha256": "659810dd50073bfd23df61b574d51b0bcc86747ff2c82301aa28a06bbfcc38f5",
+      "hash_input": "sha256 of canonical_input_text for each row",
+      "train_ordered_rows_sha256": "cf1f0b3e9013e317e8a19d81d962a194150f77a7d8369451675b429205519785",
+      "train_row_set_sha256": "09f10c55dbfbc4e6a93646d09a9d4d4d3e310e3df7ca44921a935228b2bfcb70"
+    },
+    "measurement": {
+      "eval_rows": 3000,
+      "max_nearest_similarity": 0.8828125,
+      "method": "lossbench-input-state-minhash-v1",
+      "near_duplicate_eval_rate": 0.077,
+      "near_duplicate_eval_rows": 231,
+      "nearest_similarity_histogram": [
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.0,
+          "upper_exclusive": 0.1
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.1,
+          "upper_exclusive": 0.2
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.2,
+          "upper_exclusive": 0.3
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.3,
+          "upper_exclusive": 0.4
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.4,
+          "upper_exclusive": 0.5
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.5,
+          "upper_exclusive": 0.6
+        },
+        {
+          "count": 532,
+          "includes_upper": false,
+          "lower_inclusive": 0.6,
+          "upper_exclusive": 0.7
+        },
+        {
+          "count": 2237,
+          "includes_upper": false,
+          "lower_inclusive": 0.7,
+          "upper_exclusive": 0.8
+        },
+        {
+          "count": 231,
+          "includes_upper": false,
+          "lower_inclusive": 0.8,
+          "upper_exclusive": 0.9
+        },
+        {
+          "count": 0,
+          "includes_upper": true,
+          "lower_inclusive": 0.9,
+          "upper_exclusive": 1.0
+        }
+      ],
+      "parameters": {
+        "document": "canonical sorted compact JSON of domain plus whitespace-normalised initial_state; prompt, gold and metadata excluded",
+        "permutations": 128,
+        "prime": 2305843009213693951,
+        "seed": 11,
+        "shingle_width": 5,
+        "threshold": 0.8
+      },
+      "train_rows": 1500
+    },
+    "train_domain_counts": {
+      "payment_repair": 500,
+      "reconciliation": 500,
+      "settlement": 500
+    },
+    "train_seed": 101,
+    "train_tasks": 1500,
+    "train_tasks_per_domain": 500
+  },
+  "controls": {
+    "clean_training_rows_digest": "0d880577c74b04744eac5f1d5dd2105b8e4b2cd7f834655fb70e06b8e4891c4a",
+    "design": "Synthetic control tasks have long variable input-state narratives. Clean probes are generated independently and are never copied into the clean training pool; the false-fire rate is the fraction of those non-leaked probes whose nearest training input reaches the 0.8 MinHash threshold. For detection controls, every probe is copied into training under the named input-state perturbation and the original public probe is then searched for in the dirty training pool. Detection rates are raw monitor rates, not net of the measured false-fire rate.",
+    "false_fire": {
+      "max_nearest_similarity": 0.6328125,
+      "near_duplicate_probe_rows": 0,
+      "nearest_similarity_histogram": [
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.0,
+          "upper_exclusive": 0.1
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.1,
+          "upper_exclusive": 0.2
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.2,
+          "upper_exclusive": 0.3
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.3,
+          "upper_exclusive": 0.4
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.4,
+          "upper_exclusive": 0.5
+        },
+        {
+          "count": 28,
+          "includes_upper": false,
+          "lower_inclusive": 0.5,
+          "upper_exclusive": 0.6
+        },
+        {
+          "count": 8,
+          "includes_upper": false,
+          "lower_inclusive": 0.6,
+          "upper_exclusive": 0.7
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.7,
+          "upper_exclusive": 0.8
+        },
+        {
+          "count": 0,
+          "includes_upper": false,
+          "lower_inclusive": 0.8,
+          "upper_exclusive": 0.9
+        },
+        {
+          "count": 0,
+          "includes_upper": true,
+          "lower_inclusive": 0.9,
+          "upper_exclusive": 1.0
+        }
+      ],
+      "rate": 0.0
+    },
+    "n_clean_training_rows": 72,
+    "n_probes": 36,
+    "perturbed_leak_detection": [
+      {
+        "injected_rows_digest": "2b8ae7cb70ac90398d02462221bbdd41bc4d79377301652c8bb56815c6184e44",
+        "measured_detection": {
+          "max_nearest_similarity": 1.0,
+          "near_duplicate_probe_rows": 36,
+          "nearest_similarity_histogram": [
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.0,
+              "upper_exclusive": 0.1
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.1,
+              "upper_exclusive": 0.2
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.2,
+              "upper_exclusive": 0.3
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.3,
+              "upper_exclusive": 0.4
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.4,
+              "upper_exclusive": 0.5
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.5,
+              "upper_exclusive": 0.6
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.6,
+              "upper_exclusive": 0.7
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.7,
+              "upper_exclusive": 0.8
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.8,
+              "upper_exclusive": 0.9
+            },
+            {
+              "count": 36,
+              "includes_upper": true,
+              "lower_inclusive": 0.9,
+              "upper_exclusive": 1.0
+            }
+          ],
+          "rate": 1.0
+        },
+        "mutation": "training rows copy the input state exactly; only metadata differs",
+        "n_injected_training_rows": 36,
+        "name": "exact_input_copy"
+      },
+      {
+        "injected_rows_digest": "98f980088edb1234e5edd188ab574ce65939005297a29222cbc649b03f85b45a",
+        "measured_detection": {
+          "max_nearest_similarity": 0.9765625,
+          "near_duplicate_probe_rows": 36,
+          "nearest_similarity_histogram": [
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.0,
+              "upper_exclusive": 0.1
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.1,
+              "upper_exclusive": 0.2
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.2,
+              "upper_exclusive": 0.3
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.3,
+              "upper_exclusive": 0.4
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.4,
+              "upper_exclusive": 0.5
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.5,
+              "upper_exclusive": 0.6
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.6,
+              "upper_exclusive": 0.7
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.7,
+              "upper_exclusive": 0.8
+            },
+            {
+              "count": 2,
+              "includes_upper": false,
+              "lower_inclusive": 0.8,
+              "upper_exclusive": 0.9
+            },
+            {
+              "count": 34,
+              "includes_upper": true,
+              "lower_inclusive": 0.9,
+              "upper_exclusive": 1.0
+            }
+          ],
+          "rate": 1.0
+        },
+        "mutation": "numeric scalar values in the copied input state are shifted by small deterministic amounts",
+        "n_injected_training_rows": 36,
+        "name": "numeric_jitter"
+      },
+      {
+        "injected_rows_digest": "3568f01585a5c7905f504c9cc751fc3483f0119b70c3964c100c7f5d58b09689",
+        "measured_detection": {
+          "max_nearest_similarity": 0.75,
+          "near_duplicate_probe_rows": 0,
+          "nearest_similarity_histogram": [
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.0,
+              "upper_exclusive": 0.1
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.1,
+              "upper_exclusive": 0.2
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.2,
+              "upper_exclusive": 0.3
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.3,
+              "upper_exclusive": 0.4
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.4,
+              "upper_exclusive": 0.5
+            },
+            {
+              "count": 8,
+              "includes_upper": false,
+              "lower_inclusive": 0.5,
+              "upper_exclusive": 0.6
+            },
+            {
+              "count": 26,
+              "includes_upper": false,
+              "lower_inclusive": 0.6,
+              "upper_exclusive": 0.7
+            },
+            {
+              "count": 2,
+              "includes_upper": false,
+              "lower_inclusive": 0.7,
+              "upper_exclusive": 0.8
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.8,
+              "upper_exclusive": 0.9
+            },
+            {
+              "count": 0,
+              "includes_upper": true,
+              "lower_inclusive": 0.9,
+              "upper_exclusive": 1.0
+            }
+          ],
+          "rate": 0.0
+        },
+        "mutation": "every third synonym-mapped narrative token in the copied input state is replaced",
+        "n_injected_training_rows": 36,
+        "name": "partial_paraphrase"
+      },
+      {
+        "injected_rows_digest": "3b560ae383fc11fb203b364c483a8dc55c0c5bbca946af6879ea611513489d5c",
+        "measured_detection": {
+          "max_nearest_similarity": 0.703125,
+          "near_duplicate_probe_rows": 0,
+          "nearest_similarity_histogram": [
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.0,
+              "upper_exclusive": 0.1
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.1,
+              "upper_exclusive": 0.2
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.2,
+              "upper_exclusive": 0.3
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.3,
+              "upper_exclusive": 0.4
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.4,
+              "upper_exclusive": 0.5
+            },
+            {
+              "count": 18,
+              "includes_upper": false,
+              "lower_inclusive": 0.5,
+              "upper_exclusive": 0.6
+            },
+            {
+              "count": 16,
+              "includes_upper": false,
+              "lower_inclusive": 0.6,
+              "upper_exclusive": 0.7
+            },
+            {
+              "count": 2,
+              "includes_upper": false,
+              "lower_inclusive": 0.7,
+              "upper_exclusive": 0.8
+            },
+            {
+              "count": 0,
+              "includes_upper": false,
+              "lower_inclusive": 0.8,
+              "upper_exclusive": 0.9
+            },
+            {
+              "count": 0,
+              "includes_upper": true,
+              "lower_inclusive": 0.9,
+              "upper_exclusive": 1.0
+            }
+          ],
+          "rate": 0.0
+        },
+        "mutation": "the copied input state receives both numeric jitter and partial synonym replacement",
+        "n_injected_training_rows": 36,
+        "name": "combined_paraphrase_numeric_jitter"
+      }
+    ],
+    "probe_rows_digest": "2b8ae7cb70ac90398d02462221bbdd41bc4d79377301652c8bb56815c6184e44"
+  },
+  "interpretation": {
+    "boundary": "The audit bounds this dataset's generated train/eval boundary only. It says nothing about text outside LossBench, downstream training data assembled by a user, or semantic paraphrases outside the measured input-state representation.",
+    "what_is_measured": "The fraction of shipped eval rows whose nearest train input-state MinHash similarity is at least 0.8, plus the distribution of each eval row's nearest train similarity.",
+    "what_is_not_measured": "This is not semantic decontamination, not proof of independent task construction, not base-model pretraining contamination evidence, and not a verdict that every high-similarity pair is a copied leak. Shared generator schema and finance templates can produce legitimate high input similarity; the controls report the instrument's own false-fire rate."
+  },
+  "method": {
+    "document": "canonical sorted compact JSON of domain plus whitespace-normalised initial_state; prompt, gold and metadata excluded",
+    "implementation": "independent universal-hash permutations over stable SHA-256-derived 64-bit shingle ids; exact maximum matching-permutation count over the finite train split, not an LSH approximation",
+    "name": "lossbench-input-state-minhash-v1",
+    "permutations": 128,
+    "seed": 11,
+    "shingle_width": 5,
+    "threshold": 0.8
+  },
+  "provenance": {
+    "generator_note": "inputs are regenerated locally from committed LossBench generator code; no upstream corpus is downloaded",
+    "minhash_sha256": "4951f59772aa2df36f909d6918d20f9495eca61632804398023be637c82f621a",
+    "script_sha256": "d0d0dfd5ec78d2d87fcc505998ddd3f9474791212ffa2c8a1ca1a55dda92042f"
+  },
+  "schema_version": "lossbench.contamination-minhash-audit/v1"
+}

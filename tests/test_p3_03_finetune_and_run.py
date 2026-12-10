@@ -187,6 +187,24 @@ def test_full_run_produces_artifacts(tmp_path):
     assert cert["clean"] == 1.0
     assert cert["content_overlap"] == 0.0
     assert 0.0 <= cert["template_twin_rate"] <= 1.0
+    assert cert["train_tasks_per_domain"] == 200
+    assert cert["eval_tasks_per_domain"] == 30
+    assert cert["method"]["near_duplicate"] == "lossbench-input-state-minhash-v1"
+    assert cert["minhash_parameters"] == {
+        "shingle_width": 5,
+        "permutations": 128,
+        "threshold": 0.8,
+        "seed": 11,
+        "document": (
+            "canonical sorted compact JSON of domain plus whitespace-normalised "
+            "initial_state; prompt, gold and metadata excluded"
+        ),
+    }
+    assert cert["minhash_near_duplicate"]["train_rows"] == cert["train_tasks"]
+    assert cert["minhash_near_duplicate"]["eval_rows"] == cert["eval_tasks"]
+    assert sum(
+        row["count"] for row in cert["minhash_near_duplicate"]["nearest_similarity_histogram"]
+    ) == cert["eval_tasks"]
 
     runconfig = json.loads((run_dir / "runconfig.json").read_text())
     # The certificate is about the suite this run scored, not a fixed seed.

@@ -30,6 +30,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from lossbench.contamination.minhash import audit_summary_only, audit_task_inputs
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
@@ -991,13 +992,33 @@ def _build_payload_into(
     exporter.tasks_to_jsonl(train_tasks, str(out / "data" / "train.jsonl"))
 
     check = monitor_report(train_tasks, eval_tasks)
+    minhash = audit_summary_only(audit_task_inputs(train_tasks, eval_tasks))
     certificate = {
         "train_seed": TRAIN_SEED,
         "eval_seed": EVAL_SEED,
+        "train_tasks_per_domain": TRAIN_PER_DOMAIN,
+        "eval_tasks_per_domain": per_domain,
         "train_tasks": len(train_tasks),
         "eval_tasks": len(eval_tasks),
+        "method": {
+            "exact_signatures": (
+                "SHA-256 exact task, answer-inclusive content, and gold-independent "
+                "input overlap checks as defined in lossbench.contamination.monitor"
+            ),
+            "near_duplicate": minhash["method"],
+        },
+        "minhash_parameters": minhash["parameters"],
         "signature_overlap": check["overlap"],
+        "content_overlap": check["content_overlap"],
+        "input_overlap": check["input_overlap"],
+        "minhash_near_duplicate": minhash,
+        "minhash_note": (
+            "bounded input-state near-duplicate measurement for this exact finite "
+            "payload; high similarity is not itself proof of copying, and a low "
+            "count is not semantic decontamination"
+        ),
         "clean": check["clean"],
+        "input_clean": check["input_clean"],
         "valid": check["overlap"] == 0.0,
     }
     if not certificate["valid"]:
@@ -1068,13 +1089,26 @@ def _build_payload_into(
         severity_taxonomy=SEVERITY_BANDS,
         cost_model_ids=COST_MODELS,
         contamination_policy=(
-            f"Train is seed {TRAIN_SEED}, eval is seed {EVAL_SEED}. A task "
-            "signature is a SHA-256 over every field except `id`, `seed` and "
-            "`signature`, so a renumbered copy of the same content still "
-            f"collides. Measured overlap between the two splits is "
-            f"{check['overlap']}, and publishing is refused if it is anything "
-            "else. That signature detects training-set overlap against this "
-            "dataset; it does not detect evaluation gaming.\n\n"
+            f"Train is seed {TRAIN_SEED} ({len(train_tasks)} rows), eval is seed "
+            f"{EVAL_SEED} ({len(eval_tasks)} rows). A task signature is a SHA-256 "
+            "over every field except `id`, `seed` and `signature`, so a "
+            "renumbered copy of the same content still collides. Measured exact "
+            f"overlap is {check['overlap']}, answer-inclusive overlap is "
+            f"{check['content_overlap']}, and gold-independent input overlap is "
+            f"{check['input_overlap']}; publishing is refused when exact overlap "
+            "is non-zero.\n\n"
+            "Near-duplication is measured, not assumed absent: the certificate "
+            "carries a stdlib MinHash audit of canonical input state (5-character "
+            "shingles, 128 permutations, coefficient seed 11, threshold 0.8). For "
+            "this payload, "
+            f"{minhash['near_duplicate_eval_rows']} of {minhash['eval_rows']} eval rows "
+            f"({minhash['near_duplicate_eval_rate']:.6f}) have nearest train input-state "
+            "similarity at or above 0.8. That is a bounded measurement of this "
+            "generated split boundary: high similarity can arise from shared "
+            "generator schema and is not by itself proof of copying; a low count "
+            "is not semantic decontamination. Synthetic controls in the "
+            "repository audit detect exact copies and small numeric jitter but "
+            "show that broader paraphrase perturbations can evade this detector.\n\n"
             "The labels (`gold`, `severity`) ship in plaintext in "
             "`data/eval.jsonl`. This is an open reference benchmark, not a "
             "hidden-answer-key benchmark: the eval set can be fingerprinted "

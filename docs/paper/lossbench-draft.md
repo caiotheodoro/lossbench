@@ -130,7 +130,7 @@ The v1 suite is finance back-office only. Three domains, all generated from seed
 
 **Seeded determinism.** Same seed, byte-identical suite. Generation, task serialization, canonical JSON, and hashing are deterministic; suites are distributed as frozen revisions, and the response cache is keyed by model, prompt, parameters, seed, and input hash.
 
-**Contamination signatures.** Every task carries a SHA-256 signature. The contamination monitor computes overlap between the benchmark suite and any candidate training/eval corpus; the release certificate requires a train/eval overlap of 0, and leak-injection tests must be detected with recall 1.0. The flagship adapter is never trained on the public test set.
+**Contamination measurement.** Every task carries a SHA-256 signature. The contamination monitor computes exact, answer-inclusive and gold-independent input overlap; the release certificate requires exact train/eval overlap of 0. Exact-input audit controls show that copies with altered or absent answer keys are still detected. Near-duplication is measured separately by the committed input-state MinHash audit (`derived-artifacts/contamination-minhash-shipped-seed7/contamination_minhash.json`), whose histogram, false-fire probes and perturbation controls bound the detector. Those controls detect exact input copies and small numeric jitter but not the tested partial-paraphrase family, so neither semantic decontamination nor universal leak recall is claimed. The flagship adapter is never trained on the public test set.
 
 ## 7. Falsifiability
 

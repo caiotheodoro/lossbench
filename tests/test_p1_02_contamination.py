@@ -59,8 +59,9 @@ def test_zero_overlap_clean_sets():
     report = monitor_report(train, eval_set)
     assert report["overlap"] == 0.0
     assert report["clean"] == 1.0
-    # Deprecated alias, one release: same value under the old (inverted) name.
-    assert report["false_fire"] == report["clean"]
+    # The inverted compatibility alias was retired after D053; reports carry
+    # only explicitly named measurements.
+    assert "false_fire" not in report
     # No leak set was supplied, so nothing was measured. This used to be 1.0.
     assert report["detection"] is None
 

@@ -210,6 +210,21 @@ def test_payload_against_committed_real_artifact(tmp_path, per_domain):
     assert certificate["valid"] is True
     assert certificate["eval_seed"] == 7
     assert certificate["train_seed"] == 101
+    assert certificate["train_tasks"] == 1500
+    assert certificate["eval_tasks"] == 3000
+    assert certificate["train_tasks_per_domain"] == 500
+    assert certificate["eval_tasks_per_domain"] == 1000
+    assert certificate["input_overlap"] == 0.0
+    assert certificate["minhash_parameters"]["shingle_width"] == 5
+    assert certificate["minhash_parameters"]["permutations"] == 128
+    assert certificate["minhash_parameters"]["threshold"] == 0.8
+    assert certificate["minhash_parameters"]["seed"] == 11
+    minhash = certificate["minhash_near_duplicate"]
+    assert minhash["near_duplicate_eval_rows"] == 231
+    assert minhash["near_duplicate_eval_rate"] == 231 / 3000
+    assert sum(row["count"] for row in minhash["nearest_similarity_histogram"]) == 3000
+    assert "231 of 3000 eval rows" in card
+    assert "not semantic decontamination" in card
     # the shipped result files are the committed artifact's, byte-for-byte
     for name in ("leaderboard.json", "runconfig.json", "report.md"):
         assert (out / "results" / name).read_bytes() == (discovered / name).read_bytes()

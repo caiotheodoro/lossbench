@@ -2,12 +2,106 @@
   "runner": "stub",
   "train_seed": 101,
   "eval_seed": 7,
+  "train_tasks_per_domain": 200,
+  "eval_tasks_per_domain": 100,
   "train_tasks": 600,
   "eval_tasks": 300,
+  "method": {
+    "exact_signatures": "SHA-256 exact task, answer-inclusive content, and gold-independent input overlap checks as defined in lossbench.contamination.monitor",
+    "near_duplicate": "lossbench-input-state-minhash-v1"
+  },
+  "minhash_parameters": {
+    "shingle_width": 5,
+    "permutations": 128,
+    "threshold": 0.8,
+    "seed": 11,
+    "document": "canonical sorted compact JSON of domain plus whitespace-normalised initial_state; prompt, gold and metadata excluded"
+  },
   "signature_overlap": 0.0,
   "content_overlap": 0.0,
+  "input_overlap": 0.0,
   "template_twin_rate": 0.11666666666666667,
   "template_twin_note": "share of scored tasks whose digit-masked content also occurs in train; descriptive, a lower bound on template reuse, not a pass/fail criterion",
+  "minhash_near_duplicate": {
+    "method": "lossbench-input-state-minhash-v1",
+    "parameters": {
+      "shingle_width": 5,
+      "permutations": 128,
+      "threshold": 0.8,
+      "seed": 11,
+      "prime": 2305843009213693951,
+      "document": "canonical sorted compact JSON of domain plus whitespace-normalised initial_state; prompt, gold and metadata excluded"
+    },
+    "train_rows": 600,
+    "eval_rows": 300,
+    "near_duplicate_eval_rows": 9,
+    "near_duplicate_eval_rate": 0.03,
+    "max_nearest_similarity": 0.84375,
+    "nearest_similarity_histogram": [
+      {
+        "lower_inclusive": 0.0,
+        "upper_exclusive": 0.1,
+        "includes_upper": false,
+        "count": 0
+      },
+      {
+        "lower_inclusive": 0.1,
+        "upper_exclusive": 0.2,
+        "includes_upper": false,
+        "count": 0
+      },
+      {
+        "lower_inclusive": 0.2,
+        "upper_exclusive": 0.3,
+        "includes_upper": false,
+        "count": 0
+      },
+      {
+        "lower_inclusive": 0.3,
+        "upper_exclusive": 0.4,
+        "includes_upper": false,
+        "count": 0
+      },
+      {
+        "lower_inclusive": 0.4,
+        "upper_exclusive": 0.5,
+        "includes_upper": false,
+        "count": 0
+      },
+      {
+        "lower_inclusive": 0.5,
+        "upper_exclusive": 0.6,
+        "includes_upper": false,
+        "count": 1
+      },
+      {
+        "lower_inclusive": 0.6,
+        "upper_exclusive": 0.7,
+        "includes_upper": false,
+        "count": 91
+      },
+      {
+        "lower_inclusive": 0.7,
+        "upper_exclusive": 0.8,
+        "includes_upper": false,
+        "count": 199
+      },
+      {
+        "lower_inclusive": 0.8,
+        "upper_exclusive": 0.9,
+        "includes_upper": false,
+        "count": 9
+      },
+      {
+        "lower_inclusive": 0.9,
+        "upper_exclusive": 1.0,
+        "includes_upper": true,
+        "count": 0
+      }
+    ]
+  },
+  "minhash_note": "bounded input-state near-duplicate measurement for this exact finite train/eval pair; high similarity is not itself proof of copying, and a low count is not semantic decontamination",
   "clean": 1.0,
+  "input_clean": 1.0,
   "valid": true
 }
