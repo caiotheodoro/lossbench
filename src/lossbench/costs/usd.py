@@ -1,9 +1,9 @@
 """Sourced per-band USD cost profiles.
 
-This module is deliberately separate from ``costs.registry`` while the
-domain-registration lane owns that file. The profiles live outside
-``costs/profiles`` so ``list_cost_profiles`` and the frozen H1 profile family
-are unchanged.
+The profiles live outside ``costs/profiles`` so ``list_cost_profiles`` and
+the frozen H1 profile family are unchanged. ``costs.registry`` exposes the
+public loading API required by the stakes contract while this module carries
+the implementation.
 """
 
 from __future__ import annotations

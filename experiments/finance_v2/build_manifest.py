@@ -142,6 +142,14 @@ def prefreeze_registration_skeleton() -> dict[str, Any]:
                 "pooled per-task difference larger than across-trial half-range",
             ],
         },
+        "stakes": {
+            "user_statement": (
+                "A payments-operations or reconciliation team deciding whether a model or "
+                "rule should enter the exception queue"
+            ),
+            "usd_profile": "usd_back_office_v1",
+            "status": "intended_prefreeze_input_not_registered",
+        },
         "design": {
             "domains": list(DOMAINS),
             "suite_count": REGISTERED_SUITE_COUNT,
