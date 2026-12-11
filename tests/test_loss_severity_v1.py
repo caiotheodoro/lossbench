@@ -91,6 +91,7 @@ def test_event_class_mappings_match_legacy_bytes_exactly_as_provenance() -> None
 def test_reconciliation_and_payment_forward_loss_mapping_is_event_class() -> None:
     assert finance_v2_loss_severity("reconciliation", "AMOUNT_MISMATCH") is Severity.HIGH
     assert finance_v2_loss_severity("reconciliation", "FIELD_CORRUPTION") is Severity.LOW
+    assert finance_v2_loss_severity("reconciliation", "MATCH") is Severity.LOW
     assert finance_v2_loss_severity("payment_repair", "FRAUD_HOLD") is Severity.CRITICAL
     assert finance_v2_loss_severity("payment_repair", "MISSING_FIELD") is Severity.LOW
 
@@ -148,6 +149,16 @@ def test_finance_v2_annotation_is_explicit_and_schema_versioned() -> None:
         "event_class_severity": "HIGH",
         "loss_severity": "LOW",
         "loss_severity_derivation": "state_derived_exposure_class",
+        "loss_severity_provenance": (
+            "computed before outcome inspection by lossbench.loss-severity.v1"
+        ),
+    }
+    assert finance_v2_severity_annotation("reconciliation", "MATCH") == {
+        "loss_severity_schema_id": "finance-v2.loss-severity.v1",
+        "event_class": "MATCH",
+        "event_class_severity": "LOW",
+        "loss_severity": "LOW",
+        "loss_severity_derivation": "d060_no_event_minimum_loss_band",
         "loss_severity_provenance": (
             "computed before outcome inspection by lossbench.loss-severity.v1"
         ),

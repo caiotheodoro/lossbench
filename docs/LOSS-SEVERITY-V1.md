@@ -3,7 +3,7 @@
 **Schema id:** `lossbench.loss-severity.v1`  
 **Forward suite schema id:** `finance-v2.loss-severity.v1`  
 **Status:** frozen before any outcome inspection under that forward schema  
-**Decision:** D042  
+**Decision:** D042; pre-outcome MATCH completion amendment D060
 **Executable contract:** `src/lossbench/severity_v1.py`  
 **Regression contract:** `tests/test_loss_severity_v1.py`
 
@@ -48,6 +48,12 @@ The exact mapping is:
 | `PARTIAL_MATCH` | `MEDIUM` |
 | `DUPLICATE` | `LOW` |
 | `FIELD_CORRUPTION` | `LOW` |
+| `MATCH` (clean no-exception outcome; D060 pre-outcome completion) | `LOW` |
+
+The `MATCH` row is the minimum existing severity band for a clean no-exception
+case, not a calibrated zero-loss claim and not a reinterpretation of finance-v1
+stored rows. No existing evidence supports a zero-valued or amount-sensitive
+reconciliation construct inside the four-band schema.
 
 ### `payment_repair`
 
