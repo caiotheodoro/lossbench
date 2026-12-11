@@ -21,9 +21,12 @@ def _write_model_card(
     banner = _STUB_CARD_BANNER if use_stub else ""
     cost_reporting = (real_sampling or {}).get("cost_reporting") or {}
     model_cost_report = (cost_reporting.get("models") or {}).get(model_id, {})
+    has_cost_schema = (
+        real_sampling is not None and real_sampling.get("cost_reporting") is not None
+    )
     cost_label = (
         "mean endpoint token cost per task (USD, all evaluated calls; not operational loss)"
-        if real_sampling is not None and real_sampling.get("cost_reporting") is not None
+        if has_cost_schema or not use_stub
         else "total cost"
     )
     unmetered_cost_na = (
@@ -42,8 +45,18 @@ def _write_model_card(
             f"{normalized_cost:.4f} (rate source: {rate_source}; "
             f"rate date: {model_cost_report['rate_date']})"
         )
-    else:
+    elif cost_reporting:
+        cost_value = "n/a — incomplete token-rate provenance"
+    elif use_stub:
+        # The regenerable stub artifact is byte-compared by the artifact gate.
+        # Its loud gold-keyed smoke banner is the consumer warning; this zero is
+        # deterministic stub accounting, not an endpoint price or model result.
         cost_value = f"{normalized_cost:.4f}"
+    else:
+        cost_value = (
+            "n/a — unavailable: no token-cost reporting schema or sourced rate; "
+            "legacy total_cost accounting is suppressed rather than displayed as a price"
+        )
     loss_label = (
         "severity-weighted loss (mean per trial; same all-trial sample as pass^k)"
         if metric_version >= 2

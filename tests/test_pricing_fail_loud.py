@@ -18,6 +18,14 @@ from lossbench.run.pricing import (
 def test_runner_construction_raises_for_an_unknown_unpriced_model():
     with pytest.raises(ValueError, match="no token price for model 'never-priced'"):
         _runner_for("never-priced", [], RUNNER_REAL, prices={}, unmetered=False)
+    with pytest.raises(ValueError, match="no token price for model 'never-priced'"):
+        _runner_for(
+            "never-priced",
+            [],
+            RUNNER_REAL,
+            prices={"other-model": (1.0, 2.0)},
+            unmetered=False,
+        )
 
 
 def test_real_run_admission_requires_source_date_for_every_numeric_price():
@@ -145,3 +153,33 @@ def test_unmetered_local_compute_is_explicitly_not_a_sourced_economic_cost():
     assert reporting["local_compute_cost_usd"] is None
     assert reporting["local_compute_cost_status"] == "not_measured_no_sourced_local_compute_rate"
     assert reporting["rates_are_live_verified"] is False
+
+
+def test_legacy_model_card_marks_token_cost_unavailable_instead_of_zero(tmp_path):
+    from lossbench.run.report import _write_model_card
+
+    path = tmp_path / "legacy.md"
+    _write_model_card(
+        path,
+        "legacy-model",
+        {
+            "pass_at_1": 1.0,
+            "pass_k": 1.0,
+            "total_cost": 0.0,
+        },
+        0.0,
+        False,
+        7,
+        1,
+        real_sampling=None,
+        n_tasks=1,
+    )
+    card = path.read_text()
+    assert "legacy total_cost accounting is suppressed" in card
+    assert "n/a — unavailable" in card
+    assert "| mean endpoint token cost per task" in card
+    zero_cost_row = (
+        "| mean endpoint token cost per task (USD, all evaluated calls; "
+        "not operational loss) | 0.0000 |"
+    )
+    assert zero_cost_row not in card

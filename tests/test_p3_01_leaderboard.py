@@ -39,6 +39,38 @@ def _write(path: Path, doc: dict) -> Path:
     return path
 
 
+def _write_token_cost_board(tmp_path: Path, cost, *, status: str = "priced") -> Path:
+    if status == "priced":
+        provenance = {
+            "status": "priced_from_user_supplied_rate_attestation",
+            "rate_source": "test fixture rate card",
+            "rate_date": "2026-12-10",
+        }
+    else:
+        provenance = {
+            "status": "not_applicable_unmetered_endpoint_no_token_rate",
+            "rate_source": None,
+            "rate_date": None,
+        }
+    return _write(
+        tmp_path / "token-cost-board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {"m": provenance},
+            },
+            "models": [
+                {
+                    "model_id": "m",
+                    "severity_weighted_loss": 0.7,
+                    "mean_token_cost_usd_per_task": cost,
+                }
+            ],
+        },
+    )
+
+
 def test_load_leaderboard_sorted(tmp_path):
     path = _write(
         tmp_path / "board.json",
@@ -57,13 +89,17 @@ def test_load_leaderboard_sorted(tmp_path):
 
 def test_load_leaderboard_missing_optional(tmp_path):
     path = _write(tmp_path / "board.json", {"models": [{"model_id": "m", "loss": 0.5}]})
-    row = leaderboard.load_leaderboard(path)[0]
+    rows = leaderboard.load_leaderboard(path)
+    row = rows[0]
     assert row.pass_k is None
     assert row.ece is None
     assert row.escalated is None
     assert row.mean_token_cost_usd_per_task is None
     assert row.model_id == "m"
     assert row.severity_weighted_loss == 0.5
+    table = leaderboard.render_table(rows)
+    assert "Mean token cost/task" not in table
+    assert "no complete schema-backed sourced rates are present" in table
 
 
 def test_load_leaderboard_invalid_raises(tmp_path):
@@ -127,6 +163,159 @@ def test_numeric_token_cost_without_provenance_is_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="without the token-cost reporting schema"):
         leaderboard.load_leaderboard(path)
+
+
+def test_numeric_token_cost_with_malformed_provenance_entry_is_rejected(tmp_path):
+    path = _write_token_cost_board(tmp_path, 0.25)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["cost_reporting"]["models"]["m"] = []
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="no cost-rate provenance entry"):
+        leaderboard.load_leaderboard(path)
+
+
+@pytest.mark.parametrize("bad_cost", [-0.1, True, False, "0.25"])
+def test_priced_token_cost_must_be_actual_finite_nonnegative_number(tmp_path, bad_cost):
+    # The provenance is otherwise complete, so only the mutated value can fail.
+    path = _write_token_cost_board(tmp_path, bad_cost)
+    with pytest.raises(ValueError, match="finite nonnegative number"):
+        leaderboard.load_leaderboard(path)
+
+
+@pytest.mark.parametrize("bad_cost", [float("nan"), float("inf"), float("-inf")])
+def test_python_json_nonfinite_cost_extensions_are_rejected(tmp_path, bad_cost):
+    # json.dumps writes these as the non-standard JSON tokens NaN/Infinity;
+    # the consumer must not use Python's default loose parse acceptance.
+    path = _write_token_cost_board(tmp_path, bad_cost)
+    assert "NaN" in path.read_text(encoding="utf-8") or "Infinity" in path.read_text(
+        encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="non-finite JSON constant"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_valid_unmetered_null_token_cost_suppresses_priced_cost_column(tmp_path):
+    path = _write_token_cost_board(tmp_path, None, status="unmetered")
+    row = leaderboard.load_leaderboard(path)[0]
+    assert row.mean_token_cost_usd_per_task is None
+    assert row.token_cost_status == "not_applicable_unmetered_endpoint_no_token_rate"
+    table = leaderboard.render_table([row])
+    assert "Mean token cost/task" not in table
+    assert "N/A is not zero economic compute cost" in table
+    assert "0.0000" not in table
+
+
+def test_render_table_documents_loader_as_sole_validation_boundary():
+    render_doc = " ".join((leaderboard.render_table.__doc__ or "").split())
+    assert "not the schema/provenance validation boundary" in render_doc
+    assert "loader is the sole boundary" in render_doc
+    assert "Directly constructed ``LeaderboardRow`` objects are unvalidated" in render_doc
+    readme = " ".join(
+        (_REPO_ROOT / "spaces" / "leaderboard" / "README.md")
+        .read_text(encoding="utf-8")
+        .split()
+    )
+    assert "`load_leaderboard` is the sole schema/provenance validation boundary" in readme
+    assert "directly constructed rows are unvalidated renderer-test input" in readme
+
+
+def test_legacy_zero_total_cost_is_never_copied_or_displayed(tmp_path):
+    path = _write(
+        tmp_path / "legacy-board.json",
+        {"models": [{"model_id": "m", "severity_weighted_loss": 0.7, "total_cost": 0.0}]},
+    )
+    row = leaderboard.load_leaderboard(path)[0]
+    assert row.mean_token_cost_usd_per_task is None
+    assert row.token_cost_status == "unavailable_legacy_unsourced_total_cost"
+    table = leaderboard.render_table([row])
+    assert "Mean token cost/task" not in table
+    assert "| m | 0.7000 |" in table
+    assert "0.0000" not in table
+    assert "suppressed rather than displayed as zero or free" in table
+
+
+def test_mixed_new_schema_cost_coverage_fails_closed(tmp_path):
+    reporting = {
+        "schema": "lossbench-token-cost-reporting-v1",
+        "rates_are_live_verified": False,
+        "models": {
+            "priced": {
+                "status": "priced_from_user_supplied_rate_attestation",
+                "rate_source": "test fixture rate card",
+                "rate_date": "2026-12-10",
+            }
+        },
+    }
+    path = _write(
+        tmp_path / "mixed-board.json",
+        {
+            "cost_reporting": reporting,
+            "models": [
+                {"model_id": "priced", "severity_weighted_loss": 0.7,
+                 "mean_token_cost_usd_per_task": 0.25},
+                {"model_id": "missing", "severity_weighted_loss": 0.8},
+            ],
+        },
+    )
+    with pytest.raises(ValueError, match="inconsistently record mean_token_cost"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_mixed_priced_and_unmetered_cost_bases_fail_closed(tmp_path):
+    path = _write(
+        tmp_path / "mixed-basis-board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {
+                    "priced": {
+                        "status": "priced_from_user_supplied_rate_attestation",
+                        "rate_source": "test fixture rate card",
+                        "rate_date": "2026-12-10",
+                    },
+                    "unmetered": {
+                        "status": "not_applicable_unmetered_endpoint_no_token_rate",
+                        "rate_source": None,
+                        "rate_date": None,
+                    },
+                },
+            },
+            "models": [
+                {"model_id": "priced", "severity_weighted_loss": 0.7,
+                 "mean_token_cost_usd_per_task": 0.25},
+                {"model_id": "unmetered", "severity_weighted_loss": 0.8,
+                 "mean_token_cost_usd_per_task": None},
+            ],
+        },
+    )
+    with pytest.raises(ValueError, match="mix priced and unpriced"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_complete_sourced_token_cost_remains_reportable(tmp_path):
+    path = _write(
+        tmp_path / "priced-board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {
+                    "m": {
+                        "status": "priced_from_user_supplied_rate_attestation",
+                        "rate_source": "test fixture rate card",
+                        "rate_date": "2026-12-10",
+                    }
+                },
+            },
+            "models": [{"model_id": "m", "severity_weighted_loss": 0.7,
+                        "mean_token_cost_usd_per_task": 0.25}],
+        },
+    )
+    table = leaderboard.render_table(leaderboard.load_leaderboard(path))
+    assert "Mean token cost/task" in table
+    assert "0.2500" in table
+    assert "not operational loss" in table
 
 
 def test_crossover_summary_with_crossings():

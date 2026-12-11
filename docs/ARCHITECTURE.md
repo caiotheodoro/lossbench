@@ -176,8 +176,8 @@ a bounded sensitivity input, not measured human-review effectiveness.
 | `lossbench.calibrate` | `methods.py`, `pipeline.py` | Temperature/Platt/isotonic calibration; ledger-label -> policy fitting |
 | `lossbench.features` | `extract.py` | Risk feature extraction (per-event + trajectory aggregates) |
 | `lossbench.policy` | `bundle.py`, `engine.py`, `fit.py`, `severity.py` | YAML policy loading, decision engine (5-rule precedence), threshold fitting, replay severity key-presence contract |
-| `lossbench.run` | `pricing.py` | Paid-run price parsing and admission checks with finite nonnegative price validation |
-| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py`, `budget.py` | Model runner protocol; stub; OpenAI-compatible; baseline registry; fail-closed paid-run spend ceiling accounting |
+| `lossbench.run` | `pricing.py` | Paid-run price parsing, source/date provenance, token-cost schema admission checks, and finite nonnegative price validation; endpoint token spend is distinct from operational loss |
+| `lossbench.runners` | `base.py`, `stub.py`, `openai_compat.py`, `register.py`, `baselines.py`, `budget.py` | Model runner protocol; stub; OpenAI-compatible; unpriced placeholder baseline registry; fail-closed paid-run spend ceiling accounting |
 | `lossbench.record` | `recorder.py`, `proxy.py` | OTel span recorder, event_from_trace, OpenAI-compatible proxy |
 | `lossbench.cli` | `main.py`, `commands.py` | `lossbench` CLI: metrics, costs, decide, simulate, version |
 | `lossbench.ledger` | `store.py` | Append-only audit ledger with SHA-256 hash chain and stored-edit verification; truncation/full rewrite requires an external anchor not implemented here |

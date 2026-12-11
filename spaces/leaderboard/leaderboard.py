@@ -11,8 +11,9 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
+from lossbench.economic import finite_nonnegative
 from lossbench.metrics.contract import (
     HEADLINE_LOSS_METRIC,
     RAW_SUM_FIELD,
@@ -34,6 +35,18 @@ class LeaderboardRow:
     escalated: float | None = None
     mean_token_cost_usd_per_task: float | None = None
     loss_is_mean_per_trial: bool = False
+    token_cost_status: str = "not_reported"
+
+
+def _reject_json_constant(value: str) -> NoReturn:
+    """Reject Python-json NaN/Infinity extensions as malformed JSON input."""
+    raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
+
+
+def _load_json_document(path: str | Path) -> Any:
+    """Load one JSON document while rejecting non-standard numeric constants."""
+    with Path(path).open(encoding="utf-8") as fh:
+        return json.load(fh, parse_constant=_reject_json_constant)
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -54,18 +67,23 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
 
     Each model entry carries model_id and the severity-weighted loss (both
     required) plus the optional pass_k, ece, escalated, and endpoint token-cost
-    fields (``mean_token_cost_usd_per_task`` in new artifacts, legacy
-    ``total_cost`` in frozen ones); absent optional fields become None. The
-    loss key is ``severity_weighted_loss_mean_per_trial`` for metric-version-2
-    same-sample artifacts, falling back to the compatibility
-    ``severity_weighted_loss`` key emitted by ``scripts/full_run.py`` and then
-    the legacy ``loss`` alias. New-schema token costs are rendered
-    only when the document carries their schema-declared offline rate or
-    unmetered-endpoint provenance. Raises ValueError on missing model_id,
-    loss, or cost provenance.
+    field (``mean_token_cost_usd_per_task`` in new artifacts); absent optional
+    fields become None. Immutable legacy ``total_cost`` fields are deliberately
+    not copied into token cost: they are unnormalized legacy accounting without
+    the required source/date provenance, so consumers mark cost unavailable
+    rather than display a misleading zero. The loss key is
+    ``severity_weighted_loss_mean_per_trial`` for metric-version-2 same-sample
+    artifacts, falling back to the compatibility ``severity_weighted_loss``
+    key emitted by ``scripts/full_run.py`` and then the legacy ``loss`` alias.
+    New-schema token costs are rendered only when every row carries the field
+    and the document carries schema-declared offline rate or unmetered-endpoint
+    provenance. A numeric token cost must be an actual finite nonnegative JSON
+    number; booleans, strings, negative values, NaN, and infinity fail closed.
+    Python's non-standard JSON NaN/Infinity extensions are rejected during
+    parsing rather than coerced. Raises ValueError on missing model_id, loss,
+    mixed cost coverage, malformed numeric cost, or invalid cost provenance.
     """
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
         raise ValueError("leaderboard JSON must contain a 'models' list")
     version = doc.get("metric_version", 1)
@@ -128,8 +146,10 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
             raise ValueError(
                 f"model '{model_id}' carries both mean_token_cost_usd_per_task and total_cost"
             )
-        token_cost = entry.get("mean_token_cost_usd_per_task", entry.get("total_cost"))
+        token_cost = None
+        token_cost_status = "not_reported"
         if "mean_token_cost_usd_per_task" in entry:
+            token_cost = entry["mean_token_cost_usd_per_task"]
             reporting = doc.get("cost_reporting")
             if not isinstance(reporting, dict) or reporting.get("schema") != TOKEN_COST_SCHEMA:
                 raise ValueError(
@@ -155,6 +175,7 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                     raise ValueError(
                         f"model '{model_id}' unmetered endpoint carries a token rate source/date"
                     )
+                token_cost_status = unmetered
             else:
                 priced = "priced_from_user_supplied_rate_attestation"
                 valid_source = price_source_fields_valid(
@@ -165,6 +186,11 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                         f"model '{model_id}' numeric token cost lacks valid rate "
                         "source/date provenance"
                     )
+                token_cost_status = priced
+        elif "total_cost" in entry:
+            # Frozen artifacts are immutable evidence, but their legacy total is
+            # not a sourced per-token rate and is never a consumer display value.
+            token_cost_status = "unavailable_legacy_unsourced_total_cost"
         rows.append(
             LeaderboardRow(
                 model_id=str(model_id),
@@ -172,28 +198,60 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                 pass_k=_opt_number(entry.get("pass_k"), "pass_k"),
                 ece=_opt_number(entry.get("ece"), "ece"),
                 escalated=_opt_number(entry.get("escalated"), "escalated"),
-                mean_token_cost_usd_per_task=_opt_number(
-                    token_cost, "mean_token_cost_usd_per_task"
+                mean_token_cost_usd_per_task=(
+                    None
+                    if token_cost is None
+                    else finite_nonnegative(
+                        token_cost, name="mean_token_cost_usd_per_task"
+                    )
                 ),
                 loss_is_mean_per_trial=metric_v2,
+                token_cost_status=token_cost_status,
             )
         )
+    cost_key_presence = [
+        "mean_token_cost_usd_per_task" in entry
+        for entry in doc["models"]
+        if isinstance(entry, dict)
+    ]
+    if any(cost_key_presence) and not all(cost_key_presence):
+        raise ValueError(
+            "leaderboard model rows inconsistently record mean_token_cost_usd_per_task"
+        )
+    if all(cost_key_presence):
+        cost_statuses = {row.token_cost_status for row in rows}
+        if (
+            "priced_from_user_supplied_rate_attestation" in cost_statuses
+            and len(cost_statuses) > 1
+        ):
+            raise ValueError("leaderboard model rows mix priced and unpriced token-cost bases")
     return sorted(rows, key=lambda row: (row.severity_weighted_loss, row.model_id))
 
 
 def render_table(rows: Sequence[LeaderboardRow]) -> str:
     """Render rows as a markdown table; '-' for missing optional fields.
 
-    Columns are Model, loss, pass^k, ECE, Escalated, Mean token cost/task;
-    metric-version-2 rows label the loss explicitly as mean loss per trial.
-    Loss and other numerics are formatted to 4 decimals, counts to integers.
+    This pure renderer is not the schema/provenance validation boundary.
+    Artifact consumers must pass rows produced by ``load_leaderboard``; that
+    loader is the sole boundary that validates strict JSON, finite nonnegative
+    numeric token costs, complete coverage, and cost provenance. Directly
+    constructed ``LeaderboardRow`` objects are unvalidated renderer input used
+    by renderer tests only, and rendering them is not schema validation.
+
+    For rows already produced by the loader, the token-cost column exists only
+    when at least one row carries a validated sourced numeric endpoint price.
+    Legacy or absent cost data suppresses the column rather than rendering
+    unavailable prices as zero.
     """
     loss_header = (
         "Mean loss/trial"
         if rows and all(row.loss_is_mean_per_trial for row in rows)
         else "Loss"
     )
-    header = ("Model", loss_header, "pass^k", "ECE", "Escalated", "Mean token cost/task")
+    include_cost = any(row.mean_token_cost_usd_per_task is not None for row in rows)
+    header = ("Model", loss_header, "pass^k", "ECE", "Escalated")
+    if include_cost:
+        header += ("Mean token cost/task",)
     body = tuple(
         (
             row.model_id,
@@ -201,11 +259,35 @@ def render_table(rows: Sequence[LeaderboardRow]) -> str:
             _fmt(row.pass_k),
             _fmt(row.ece),
             f"{row.escalated:.0f}" if row.escalated is not None else "-",
-            _fmt(row.mean_token_cost_usd_per_task),
+            *(
+                (_fmt(row.mean_token_cost_usd_per_task),)
+                if include_cost
+                else ()
+            ),
         )
         for row in rows
     )
-    return md_table(header, body)
+    table = md_table(header, body)
+    statuses = {row.token_cost_status for row in rows}
+    if include_cost:
+        note = (
+            "Mean token cost/task is direct endpoint API spend normalized per "
+            "task, not operational loss or local-compute cost."
+        )
+    elif "unavailable_legacy_unsourced_total_cost" in statuses:
+        note = (
+            "Token cost is not reported: immutable legacy total_cost accounting "
+            "lacks complete sourced per-model rate provenance, is not normalized "
+            "per task, and is suppressed rather than displayed as zero or free."
+        )
+    elif "not_applicable_unmetered_endpoint_no_token_rate" in statuses:
+        note = (
+            "Token cost is not reported: the endpoint was declared unmetered, "
+            "so no metered token price applies; N/A is not zero economic compute cost."
+        )
+    else:
+        note = "Token cost is not reported: no complete schema-backed sourced rates are present."
+    return table + "\n\n" + note + "\n"
 
 
 def crossover_summary(sensitivities: dict[str, list[dict[str, float]]] | None) -> str:
@@ -252,16 +334,14 @@ def load_banner(path: str | Path) -> str | None:
     fixture or stub pipeline smoke output. The UI renders it as a loud, visible
     warning; it is never a silent fallback.
     """
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     banner = doc.get("banner")
     return str(banner) if banner else None
 
 
 def _load_extras(path: str | Path) -> tuple[dict[str, list[dict[str, float]]] | None, list[str]]:
     """Read optional sensitivities and honest_limits from a leaderboard JSON."""
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     sensitivities = doc.get("sensitivities")
     honest_limits = doc.get("honest_limits")
     if not isinstance(honest_limits, list):

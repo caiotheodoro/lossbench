@@ -3,10 +3,12 @@
 Gradio Space that renders the LossBench leaderboard from a **static JSON**
 artifact — no live database, fully deterministic. For metric-version-2 inputs it
 shows the same-sample headline pair: mean severity-weighted loss per trial and
-pass^k reliability. It also shows ECE, escalation counts and mean endpoint token
-cost per task (never severity-weighted operational loss), plus
-the cost-sensitivity crossover summary and honest limits from the frontier
-report.
+pass^k reliability. It also shows ECE, escalation counts, the cost-sensitivity
+crossover summary, and honest limits from the frontier report. Mean endpoint
+token cost per task appears only for a complete schema-backed sourced priced
+cost column; it is never severity-weighted operational loss. Legacy,
+incomplete, or unmetered cost data suppresses the cost column rather than
+rendering unavailable prices as zero.
 
 ## Files
 
@@ -74,9 +76,18 @@ condition is now met, and no live publication is claimed here.
   undivided-sum semantics, and the legacy `loss` alias is still read.
 - `mean_token_cost_usd_per_task` is optional token/API spend normalized per
   task under the run's trial configuration, not operational loss or local
-  compute cost; when absent the table renders `-`. Real artifacts carry its
-  offline rate provenance in `cost_reporting`. The synthetic fixture omits it
-  rather than inventing a price.
+  compute cost. `load_leaderboard` is the sole schema/provenance validation
+  boundary for Space JSON: it requires strict JSON (Python's `NaN`/`Infinity`
+  extensions are malformed) and requires every numeric token cost to be an
+  actual finite nonnegative JSON number, never a boolean or numeric string.
+  It is displayed only when every model row carries it and `cost_reporting`
+  supplies valid offline source/date provenance. Immutable legacy `total_cost`
+  fields are suppressed rather than copied or rendered as zero/free/per-task
+  prices, unmetered endpoints are N/A rather than free, and absent or
+  incomplete cost data suppresses the column. `render_table` is a pure renderer
+  for already validated rows; directly constructed rows are unvalidated
+  renderer-test input, not schema-valid evidence. The synthetic fixture omits
+  the field rather than inventing a price.
 - `banner` is optional; when present the UI renders it as a loud warning that
   the data is not a real result.
 - `sensitivities` and `honest_limits` are optional and come straight from the

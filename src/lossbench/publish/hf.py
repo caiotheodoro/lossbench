@@ -788,7 +788,9 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         + "- Token cost is deliberately omitted from this card. Where a run "
         "leaderboard emits it, `mean_token_cost_usd_per_task` is endpoint API "
         "spend normalized per task under the run's trial configuration, never operational loss or "
-        "local-compute cost; unmetered local endpoints are N/A rather than free.\n"
+        "local-compute cost; unmetered local endpoints are N/A rather than free. "
+        "Immutable legacy `total_cost` accounting fields are not sourced per-token "
+        "prices and must not be displayed as zero, free, or per-task cost.\n"
     )
     if not fs_applicable:
         note += (
