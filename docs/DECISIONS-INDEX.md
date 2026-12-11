@@ -73,3 +73,4 @@ are display facts, not renumbering or approval to edit history.
 | 64 | D064 | 2026-12-11 | same-sample metric contract for metric-version-2 leaderboard surfaces | 1946 | no |
 | 65 | D065 | 2026-12-11 | exact matrix enforcement for the same-sample metric contract | 1963 | no |
 | 66 | D066 | 2026-12-11 | legacy token-cost suppression in consumers and placeholder-rate removal | 1979 | no |
+| 67 | D067 | 2026-12-11 | oracle-free run integration and regime-stamped artifact admission | 1997 | no |
