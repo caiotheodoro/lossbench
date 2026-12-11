@@ -11,8 +11,9 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
+from lossbench.economic import finite_nonnegative
 from lossbench.metrics.contract import (
     HEADLINE_LOSS_METRIC,
     RAW_SUM_FIELD,
@@ -35,6 +36,17 @@ class LeaderboardRow:
     mean_token_cost_usd_per_task: float | None = None
     loss_is_mean_per_trial: bool = False
     token_cost_status: str = "not_reported"
+
+
+def _reject_json_constant(value: str) -> NoReturn:
+    """Reject Python-json NaN/Infinity extensions as malformed JSON input."""
+    raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
+
+
+def _load_json_document(path: str | Path) -> Any:
+    """Load one JSON document while rejecting non-standard numeric constants."""
+    with Path(path).open(encoding="utf-8") as fh:
+        return json.load(fh, parse_constant=_reject_json_constant)
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -65,11 +77,13 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     key emitted by ``scripts/full_run.py`` and then the legacy ``loss`` alias.
     New-schema token costs are rendered only when every row carries the field
     and the document carries schema-declared offline rate or unmetered-endpoint
-    provenance. Raises ValueError on missing model_id, loss, mixed cost
-    coverage, or invalid cost provenance.
+    provenance. A numeric token cost must be an actual finite nonnegative JSON
+    number; booleans, strings, negative values, NaN, and infinity fail closed.
+    Python's non-standard JSON NaN/Infinity extensions are rejected during
+    parsing rather than coerced. Raises ValueError on missing model_id, loss,
+    mixed cost coverage, malformed numeric cost, or invalid cost provenance.
     """
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
         raise ValueError("leaderboard JSON must contain a 'models' list")
     version = doc.get("metric_version", 1)
@@ -184,8 +198,12 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                 pass_k=_opt_number(entry.get("pass_k"), "pass_k"),
                 ece=_opt_number(entry.get("ece"), "ece"),
                 escalated=_opt_number(entry.get("escalated"), "escalated"),
-                mean_token_cost_usd_per_task=_opt_number(
-                    token_cost, "mean_token_cost_usd_per_task"
+                mean_token_cost_usd_per_task=(
+                    None
+                    if token_cost is None
+                    else finite_nonnegative(
+                        token_cost, name="mean_token_cost_usd_per_task"
+                    )
                 ),
                 loss_is_mean_per_trial=metric_v2,
                 token_cost_status=token_cost_status,
@@ -213,9 +231,17 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
 def render_table(rows: Sequence[LeaderboardRow]) -> str:
     """Render rows as a markdown table; '-' for missing optional fields.
 
-    The token-cost column exists only when at least one row carries a
-    schema-validated sourced numeric endpoint price. Legacy or absent cost data
-    suppresses the column rather than rendering unavailable prices as zero.
+    This pure renderer is not the schema/provenance validation boundary.
+    Artifact consumers must pass rows produced by ``load_leaderboard``; that
+    loader is the sole boundary that validates strict JSON, finite nonnegative
+    numeric token costs, complete coverage, and cost provenance. Directly
+    constructed ``LeaderboardRow`` objects are unvalidated renderer input used
+    by renderer tests only, and rendering them is not schema validation.
+
+    For rows already produced by the loader, the token-cost column exists only
+    when at least one row carries a validated sourced numeric endpoint price.
+    Legacy or absent cost data suppresses the column rather than rendering
+    unavailable prices as zero.
     """
     loss_header = (
         "Mean loss/trial"
@@ -308,16 +334,14 @@ def load_banner(path: str | Path) -> str | None:
     fixture or stub pipeline smoke output. The UI renders it as a loud, visible
     warning; it is never a silent fallback.
     """
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     banner = doc.get("banner")
     return str(banner) if banner else None
 
 
 def _load_extras(path: str | Path) -> tuple[dict[str, list[dict[str, float]]] | None, list[str]]:
     """Read optional sensitivities and honest_limits from a leaderboard JSON."""
-    with Path(path).open(encoding="utf-8") as fh:
-        doc = json.load(fh)
+    doc = _load_json_document(path)
     sensitivities = doc.get("sensitivities")
     honest_limits = doc.get("honest_limits")
     if not isinstance(honest_limits, list):

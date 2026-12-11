@@ -76,12 +76,18 @@ condition is now met, and no live publication is claimed here.
   undivided-sum semantics, and the legacy `loss` alias is still read.
 - `mean_token_cost_usd_per_task` is optional token/API spend normalized per
   task under the run's trial configuration, not operational loss or local
-  compute cost. It is displayed only when every model row carries it and
-  `cost_reporting` supplies valid offline source/date provenance. Immutable
-  legacy `total_cost` fields are suppressed rather than copied or rendered as
-  zero/free/per-task prices, unmetered endpoints are N/A rather than free, and
-  absent or incomplete cost data suppresses the column. The synthetic fixture
-  omits it rather than inventing a price.
+  compute cost. `load_leaderboard` is the sole schema/provenance validation
+  boundary for Space JSON: it requires strict JSON (Python's `NaN`/`Infinity`
+  extensions are malformed) and requires every numeric token cost to be an
+  actual finite nonnegative JSON number, never a boolean or numeric string.
+  It is displayed only when every model row carries it and `cost_reporting`
+  supplies valid offline source/date provenance. Immutable legacy `total_cost`
+  fields are suppressed rather than copied or rendered as zero/free/per-task
+  prices, unmetered endpoints are N/A rather than free, and absent or
+  incomplete cost data suppresses the column. `render_table` is a pure renderer
+  for already validated rows; directly constructed rows are unvalidated
+  renderer-test input, not schema-valid evidence. The synthetic fixture omits
+  the field rather than inventing a price.
 - `banner` is optional; when present the UI renders it as a loud warning that
   the data is not a real result.
 - `sensitivities` and `honest_limits` are optional and come straight from the
