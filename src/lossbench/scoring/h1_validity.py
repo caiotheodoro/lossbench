@@ -45,6 +45,7 @@ from lossbench.runners.comparators import CheapLookupRunner
 from lossbench.runners.floors import FLOOR_ARMS, make_floor_runner
 from lossbench.schema import Task
 from lossbench.scoring.format_audit import lenient_parse, normalize_outcome
+from lossbench.util.strict_json import strict_json_loads
 
 LABEL = (
     "validity annex declared in D011 before the run; reported beside the H1 "
@@ -192,7 +193,7 @@ def load_suite_tasks(config: Mapping[str, Any]) -> list[Task]:
 
 def annex(run_dir: Path) -> dict[str, Any]:
     """The validity annex of one real run directory."""
-    config = json.loads((run_dir / "runconfig.json").read_text())
+    config = strict_json_loads((run_dir / "runconfig.json").read_text())
     tasks = load_suite_tasks(config)
     by_id = {t.id: i for i, t in enumerate(tasks)}
     rows: dict[str, list[Mapping[str, Any] | None]] = {
@@ -200,7 +201,7 @@ def annex(run_dir: Path) -> dict[str, Any]:
     }
     for line in (run_dir / "completions.jsonl").read_text().splitlines():
         if line.strip():
-            row = json.loads(line)
+            row = strict_json_loads(line)
             rows[row["arm"]][by_id[row["task_id"]]] = row
     missing = {arm: sum(r is None for r in arm_rows) for arm, arm_rows in rows.items()}
     if any(missing.values()):

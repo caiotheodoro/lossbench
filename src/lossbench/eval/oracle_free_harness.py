@@ -29,12 +29,12 @@ from lossbench.eval.harness import (
     domain_verifier,
     is_answer,
     is_blank_completion,
-    parse_outcome,
 )
 from lossbench.generate.prompt import OUTPUT_SCHEMAS
 from lossbench.runners.base import ModelRunner, RunnerResult
 from lossbench.runners.budget import BudgetExceeded
 from lossbench.schema import DecisionEvent, DecisionKind, Task
+from lossbench.util.strict_json import strict_json_loads
 
 HARNESS_ID = "lossbench.eval.oracle-free"
 HARNESS_REVISION = "v1"
@@ -243,6 +243,22 @@ def feedback_prompt(task: Task, violation: ContractViolation) -> str:
     return notice + task.prompt
 
 
+def parse_exact_contract_object(text: str) -> dict[str, Any] | None:
+    """Parse the strict published raw-output contract, or return None.
+
+    Unlike the frozen legacy extraction parser, this admits no prose, Markdown
+    fencing, trailing text, or additional JSON values. Duplicate object keys
+    are malformed as well: silently retaining the last key would make the
+    measured object depend on a parser differential.
+    """
+
+    try:
+        value = strict_json_loads(text)
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 class OracleFreeEvalHarness:
     """Run tasks with optional output-contract recovery and no oracle feedback.
 
@@ -317,7 +333,7 @@ class OracleFreeEvalHarness:
                 break
             steps_executed = step + 1
             blank = is_blank_completion(result.text)
-            parsed = None if blank else parse_outcome(result.text or "")
+            parsed = None if blank else parse_exact_contract_object(result.text or "")
             parse_ok = parsed is not None
             outcome = parsed if parsed is not None else {}
             violation: ContractViolation | None
@@ -331,7 +347,7 @@ class OracleFreeEvalHarness:
                 violation = ContractViolation(
                     "unparseable_json",
                     None,
-                    "the response did not contain one parseable JSON object",
+                    "the response was not exactly one parseable JSON object",
                 )
             else:
                 violation = validate_output_contract(
@@ -541,6 +557,7 @@ __all__ = [
     "REGIME_SCHEMA_RECOVERY",
     "REGIME_SINGLE_SHOT",
     "ContractViolation",
+    "parse_exact_contract_object",
     "OracleFreeEvalHarness",
     "OracleFreeTrialResult",
     "feedback_prompt",

@@ -49,8 +49,10 @@ from lossbench.run.regimes import (
     REGIME_STAMP_KEYS,
     RUN_REGIME_SCHEMA,
     oracle_free_run_metadata,
+    reject_nested_regime_keys,
 )
 from lossbench.schema import Severity
+from lossbench.util.strict_json import strict_json_loads
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _HERE = _REPO_ROOT / "packaging" / "hf"
@@ -425,6 +427,20 @@ def _validate_row_regime(
         )
 
 
+def _validate_no_nested_regime_provenance(data: dict) -> None:
+    """Reject regime-looking keys outside the declared flat stamp schema."""
+
+    shell = {key: value for key, value in data.items() if key not in {"models", "floors"}}
+    reject_nested_regime_keys(shell, "leaderboard document")
+    rows = list(data.get("models", [])) if isinstance(data.get("models"), list) else []
+    floors = data.get("floors")
+    if isinstance(floors, list):
+        rows.extend(floors)
+    for index, row in enumerate(rows):
+        if isinstance(row, dict):
+            reject_nested_regime_keys(row, f"leaderboard row {index}")
+
+
 def _validate_results_rows(data: dict) -> None:
     """Fail explicitly when a real-results table cannot be rendered exactly.
 
@@ -435,6 +451,7 @@ def _validate_results_rows(data: dict) -> None:
     """
     _validate_leaderboard_shape(data)
     _validate_metric_version_contract(data)
+    _validate_no_nested_regime_provenance(data)
     if not isinstance(data.get("models"), list) or not data["models"]:
         raise ValueError(
             "leaderboard.json is marked openai_compat but has no model rows; "
@@ -659,17 +676,38 @@ def _read_regular_text(path: Path) -> str:
         raise ValueError(f"{path} cannot be read: {detail}") from exc
 
 
+class _StrictJsonRejection(ValueError):
+    """JSON was well-formed enough to parse, but strict evidence rules rejected it."""
+
+
 def _read_json_object(path: Path) -> dict:
     text = _read_regular_text(path)
     try:
-        value = json.loads(text, parse_constant=_reject_json_constant)
+        value = strict_json_loads(text)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{path} is not valid JSON: {exc}") from exc
     except ValueError as exc:
-        raise ValueError(f"{path} is not valid JSON: {exc}") from exc
+        raise _StrictJsonRejection(f"{path} is not valid JSON: {exc}") from exc
     if not isinstance(value, dict):
         raise ValueError(f"{path} must contain a JSON object")
     return value
+
+
+def _unique_report_metadata(report_text: str, keys: tuple[str, ...]) -> dict[str, list[str]]:
+    """Parse machine-consumed report bullet metadata with duplicate rejection.
+
+    A provenance key occurring twice is malformed even when one occurrence
+    matches: validating only the first regex hit would silently choose one
+    side of contradictory evidence.
+    """
+
+    wanted = set(keys)
+    found: dict[str, list[str]] = {key: [] for key in keys}
+    for match in re.finditer(r"(?m)^- ([A-Za-z][A-Za-z0-9_]*):\s*(\S+)\s*$", report_text):
+        key, value = match.groups()
+        if key in wanted:
+            found[key].append(value)
+    return found
 
 
 def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
@@ -712,6 +750,10 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         )
     runconfig = _read_json_object(runconfig_path)
     mismatches = []
+    try:
+        reject_nested_regime_keys(runconfig, "runconfig.json")
+    except ValueError as exc:
+        mismatches.append(str(exc))
     missing_token = object()
     if "prompt_version" in runconfig and not _is_int(runconfig["prompt_version"], minimum=1):
         mismatches.append(
@@ -760,26 +802,37 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     elif config_model_ids != board_model_ids:
         mismatches.append("model_ids do not match the leaderboard model rows")
     report_text = _read_regular_text(report_path)
-    generated = re.search(r"(?m)^- generated_at:\s*(\S+)\s*$", report_text)
-    cost_model = re.search(r"(?m)^- cost_model:\s*(\S+)\s*$", report_text)
-    if not generated or generated.group(1) != board["generated_at"]:
-        mismatches.append("report.md generated_at does not match leaderboard.json")
-    if not cost_model or cost_model.group(1) != board["cost_model"]:
-        mismatches.append("report.md cost_model does not match leaderboard.json")
     regime_keys_to_check = () if _legacy_understamped_regime(board) else REGIME_STAMP_KEYS
+    metadata_keys = ("generated_at", "cost_model", *REGIME_STAMP_KEYS)
+    report_metadata = _unique_report_metadata(report_text, metadata_keys)
+    for key, values in report_metadata.items():
+        if len(values) > 1:
+            mismatches.append(
+                f"report.md metadata key {key} occurs {len(values)} times; exactly once is required"
+            )
+    generated_values = report_metadata.get("generated_at", [])
+    cost_model_values = report_metadata.get("cost_model", [])
+    if not generated_values:
+        mismatches.append("report.md generated_at does not match leaderboard.json")
+    elif generated_values[0] != board["generated_at"]:
+        mismatches.append("report.md generated_at does not match leaderboard.json")
+    if not cost_model_values:
+        mismatches.append("report.md cost_model does not match leaderboard.json")
+    elif cost_model_values[0] != board["cost_model"]:
+        mismatches.append("report.md cost_model does not match leaderboard.json")
     for key in regime_keys_to_check:
         expected = board.get(key, missing_token)
-        found = re.search(rf"(?m)^- {re.escape(key)}:\s*(\S+)\s*$", report_text)
+        found_values = report_metadata.get(key, [])
         if expected is missing_token:
-            if found:
+            if found_values:
                 mismatches.append(f"report.md carries unexpected regime field {key}")
             continue
         expected_text = str(expected)
-        if found is None:
+        if not found_values:
             mismatches.append(f"report.md does not record regime field {key}")
-        elif found.group(1) != expected_text:
+        elif len(found_values) == 1 and found_values[0] != expected_text:
             mismatches.append(
-                f"report.md {key} is {found.group(1)!r}, expected {expected_text!r}"
+                f"report.md {key} is {found_values[0]!r}, expected {expected_text!r}"
             )
     if mismatches:
         raise ValueError(
@@ -1161,26 +1214,20 @@ def discover_run_dir(artifacts: Path) -> Path | None:
             continue
         try:
             board = _read_json_object(leaderboard_path)
+        except _StrictJsonRejection:
+            # Duplicate keys and non-finite constants are strict-evidence
+            # rejections, not absence. Keep the path in the malformed rank so
+            # publication fails loudly when it is the only board, without a
+            # loose-parser differential that could reinterpret the evidence.
+            candidates.append((2, child))
+            continue
         except ValueError:
-            # A leaderboard path that exists but is non-regular or unreadable
-            # is malformed measurement evidence even though its runner metadata
-            # cannot be read. Keep it in the malformed rank so publication fails
-            # loudly when no renderable board exists, while never letting it
-            # suppress a publishable older board. For a readable file, Python's
-            # default JSON parser admits NaN/Infinity even though they are not
-            # JSON; if that is the only reason strict parsing failed, the same
-            # malformed rank applies when the loose parse identifies a real run.
-            # Ordinary syntax errors remain undiscoverable, as before.
+            # Ordinary syntax errors remain undiscoverable, as before. A path
+            # that exists but is non-regular or unreadable is malformed even
+            # though its runner metadata cannot be read.
             try:
-                leaderboard_text = _read_regular_text(leaderboard_path)
+                _read_regular_text(leaderboard_path)
             except (ValueError, OSError):
-                candidates.append((2, child))
-                continue
-            try:
-                loose = json.loads(leaderboard_text)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(loose, dict) and loose.get("runner") == "openai_compat":
                 candidates.append((2, child))
             continue
         # leaderboard.json is the scored artifact of record. runconfig.json
@@ -1365,7 +1412,7 @@ def _build_payload_into(
 
     cost_risk_path = _REPO_ROOT / "derived-artifacts/cost-risk-replay-seed7/cost_risk_replay.json"
     critical_outcome = (
-        critical_outcome_evidence(json.loads(cost_risk_path.read_text(encoding="utf-8")))
+        critical_outcome_evidence(strict_json_loads(cost_risk_path.read_text(encoding="utf-8")))
         if cost_risk_path.exists()
         else None
     )
@@ -1450,7 +1497,7 @@ def _build_payload_into(
     (out / governance.MANIFEST_NAME).write_text(
         governance.manifest_json(manifest), encoding="utf-8"
     )
-    serialized_manifest = json.loads(
+    serialized_manifest = strict_json_loads(
         (out / governance.MANIFEST_NAME).read_text(encoding="utf-8")
     )
     governance.validate_governance_manifest(serialized_manifest)

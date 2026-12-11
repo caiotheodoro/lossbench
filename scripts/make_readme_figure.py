@@ -15,9 +15,10 @@ hand.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
+
+from lossbench.util.strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / "artifacts" / "2026-12-05T003713-openai_compat-seed7-steps1"
@@ -39,7 +40,7 @@ ROW_TOP, ROW_STEP, BAR_H = 6, 44, 12
 
 
 def load() -> tuple[dict, list[dict]]:
-    doc = json.loads(SOURCE.read_text(encoding="utf-8"))
+    doc = strict_json_loads(SOURCE.read_text(encoding="utf-8"))
     rows = []
     for key in REFERENCES:
         arm = doc["comparator"][key]

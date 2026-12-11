@@ -9,10 +9,11 @@ require.
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from lossbench.util.strict_json import strict_json_loads
 
 
 def completion_metadata_audit(run_dir: str | Path) -> dict[str, Any]:
@@ -24,9 +25,9 @@ def completion_metadata_audit(run_dir: str | Path) -> dict[str, Any]:
     """
     path = Path(run_dir)
     completions_path = path / "completions.jsonl"
-    config = json.loads((path / "runconfig.json").read_text())
+    config = strict_json_loads((path / "runconfig.json").read_text())
     raw = completions_path.read_bytes()
-    rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    rows = [strict_json_loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
     if not rows:
         raise ValueError(f"{completions_path} has no completion rows")
     endpoint = config.get("endpoint", {})

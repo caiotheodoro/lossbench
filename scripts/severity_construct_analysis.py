@@ -23,6 +23,7 @@ from lossbench.metrics.severity_construct import (
     file_sha256,
     read_completion_rows,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 
 def _fmt(value: float) -> str:
@@ -168,7 +169,7 @@ def build_document(repo_root: Path) -> dict:
             "canonical completions hash changed; refusing to build severity evidence "
             f"from substituted rows ({completions_hash})"
         )
-    intervals = json.loads(intervals_path.read_text())
+    intervals = strict_json_loads(intervals_path.read_text())
     h1_pairs = intervals["h1"]["pairs"]
     pair = next(
         (

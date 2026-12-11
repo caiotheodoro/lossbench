@@ -42,6 +42,7 @@ from lossbench.eval.harness import (
 from lossbench.generate import DOMAINS, generate_suite
 from lossbench.generate.prompt import OUTPUT_SCHEMAS
 from lossbench.schema import Task
+from lossbench.util.strict_json import strict_json_loads
 
 CATEGORIES = ("pass_strict", "format_only", "wrong", "no_answer")
 _NULL_STRINGS = frozenset({"null", "none", ""})
@@ -132,14 +133,14 @@ def audit_rows(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]]) -> dict
 
 def audit_run_dir(run_dir: Path) -> dict[str, Any]:
     """Audit a real run directory from its runconfig.json and completions.jsonl."""
-    config = json.loads((run_dir / "runconfig.json").read_text())
+    config = strict_json_loads((run_dir / "runconfig.json").read_text())
     tasks: list[Task] = []
     for domain in DOMAINS:
         tasks += generate_suite(
             domain, seed=config["seed"], n_tasks=config["n_tasks"] // len(DOMAINS)
         )
     rows = [
-        json.loads(line)
+        strict_json_loads(line)
         for line in (run_dir / "completions.jsonl").read_text().splitlines()
         if line.strip()
     ]

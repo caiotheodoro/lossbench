@@ -115,6 +115,39 @@ def regime_values_match(
     )
 
 
+def nested_regime_key_paths(value: Any, path: tuple[str, ...] = ()) -> list[str]:
+    """Return dotted paths of regime-looking keys below an object's top level.
+
+    The stamp schema is deliberately flat. A nested occurrence is not a valid
+    extension and must be rejected rather than interpreted as corroborating or
+    conflicting provenance.
+    """
+
+    paths: list[str] = []
+    if isinstance(value, dict):
+        for key, child in value.items():
+            child_path = (*path, str(key))
+            if path and key in REGIME_STAMP_KEYS:
+                paths.append(".".join(child_path))
+            paths.extend(nested_regime_key_paths(child, child_path))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            child_path = (*path, str(index))
+            paths.extend(nested_regime_key_paths(child, child_path))
+    return paths
+
+
+def reject_nested_regime_keys(obj: dict[str, Any], label: str) -> None:
+    """Fail closed when a flat provenance object carries nested stamp keys."""
+
+    paths = nested_regime_key_paths(obj)
+    if paths:
+        raise ValueError(
+            f"{label} carries nested regime provenance keys outside the flat "
+            f"schema: {', '.join(paths)}"
+        )
+
+
 def run_metadata_for_selection(
     selection: HarnessSelection, max_steps: int
 ) -> dict[str, Any]:
@@ -147,8 +180,10 @@ __all__ = [
     "RUN_REGIME_SCHEMA",
     "HarnessSelection",
     "legacy_frozen_run_metadata",
+    "nested_regime_key_paths",
     "oracle_free_run_metadata",
     "regime_values_match",
+    "reject_nested_regime_keys",
     "run_metadata_for_selection",
     "selection_for_harness_id",
 ]

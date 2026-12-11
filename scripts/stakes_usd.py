@@ -29,6 +29,7 @@ from lossbench.scoring.h1_validity import (
     reference_errors,
     strict_pass,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
@@ -39,19 +40,19 @@ N_RESAMPLES = 10000
 
 
 def load_seed7_tasks(run_dir: Path = RUN) -> tuple[dict[str, Any], list[Task]]:
-    config = json.loads((run_dir / "runconfig.json").read_text())
+    config = strict_json_loads((run_dir / "runconfig.json").read_text())
     return config, load_suite_tasks(config)
 
 
 def load_model_errors(tasks: list[Task], run_dir: Path = RUN) -> dict[str, np.ndarray]:
-    config = json.loads((run_dir / "runconfig.json").read_text())
+    config = strict_json_loads((run_dir / "runconfig.json").read_text())
     by_id = {t.id: i for i, t in enumerate(tasks)}
     rows: dict[str, list[dict[str, Any] | None]] = {
         arm: [None] * len(tasks) for arm in config["model_ids"]
     }
     for line in (run_dir / "completions.jsonl").read_text().splitlines():
         if line.strip():
-            row = json.loads(line)
+            row = strict_json_loads(line)
             rows[row["arm"]][by_id[row["task_id"]]] = row
     missing = {arm: sum(r is None for r in arm_rows) for arm, arm_rows in rows.items()}
     if any(missing.values()):

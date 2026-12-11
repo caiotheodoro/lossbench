@@ -7,11 +7,10 @@ and honest limits.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from lossbench.economic import finite_nonnegative
 from lossbench.metrics.contract import (
@@ -26,7 +25,9 @@ from lossbench.run.regimes import (
     REGIME_STAMP_KEYS,
     oracle_free_run_metadata,
     regime_values_match,
+    reject_nested_regime_keys,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 
 @dataclass(frozen=True)
@@ -45,15 +46,9 @@ class LeaderboardRow:
     pass1_label: str = "not a newly stamped measurement"
 
 
-def _reject_json_constant(value: str) -> NoReturn:
-    """Reject Python-json NaN/Infinity extensions as malformed JSON input."""
-    raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
-
-
 def _load_json_document(path: str | Path) -> Any:
     """Load one JSON document while rejecting non-standard numeric constants."""
-    with Path(path).open(encoding="utf-8") as fh:
-        return json.load(fh, parse_constant=_reject_json_constant)
+    return strict_json_loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -127,6 +122,20 @@ def _regime_labels(doc: dict) -> tuple[str, str]:
     return "oracle-free single-shot", "pass@1/headline eligible"
 
 
+def _reject_nested_regime_provenance(doc: dict) -> None:
+    """Reject ambiguous provenance-looking keys below the flat schema."""
+
+    shell = {key: value for key, value in doc.items() if key not in {"models", "floors"}}
+    reject_nested_regime_keys(shell, "leaderboard document")
+    rows = list(doc.get("models", []))
+    floors = doc.get("floors")
+    if isinstance(floors, list):
+        rows.extend(floors)
+    for index, row in enumerate(rows):
+        if isinstance(row, dict):
+            reject_nested_regime_keys(row, f"leaderboard row {index}")
+
+
 def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     """Parse a leaderboard JSON: {"models": [...]} sorted by loss ascending.
 
@@ -151,6 +160,7 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     doc = _load_json_document(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
         raise ValueError("leaderboard JSON must contain a 'models' list")
+    _reject_nested_regime_provenance(doc)
     version = doc.get("metric_version", 1)
     if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2):
         raise ValueError(f"leaderboard metric_version={version!r} is not supported")

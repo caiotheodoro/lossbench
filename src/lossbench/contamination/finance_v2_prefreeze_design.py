@@ -37,6 +37,7 @@ from lossbench.generate.finance_v2_partition import (
     canonicalize_surface_form,
 )
 from lossbench.util.canonical import canonical_json
+from lossbench.util.strict_json import strict_json_loads
 
 DESIGN_SCHEMA_ID = "lossbench.finance-v2-contamination-prefreeze-design.v1"
 DESIGN_ARTIFACT_RELATIVE_PATH = Path(
@@ -203,7 +204,7 @@ def finance_v1_near_duplication_evidence(repo_root: Path) -> dict[str, Any]:
     """
 
     path = repo_root / FINANCE_V1_MINHASH_RELATIVE_PATH
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = strict_json_loads(path.read_text(encoding="utf-8"))
     measurement = document["canonical_pair"]["measurement"]
     controls = document["controls"]
     detection = {

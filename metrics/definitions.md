@@ -66,12 +66,26 @@ schema is frozen) oracle-free ledger events.
 
 `lossbench.eval.oracle-free.v1` with exact integer `max_steps=1` and
 `task_regime: single_shot` is the only clean, pass@1-eligible, headline-eligible
-regime. `task_regime: schema_recovery` is production-plausible recovery: only a
-published output-contract failure may be returned to the model, and every row
-is retry-assisted non-pass@1 evidence. Contract feedback may name malformed
+regime. Its raw completion contract is exactly one JSON object with no prose,
+Markdown fencing, additional JSON value, or non-whitespace surrounding text;
+the frozen legacy parser's extraction leniency is not part of the oracle-free
+contract. Duplicate keys inside that object are malformed.
+`task_regime: schema_recovery` is production-plausible recovery: only a
+published output-contract failure may be returned to the model, and every row is
+retry-assisted non-pass@1 evidence. Contract feedback may name malformed
 fields or shape classes only; it must never disclose `task.gold`, an answer
 key, a domain-verifier result, correct/incorrect outcome, pass/fail, or wrong
 answer information.
+
+Machine-read measurement/provenance JSON is duplicate-key-strict at every
+nesting level. Report metadata keys consumed as provenance must occur exactly
+once. The regime schema is flat: nested or container-contained occurrences of
+its keys are forbidden non-schema metadata and fail admission rather than
+corroborating, conflicting with, or supplementing the flat stamps. A fully
+blank pre-regime immutable evidence chain remains legacy under-stamped
+evidence; once a chain is presented as stamped current evidence, completion
+records must carry the same exact type-and-value regime facts as the run
+configuration, leaderboard, rows, and interval metadata.
 
 The frozen `lossbench.eval.harness` is `legacy-frozen`. Its one-step legacy
 artifacts are under-stamped historical evidence; even when a replay preserves

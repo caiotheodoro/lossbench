@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from lossbench.runners.base import ModelRunner, RunnerResult, possible_charge
+from lossbench.util.strict_json import strict_json_loads
 
 COMPLETIONS_FILE = "completions.jsonl"
 
@@ -176,7 +177,7 @@ class ReplaySource:
         for line_no, line in enumerate(self.path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
-            record = json.loads(line)
+            record = strict_json_loads(line)
             key = _key(record["arm"], record["task_id"], record["seed"], record["step"])
             if key in self._records:
                 self.problems.append(f"line {line_no}: duplicate record for {key}")

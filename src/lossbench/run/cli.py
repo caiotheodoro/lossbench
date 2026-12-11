@@ -111,6 +111,7 @@ from lossbench.runners.recording import (
     CompletionLog,
     ReplaySource,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 
 def _recorded_trial_seed_base(replay: ReplaySource, trials: int) -> int:
@@ -140,8 +141,8 @@ def _recorded_runconfig(completions_path: Path) -> dict | None:
     if not runconfig_path.exists():
         return None
     try:
-        value = json.loads(runconfig_path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+        value = strict_json_loads(runconfig_path.read_text())
+    except (OSError, ValueError) as exc:
         raise ValueError(
             "runconfig beside completions is present but unreadable or malformed"
         ) from exc
@@ -217,8 +218,8 @@ def _recorded_cost_reporting(completions_path: Path) -> dict | None:
     if not runconfig_path.exists():
         return None
     try:
-        runconfig = json.loads(runconfig_path.read_text())
-    except (OSError, json.JSONDecodeError):
+        runconfig = strict_json_loads(runconfig_path.read_text())
+    except (OSError, ValueError):
         return None
     raw_endpoint = runconfig.get("endpoint")
     endpoint = raw_endpoint if isinstance(raw_endpoint, dict) else {}
