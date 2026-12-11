@@ -68,7 +68,10 @@ def test_cost_calculation():
 def test_baseline_registry():
     assert set(BASELINE_MODELS) == EXPECTED_BASELINE_IDS
     for config in BASELINE_MODELS.values():
-        assert {"model_id", "cost_per_1k_in", "cost_per_1k_out"} <= set(config)
+        assert {"model_id", "token_price_status"} <= set(config)
+        assert config["token_price_status"] == "unavailable_no_sourced_rate"
+        assert "cost_per_1k_in" not in config
+        assert "cost_per_1k_out" not in config
 
 
 class _FakeOpenAI:

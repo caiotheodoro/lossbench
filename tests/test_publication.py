@@ -127,6 +127,11 @@ def test_build_payload_renders_real_results_from_nested_run(tmp_path):
     card = (out / "README.md").read_text(encoding="utf-8")
     assert "real-model-a" in card
     assert "No model results published" not in card
+    assert (
+        "Immutable legacy `total_cost` accounting fields are not sourced per-token prices"
+        in card
+    )
+    assert "must not be displayed as zero, free, or per-task cost" in card
     # the shipped payload carries the run's own files under results/
     assert (out / "results" / "leaderboard.json").exists()
     assert (out / "results" / "report.md").exists()

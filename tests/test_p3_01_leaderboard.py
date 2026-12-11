@@ -129,6 +129,105 @@ def test_numeric_token_cost_without_provenance_is_rejected(tmp_path):
         leaderboard.load_leaderboard(path)
 
 
+def test_legacy_zero_total_cost_is_never_copied_or_displayed(tmp_path):
+    path = _write(
+        tmp_path / "legacy-board.json",
+        {"models": [{"model_id": "m", "severity_weighted_loss": 0.7, "total_cost": 0.0}]},
+    )
+    row = leaderboard.load_leaderboard(path)[0]
+    assert row.mean_token_cost_usd_per_task is None
+    assert row.token_cost_status == "unavailable_legacy_unsourced_total_cost"
+    table = leaderboard.render_table([row])
+    assert "Mean token cost/task" not in table
+    assert "| m | 0.7000 |" in table
+    assert "0.0000" not in table
+    assert "suppressed rather than displayed as zero or free" in table
+
+
+def test_mixed_new_schema_cost_coverage_fails_closed(tmp_path):
+    reporting = {
+        "schema": "lossbench-token-cost-reporting-v1",
+        "rates_are_live_verified": False,
+        "models": {
+            "priced": {
+                "status": "priced_from_user_supplied_rate_attestation",
+                "rate_source": "test fixture rate card",
+                "rate_date": "2026-12-10",
+            }
+        },
+    }
+    path = _write(
+        tmp_path / "mixed-board.json",
+        {
+            "cost_reporting": reporting,
+            "models": [
+                {"model_id": "priced", "severity_weighted_loss": 0.7,
+                 "mean_token_cost_usd_per_task": 0.25},
+                {"model_id": "missing", "severity_weighted_loss": 0.8},
+            ],
+        },
+    )
+    with pytest.raises(ValueError, match="inconsistently record mean_token_cost"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_mixed_priced_and_unmetered_cost_bases_fail_closed(tmp_path):
+    path = _write(
+        tmp_path / "mixed-basis-board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {
+                    "priced": {
+                        "status": "priced_from_user_supplied_rate_attestation",
+                        "rate_source": "test fixture rate card",
+                        "rate_date": "2026-12-10",
+                    },
+                    "unmetered": {
+                        "status": "not_applicable_unmetered_endpoint_no_token_rate",
+                        "rate_source": None,
+                        "rate_date": None,
+                    },
+                },
+            },
+            "models": [
+                {"model_id": "priced", "severity_weighted_loss": 0.7,
+                 "mean_token_cost_usd_per_task": 0.25},
+                {"model_id": "unmetered", "severity_weighted_loss": 0.8,
+                 "mean_token_cost_usd_per_task": None},
+            ],
+        },
+    )
+    with pytest.raises(ValueError, match="mix priced and unpriced"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_complete_sourced_token_cost_remains_reportable(tmp_path):
+    path = _write(
+        tmp_path / "priced-board.json",
+        {
+            "cost_reporting": {
+                "schema": "lossbench-token-cost-reporting-v1",
+                "rates_are_live_verified": False,
+                "models": {
+                    "m": {
+                        "status": "priced_from_user_supplied_rate_attestation",
+                        "rate_source": "test fixture rate card",
+                        "rate_date": "2026-12-10",
+                    }
+                },
+            },
+            "models": [{"model_id": "m", "severity_weighted_loss": 0.7,
+                        "mean_token_cost_usd_per_task": 0.25}],
+        },
+    )
+    table = leaderboard.render_table(leaderboard.load_leaderboard(path))
+    assert "Mean token cost/task" in table
+    assert "0.2500" in table
+    assert "not operational loss" in table
+
+
 def test_crossover_summary_with_crossings():
     sensitivities = {
         "model_a": [{"ratio": 1.0, "loss": 0.42}, {"ratio": 10.0, "loss": 4.02}],

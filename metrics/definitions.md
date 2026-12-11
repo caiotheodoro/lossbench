@@ -53,3 +53,22 @@ Metric-version-1 artifacts are immutable historical evidence. Their loss field
 meant the undivided sum when written. They may be replayed with version-1
 semantics, but they must not be relabelled or reinterpreted as version-2
 measurements.
+
+## Token cost is not operational loss
+
+`mean_token_cost_usd_per_task` is an optional endpoint-accounting measurement:
+mean direct API token spend per generated task under the run's declared trial
+configuration. It is reportable only under
+`lossbench-token-cost-reporting-v1` with complete per-model source/date rate
+provenance. It is not `severity_weighted_loss` or
+`severity_weighted_loss_mean_per_trial`, the benchmark's operational-loss
+construct, and it is not the economic cost of local compute.
+
+The immutable legacy key `total_cost` is internal run accounting from artifacts
+written before that schema. It is unnormalized, may lack complete rate
+provenance, and is unavailable as a consumer price. Consumers must suppress it
+rather than copy it into `mean_token_cost_usd_per_task` or display it as zero,
+free, or per-task spend. An explicitly unmetered endpoint has no applicable
+metered token rate: the correct token-cost value is N/A/null, not numeric zero,
+and local-compute cost remains unmeasured unless a future separately sourced
+measurement protocol defines it.
