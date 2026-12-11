@@ -15,6 +15,7 @@ _PUBLISH_PATH = _REPO_ROOT / "packaging" / "hf" / "publish.py"
 _CARD_SECTIONS = [
     "Overview",
     "Tasks",
+    "Row format",
     "License",
     "Use boundaries",
     "Severity taxonomy",
@@ -72,7 +73,7 @@ def _eval_doc() -> dict:
         description="Expected-loss evaluation for agentic back-office systems",
         task_types=["text-generation"],
         metric="severity_weighted_loss",
-        dataset_repo="LossBench/lossbench",
+        dataset_repo="caiotheodoro/lossbench-finance-v1",
     )
 
 
@@ -106,7 +107,10 @@ def test_eval_yaml_shape():
         "license",
         "paper",
     ]
-    assert doc["dataset"] == {"path": "LossBench/lossbench", "revision": "main"}
+    assert doc["dataset"] == {
+        "path": "caiotheodoro/lossbench-finance-v1",
+        "revision": "main",
+    }
     assert doc["task_types"] == ["text-generation"]
     assert doc["metric"]["name"] == "severity_weighted_loss"
     assert doc["metric"]["higher_is_better"] is False

@@ -160,6 +160,11 @@ lossbench-finance-v1/
     └── report.md          # its report, byte-for-byte
 ```
 
+The payload uses one default config. Each JSONL line is one JSON object; after
+parsing that line once, `initial_state` and `gold` are nested objects/dicts.
+Consumers must not pass either field through a second JSON decoder. The dataset
+card carries the same decode instruction.
+
 ## Current publication status (2026-12-05)
 
 **The live dataset at `huggingface.co/datasets/caiotheodoro/lossbench-finance-v1`

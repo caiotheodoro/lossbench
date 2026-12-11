@@ -45,13 +45,14 @@ from lossbench.schema import Severity
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _HERE = _REPO_ROOT / "packaging" / "hf"
 
+# Canonical Hub target: caiotheodoro/lossbench-finance-v1.
 # Split layout fixed by docs/DECISIONS.md D002: train seed 101 at 500 tasks
 # per domain, eval seed 7 at 1,000 per domain. The eval split is the suite
 # the pre-registered seed-7 measurement was scored on, so a leaderboard
 # produced by that run covers the shipped eval tasks exactly. (An earlier
-# revision shipped eval seed 777, which no run was ever scored on; the
-# coverage note then described a prefix of a suite the scores did not come
-# from.)
+# revision shipped eval seed 777 at 400 per domain, which no run was ever
+# scored on; the coverage note then described a prefix of a suite the scores
+# did not come from.)
 TRAIN_SEED = 101
 EVAL_SEED = 7
 TRAIN_PER_DOMAIN = 500

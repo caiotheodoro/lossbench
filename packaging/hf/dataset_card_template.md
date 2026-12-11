@@ -45,6 +45,25 @@ task carries a business severity band, a difficulty score, and a reference
 cost model. Models are ranked by expected loss under a cost model, not by raw
 accuracy alone.
 
+## Row format
+
+Each line of `data/eval.jsonl` and `data/train.jsonl` is one JSON object. After
+parsing the line once, `initial_state` and `gold` are already nested
+objects/dicts; do not pass either field through a second JSON decoder:
+
+```python
+import json
+
+with open("data/eval.jsonl", encoding="utf-8") as handle:
+    row = json.loads(next(handle))
+
+initial_state = row["initial_state"]  # already a dict
+gold = row["gold"]                    # already a dict
+```
+
+The export omits the eval-set `signature` field as deliberate contamination
+hygiene; its absence is not a malformed row.
+
 ## License
 
 This dataset is released under the
