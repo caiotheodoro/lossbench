@@ -987,3 +987,44 @@ task-clustered bootstrap intervals within one generated suite seed; cross-seed
 deltas and variance envelopes require additional suite seeds and their own
 governed analysis. Current claim status remains defined by `docs/CLAIMS.md` and
 the artifacts it cites, never by this historical design aspiration alone.
+
+## Amendment A3 (2026-12-11): issue-8 consistency resolution and regression surface
+
+This amendment is additive documentation governance. It changes no measurement,
+protocol, schema, cost numeric, stored completion, result artifact, frozen byte,
+or external Hub/Space state. It reconciles issue #8 with the later D021 payload
+correction and names the in-repository surfaces covered by the consistency
+regression tests.
+
+### Issue-8 shape reconciliation
+
+Issue #8 asked that the older external publication specification be amended to
+the then-live snapshot's seeds **777/101** and **400/domain** rows, one config,
+and nested-object columns. Those seed/count facts are retained only as a
+description of the stale pre-measurement snapshot. They are not the corrected
+payload target: D021 and Amendment A1 fix the canonical in-repository
+publication payload as eval seed 7 at 1,000 tasks per domain (3,000 rows) and
+train seed 101 at 500 tasks per domain (1,500 rows), under one default config.
+This ordering matters because the prompt-v1 seed-777 eval rows were never the
+suite scored by the pre-registered seed-7 measurement.
+
+The older external `lossbench-eval` plan — seeds 42/123, 800+2000 rows per
+domain (8,400 rows), three per-domain configs, and JSON-string object columns —
+remains superseded. `lossbench-eval` never shipped and is not a target.
+
+### Required in-repository consistency surface
+
+- Links or metadata that intend the existing finance dataset use
+  `caiotheodoro/lossbench-finance-v1`.
+- The dataset card states the row contract: each JSONL line parses once into an
+  object, and `initial_state` and `gold` are already nested objects/dicts. No
+  consumer instruction may decode either field a second time.
+- The in-repository demo Space front matter carries
+  `caiotheodoro/lossbench-finance-v1` in its `datasets` metadata as a
+  cross-link. That metadata does not mean the static demo loads the dataset.
+- `lossbench-eval` may appear in this repository only as explicitly historical,
+  superseded, never-shipped text in governance/specification context. Live
+  cards, Spaces, packaging examples, and publisher comments must not target it.
+- Reciprocal links in other repositories and live Hub/Space metadata remain
+  external owner/credential-gated state. This amendment neither performs nor
+  claims those corrections.

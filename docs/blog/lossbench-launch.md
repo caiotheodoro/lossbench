@@ -92,7 +92,7 @@ I don't expect anyone to adopt our specific K values. I expect the point that K 
 
 - Repository: `https://github.com/caiotheodoro/lossbench`
 - Architecture and design docs: `https://github.com/caiotheodoro/lossbench/blob/main/docs/ARCHITECTURE.md`
-- Hugging Face dataset + leaderboard: not currently published; D048 names the intended dataset id `lossbench-finance-v1`, with the namespace/owner publication decision still open
+- Hugging Face dataset: canonical existing id `caiotheodoro/lossbench-finance-v1`; the live revision is stale and must not be cited, and corrected republication remains owner/credential-gated (`packaging/hf/README.md`). Leaderboard Space: not currently published; no live URL is claimed
 - Interactive demo Space: not currently published; no live URL is claimed
 - arXiv paper: not currently published; no live URL or arXiv identifier is claimed
 - Previous post, ReconForge: separate-project provenance; no repository-verified live URL is claimed here

@@ -69,3 +69,4 @@ are display facts, not renumbering or approval to edit history.
 | 60 | D060 | 2026-12-10 | finance-v2 prefreeze generator/build-audit implementation authorization and reconciliation-MATCH loss mapping | 1883 | no |
 | 61 | D061 | 2026-12-10 | public USD registry interface and explicit prefreeze stakes input; no registration or measurement | 1898 | no |
 | 62 | D062 | 2026-12-11 | finance-v2 contamination prefreeze design artifact, draft registration annex, and fail-closed evidence gate | 1913 | no |
+| 63 | D063 | 2026-12-11 | issue #8 identity/spec consistency resolution | 1929 | no |

@@ -8,6 +8,8 @@ app_file: index.html
 pinned: false
 license: apache-2.0
 short_description: Re-run last month's workload under a different risk policy
+datasets:
+  - caiotheodoro/lossbench-finance-v1
 ---
 
 # LossBench control plane — interactive demo Space
@@ -30,7 +32,9 @@ cost — zero LLM calls, fully deterministic.
   dataframe of the per-case decisions that changed.
 
 All replay math runs through `lossbench.replay.simulator.ReplayLab`; the
-Space adds only presentation. No API keys, no network calls.
+Space adds only presentation. No API keys, no network calls. The `datasets`
+front-matter entry is a metadata cross-link to the canonical finance-v1 dataset;
+the static demo does not load that dataset.
 
 ## How to publish
 

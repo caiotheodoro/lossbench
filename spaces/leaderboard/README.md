@@ -70,11 +70,16 @@ uv run python spaces/leaderboard/app.py
 ## Publish to Hugging Face
 
 1. `huggingface-cli login`
-2. Create the Space: `huggingface-cli repo create lossbench-leaderboard --type space` (or create it on the Hub and select **Gradio** as the SDK).
-3. Push these three files plus a Space `README.md` (`sdk: gradio`, `sdk_version: 6.x`):
+2. Create the Space only after the owner-level publication/namespace decision:
+   `huggingface-cli repo create lossbench-leaderboard --type space` (or create
+   it on the Hub and select **Gradio** as the SDK).
+3. Push these three files plus a Space `README.md` (`sdk: gradio`,
+   `sdk_version: 6.x`) to the explicitly chosen owner namespace. Replace
+   `<owner>` below; the repository does not claim that a live leaderboard Space
+   already exists:
 
 ```bash
-huggingface-cli upload LossBench/lossbench-leaderboard spaces/leaderboard . .
+huggingface-cli upload <owner>/lossbench-leaderboard spaces/leaderboard . .
 ```
 
 4. Upload the release leaderboard JSON (produced from `frontier_report`) to
