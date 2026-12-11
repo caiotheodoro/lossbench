@@ -53,6 +53,7 @@ from lossbench.generate import DOMAINS
 from lossbench.generate.prompt import prompt_version
 from lossbench.ledger import AuditLedger
 from lossbench.metrics.bootstrap import DEFAULT_RESAMPLES, DEFAULT_SEED
+from lossbench.metrics.contract import same_sample_metric_contract
 from lossbench.report.frontier import frontier_report
 from lossbench.run.arms import _evaluate_arm, _evaluate_model
 from lossbench.run.common import (
@@ -85,7 +86,11 @@ from lossbench.run.report import (
     _interval_notes,
     _write_model_card,
 )
-from lossbench.run.scoring import _calibration, _row, _severity_weighted_loss
+from lossbench.run.scoring import (
+    _calibration,
+    _row,
+    _severity_weighted_loss_with_raw,
+)
 from lossbench.runners.budget import BudgetExceeded, BudgetTracker
 from lossbench.runners.floors import FLOOR_ARMS, make_floor_runner
 from lossbench.runners.openai_compat import DEFAULT_MAX_TOKENS
@@ -209,7 +214,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=METRIC_VERSION,
         help=(
             "scoring semantics to write: 1 replays historical total-loss artifacts; "
-            "2 (default) is mean-loss-per-trial with same-sample validation"
+            "2 (default) is mean-loss-per-trial with the pass^k same-sample contract"
         ),
     )
     parser.add_argument(
@@ -372,6 +377,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
         **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
+        **(
+            {"metric_contract": same_sample_metric_contract()}
+            if args.metric_version >= 2
+            else {}
+        ),
         "n_tasks": args.n_tasks,
         "cost_model": args.cost_model,
         # D011: which prompt text the tasks carried (generate/prompt.py).
@@ -472,13 +482,23 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.trials,
             args.max_steps,
         )
-        loss = _severity_weighted_loss(
-                tasks, results, args.trials, args.cost_model, args.metric_version
-            )
+        loss, raw_loss = _severity_weighted_loss_with_raw(
+            tasks, results, args.trials, args.cost_model, args.metric_version
+        )
         losses[arm] = round(loss, 4)
         ece_results[arm] = _calibration(results)
         arms[arm] = (tasks, results)
-        floor_rows.append(_row(arm, summary, loss, ece_results[arm], args.max_steps))
+        floor_rows.append(
+            _row(
+                arm,
+                summary,
+                loss,
+                ece_results[arm],
+                args.max_steps,
+                metric_version=args.metric_version,
+                raw_loss=raw_loss,
+            )
+        )
         print(f"  [floor] {arm}: pass={summary['pass_at_1']:.4f} loss={loss:.4f}")
 
     for model_id in model_ids:
@@ -509,13 +529,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         for trial in results:
             for event in trial.events:
                 ledger.append(event)
-        loss = _severity_weighted_loss(
-                tasks, results, args.trials, args.cost_model, args.metric_version
-            )
+        loss, raw_loss = _severity_weighted_loss_with_raw(
+            tasks, results, args.trials, args.cost_model, args.metric_version
+        )
         losses[model_id] = round(loss, 4)
         ece_results[model_id] = _calibration(results)
         arms[model_id] = (tasks, results)
-        row = _row(model_id, summary, loss, ece_results[model_id], args.max_steps)
+        row = _row(
+            model_id,
+            summary,
+            loss,
+            ece_results[model_id],
+            args.max_steps,
+            metric_version=args.metric_version,
+            raw_loss=raw_loss,
+        )
         if use_token_cost_schema:
             assert cost_reporting is not None
             model_rows.append(emit_token_cost_row(row, cost_reporting, len(tasks)))
@@ -534,6 +562,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.max_steps,
             real_sampling=card_sampling,
             n_tasks=len(tasks),
+            metric_version=args.metric_version,
         )
         print(f"  {model_id}: pass={summary['pass_at_1']:.3f} "
               f"pass^k={summary['pass_k']:.3f} parse={summary['parse_rate']:.3f} "
@@ -592,10 +621,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         metric_version=args.metric_version,
     )
     pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
+    loss_header = "Mean loss/trial" if args.metric_version >= 2 else "Loss"
+    loss_diff_header = "mean-loss A-B" if args.metric_version >= 2 else "loss A-B"
     floor_section = {
         "id": "floors",
         "heading": "Floors and ceiling",
-        "header": ("Arm", pass_header, "Loss", "ECE"),
+        "header": ("Arm", pass_header, loss_header, "ECE"),
         "rows": [
             (
                 row["model_id"],
@@ -616,7 +647,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"{intervals['n_resamples']} resamples, Holm-adjusted within family)"
         ),
         "header": (
-            "A", "B", "loss A-B", "95% CI", "err-rate A-B", "95% CI",
+            "A", "B", loss_diff_header, "95% CI", "err-rate A-B", "95% CI",
             "family", "p (Holm)", "separated", "rank-disagreement share",
         ),
         "rows": [
@@ -647,6 +678,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         cost_model=args.cost_model,
         extra_sections=[floor_section, interval_section],
         include_ranking_stability=args.metric_version >= 2,
+        metric_version=args.metric_version,
+        loss_denominator=args.trials if args.metric_version >= 2 else 1,
     )
 
     if use_token_cost_schema:
@@ -683,6 +716,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
         **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
+        **(
+            {"metric_contract": same_sample_metric_contract()}
+            if args.metric_version >= 2
+            else {}
+        ),
         "models": model_rows,
         "floors": floor_rows,
         **({"cost_reporting": cost_reporting} if cost_reporting is not None else {}),

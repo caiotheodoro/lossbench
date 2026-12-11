@@ -144,6 +144,13 @@ def test_full_run_produces_artifacts(tmp_path):
     assert leaderboard["trials"] == 3
     assert leaderboard["max_steps"] == 1
     assert leaderboard["metric_mode"] == "single_shot"
+    assert leaderboard["metric_version"] == 2
+    assert leaderboard["metric_contract"]["headline_accuracy_metric"] == "pass_k"
+    assert all(
+        row["severity_weighted_loss"] == row["severity_weighted_loss_mean_per_trial"]
+        and "severity_weighted_loss_raw_sum" in row
+        for row in leaderboard["models"] + leaderboard["floors"]
+    )
     # Floors and ceiling ride along in every run and are real measurements.
     floors = {row["model_id"]: row for row in leaderboard["floors"]}
     assert set(floors) == {"modal_constant", "blind_enumerator", "rule_oracle"}
@@ -155,7 +162,7 @@ def test_full_run_produces_artifacts(tmp_path):
     assert floors["modal_constant"]["ece"] is not None
 
     report = (run_dir / "report.md").read_text()
-    assert "| Model | Loss |" in report
+    assert "| Model | Mean loss/trial |" in report
     assert "## Floors and ceiling" in report
     assert "## Paired intervals" in report
     assert "synthetic per-model error patterns" not in report

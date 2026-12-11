@@ -11,6 +11,7 @@ repository: https://github.com/caiotheodoro/lossbench
 - `docs/DECISIONS.md` — dated governance decisions and reversal clauses.
 - `docs/DECISIONS-INDEX.md` — generated index of those decisions.
 - `docs/SEVERITY.md` — finance-v1 severity-construct limitation.
+- `metrics/definitions.md` — same-sample metric contract; `pass@1` is never a divergence metric.
 - `AGENTS.md` — operating rules for agents and reviewers.
 
 ## Measured headline boundary

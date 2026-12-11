@@ -15,6 +15,7 @@ def _write_model_card(
     max_steps: int,
     real_sampling: dict | None = None,
     n_tasks: int | None = None,
+    metric_version: int = 1,
 ) -> None:
     pass_label = "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
     banner = _STUB_CARD_BANNER if use_stub else ""
@@ -43,6 +44,18 @@ def _write_model_card(
         )
     else:
         cost_value = f"{normalized_cost:.4f}"
+    loss_label = (
+        "severity-weighted loss (mean per trial; same all-trial sample as pass^k)"
+        if metric_version >= 2
+        else "severity-weighted loss"
+    )
+    pass_note = (
+        "pass@1 is secondary first-trial descriptive evidence and is never the "
+        "accuracy side of a divergence claim."
+        if metric_version >= 2 and max_steps == 1
+        else ""
+    )
+    pass_note_block = f"{pass_note}\n" if pass_note else ""
     sampling_block = ""
     if real_sampling is not None and "temperature" in real_sampling:
         sampling_block = f"""
@@ -62,14 +75,14 @@ guarantee of reproducible endpoint output.
 | {pass_label} | {summary['pass_at_1']:.3f} |
 | pass^k | {summary['pass_k']:.3f} |
 | false-success rate | n/a — self-verifying harness (see issue #10) |
-| severity-weighted loss | {loss:.4f} |
+| {loss_label} | {loss:.4f} |
 | {cost_label} | {cost_value} |
 
 Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
 settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle. Severity costs are
 pluggable inputs; see the severity-cost registry.
 {sampling_block}
-Run: `uv run python -m scripts.full_run`
+{pass_note_block}Run: `uv run python -m scripts.full_run`
 """
     )
 

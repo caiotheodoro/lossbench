@@ -34,6 +34,10 @@ from lossbench.contamination.minhash import audit_summary_only, audit_task_input
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.metrics.contract import (
+    validate_metric_contract_metadata,
+    validate_same_sample_row,
+)
 from lossbench.metrics.dataset_composition import (
     critical_outcome_evidence,
     dataset_composition_document,
@@ -305,6 +309,20 @@ def _validate_joint_metric_coherence(data: dict, row: dict, index: int) -> None:
             _validate_fraction_grid(row, index, key, trial_denominator, "trial outcomes")
 
 
+def _validate_metric_version_contract(data: dict) -> None:
+    """Validate same-sample metric metadata before a leaderboard is rendered."""
+    version = data.get("metric_version", 1)
+    if not _is_int(version, minimum=1) or version not in (1, 2):
+        raise ValueError(f"leaderboard metric_version={version!r} is not supported")
+    if version == 1:
+        if "metric_contract" in data:
+            raise ValueError("metric-version-1 historical rows must not carry metric_contract")
+        return
+    if not _is_int(data.get("trials"), minimum=1):
+        raise ValueError("metric-version-2 leaderboard requires a positive integer trials field")
+    validate_metric_contract_metadata(data)
+
+
 def _validate_results_rows(data: dict) -> None:
     """Fail explicitly when a real-results table cannot be rendered exactly.
 
@@ -314,6 +332,7 @@ def _validate_results_rows(data: dict) -> None:
     number before any output tree is replaced.
     """
     _validate_leaderboard_shape(data)
+    _validate_metric_version_contract(data)
     if not isinstance(data.get("models"), list) or not data["models"]:
         raise ValueError(
             "leaderboard.json is marked openai_compat but has no model rows; "
@@ -334,6 +353,8 @@ def _validate_results_rows(data: dict) -> None:
         if not isinstance(row["model_id"], str) or not row["model_id"]:
             raise ValueError(f"leaderboard model row {index} has an invalid model_id")
         _validate_nonnegative(row, index, "severity_weighted_loss")
+        if data.get("metric_version", 1) >= 2:
+            validate_same_sample_row(row, index, data["trials"])
         _validate_rate(row, index, "pass_at_1")
         _validate_rate(row, index, "pass_k")
         # pass_at_k/retry_assisted_pass are copied with the leaderboard even
@@ -453,6 +474,8 @@ def _validate_results_rows(data: dict) -> None:
         "total_cost",
         "mean_token_cost_usd_per_task",
         "mean_duration_ms",
+        "severity_weighted_loss_mean_per_trial",
+        "severity_weighted_loss_raw_sum",
     )
     for key in optional_schema_keys:
         present = [key in row for row in data["models"]]
@@ -467,6 +490,15 @@ def _validate_results_rows(data: dict) -> None:
             "leaderboard model rows inconsistently mark false_success_applicable; "
             "refusing to render a column whose meaning differs by row"
         )
+
+    if data.get("metric_version", 1) >= 2:
+        floors = data.get("floors", [])
+        if not isinstance(floors, list):
+            raise ValueError("metric-version-2 leaderboard floors must be a list when present")
+        for floor_index, floor_row in enumerate(floors):
+            if not isinstance(floor_row, dict):
+                raise ValueError("metric-version-2 leaderboard floor rows must be objects")
+            validate_same_sample_row(floor_row, floor_index, data["trials"])
 
 
 def _real_results_shape(data: dict | None) -> bool:
@@ -578,7 +610,10 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         isinstance(model_id, str) and model_id for model_id in runconfig.get("model_ids", [])
     ):
         mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
-    for key in ("run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model"):
+    for key in (
+        "run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model",
+        "metric_version", "metric_contract",
+    ):
         expected = leaderboard.parent.name if key == "run_id" else board.get(key, missing_token)
         actual = runconfig.get(key, missing_token)
         if key in {"seed", "n_tasks", "trials", "max_steps"} and actual is not missing_token:
@@ -675,8 +710,29 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         extra.append((key, label))
     fs_col = " | False-success" if fs_applicable else ""
     fs_sep = "|---:" if fs_applicable else ""
+    metric_v2 = data.get("metric_version", 1) == 2
+    if metric_v2:
+        metric_header = ("Mean loss/trial", "pass^k", "pass@1")
+
+        def metric_values(r: dict) -> tuple[str, str, str]:
+            return (
+                f"{r['severity_weighted_loss_mean_per_trial']:.4f}",
+                f"{r['pass_k']:.3f}",
+                f"{r['pass_at_1']:.3f}",
+            )
+
+    else:
+        metric_header = ("Expected loss", "pass@1", "pass^k")
+
+        def metric_values(r: dict) -> tuple[str, str, str]:
+            return (
+                f"{r['severity_weighted_loss']:.4f}",
+                f"{r['pass_at_1']:.3f}",
+                f"{r['pass_k']:.3f}",
+            )
+
     header = (
-        "| Model | Expected loss | pass@1 | pass^k"
+        "| Model | " + " | ".join(metric_header)
         + fs_col
         + "".join(f" | {label}" for _, label in extra)
         + " |\n|---|---:|---:|---:"
@@ -685,8 +741,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         + "|\n"
     )
     body = "".join(
-        f"| `{r['model_id']}` | {r['severity_weighted_loss']:.4f} "
-        f"| {r['pass_at_1']:.3f} | {r['pass_k']:.3f}"
+        f"| `{r['model_id']}` | " + " | ".join(metric_values(r))
         + (f" | {r['false_success_rate']:.3f}" if fs_applicable else "")
         + "".join(f" | {_format_optional_metric(r[key])}" for key, _ in extra)
         + " |\n"
@@ -701,15 +756,36 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             + "."
         )
     partial = f"\n\n**{data['partial_note']}**" if data.get("partial") else ""
+    ranking_phrase = (
+        "mean severity-weighted loss per trial" if metric_v2 else "expected loss"
+    )
     note = (
-        f"\nRanked by expected loss under the `{data['cost_model']}` cost model, "
+        f"\nRanked by {ranking_phrase} under the `{data['cost_model']}` cost model, "
         f"lower is better. Seed {data.get('seed', 'not recorded')}, "
         f"generated {data['generated_at']}, "
         f"runner `{data['runner']}`.{shape}{partial}\n\n"
-        "- **Expected loss** charges each unreviewed error the severity cost "
-        "`K` of the task it got wrong, so a HIGH miss outweighs a pile of LOW "
-        "ones. It is not accuracy.\n"
-        "- Token cost is deliberately omitted from this card. Where a run "
+        + (
+            "- **Mean severity-weighted loss per trial** sums the severity cost "
+            "`K` of each unreviewed error over every scored trial and divides "
+            "by the trial count, so a HIGH miss outweighs a pile of LOW ones. "
+            "It is not accuracy.\n"
+            if metric_v2
+            else "- **Expected loss** charges each unreviewed error the severity cost "
+            "`K` of the task it got wrong, so a HIGH miss outweighs a pile of LOW "
+            "ones. It is not accuracy.\n"
+        )
+        + (
+            "- **Same-sample pair:** the headline comparison is `pass^k` "
+            "against mean severity-weighted loss per trial, both over every "
+            "scored trial. `pass@1` is secondary first-trial descriptive "
+            "evidence and is never a divergence metric. The raw sum is retained "
+            "in the leaderboard only as secondary provenance.\n"
+            if metric_v2
+            else "- **Loss unit:** this metric-version-1 artifact reports the "
+            "historical undivided loss sum; it is frozen provenance, not a "
+            "metric-version-2 mean-per-trial measurement.\n"
+        )
+        + "- Token cost is deliberately omitted from this card. Where a run "
         "leaderboard emits it, `mean_token_cost_usd_per_task` is endpoint API "
         "spend normalized per task under the run's trial configuration, never operational loss or "
         "local-compute cost; unmetered local endpoints are N/A rather than free.\n"
@@ -735,38 +811,46 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             "are gateway failures, not model mistakes, and are listed "
             "separately so they cannot be read as one.\n"
         )
-    note += "\n" + _divergence_note() + "\n"
+    note += "\n" + _divergence_note(data) + "\n"
     return header + body + note, data["generated_at"]
 
 
 DIVERGENCE_DISCLOSURE = (
-    "**No automated divergence claim is asserted from this run.** The card used "
-    "to name the first model pair whose `pass@1` and expected-loss rankings "
-    "disagreed and call it a demonstrated crossover. That comparison was not "
-    "sound: `pass@1` is scored on trial 0 only while expected loss sums every "
-    "trial, so the two metrics were computed on different samples; and the pair "
-    "was picked as the first of up to a dozen ordered pairs that fit the "
-    "narrative, with no paired significance test and no multiplicity correction. "
-    "The paper's own falsifiability bar for H1 (a crossover ratio inside the "
-    "published range, or the claim is rejected) is not met by that procedure. "
-    "Read the table above and draw your own conclusions until the test that "
-    "clears the bar exists (issue #18)."
+    "**No automated divergence claim is asserted from this run.** The retired "
+    "procedure named the first model pair whose `pass@1` and expected-loss "
+    "rankings disagreed and called it a demonstrated crossover. That comparison "
+    "was not sound: `pass@1` is scored on trial 0 only while the loss aggregate "
+    "included every trial, so the two metrics were computed on different samples; "
+    "and the pair was picked as the first of up to a dozen ordered pairs that fit "
+    "the narrative, with no paired significance test and no multiplicity correction. "
+    "Under the same-sample metric contract the only admissible accuracy/loss pair "
+    "is `pass^k` reliability against mean severity-weighted loss per trial; "
+    "`pass@1` is secondary descriptive evidence and is never a divergence metric. "
+    "Even that admissible pair is not an automated claim here until the paired "
+    "significance and multiplicity machinery required by the paper's "
+    "falsifiability bar exists (issue #18)."
 )
 
 
-def _divergence_note() -> str:
+def _divergence_note(data: dict | None = None) -> str:
     """Static disclosure: this repo asserts no automated divergence claim.
 
-    Intentionally takes no arguments and does no per-pair analysis. The old
+    When a leaderboard is supplied, validate its same-sample metric metadata
+    before returning the disclosure. The disclosure never performs pair analysis:
+    pass@1 has no path into a divergence claim.
+
+    It accepts metadata only for validation and does no per-pair analysis. The old
     implementation scanned every model pair and wrote the first accuracy/loss
     disagreement straight into the published card as a demonstrated finding --
     an unsound different-sample comparison with no significance test or
-    multiplicity correction (issue #3). The correct same-sample metric is
-    `pass_k` (all trials, already computed and present in every row); wire it
-    in here once the paired bootstrap-CI + multiplicity machinery lands in
-    issue #18. Until then this path must be structurally incapable of emitting
-    a per-pair claim, regardless of the rows passed to _results_table.
+    multiplicity correction (issue #3). Metric-version-2 publication validation
+    now requires the same-sample contract metadata and mean/raw loss fields
+    before any table renders. This disclosure remains structurally incapable of
+    emitting a per-pair claim, regardless of the rows passed to _results_table,
+    until the paired bootstrap-CI + multiplicity machinery lands in issue #18.
     """
+    if data is not None:
+        _validate_metric_version_contract(data)
     return DIVERGENCE_DISCLOSURE
 
 

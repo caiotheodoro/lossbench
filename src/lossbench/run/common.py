@@ -26,7 +26,8 @@ CLASS_REPLAY = "replayed_completions"
 
 # Metric semantics written by new runs. Version 1 is the historical total-loss
 # scoring of the committed seed-7 artifact; version 2 is mean-loss-per-trial,
-# same-sample validated comparisons, and ranking-stability reporting.
+# explicit same-sample metric-contract metadata, same-sample validated comparisons,
+# and ranking-stability reporting.
 METRIC_VERSION = 2
 
 STUB_BANNER = "STUB PIPELINE SMOKE OUTPUT"

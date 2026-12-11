@@ -73,6 +73,8 @@ All modules under `src/lossbench/`. These are the ONLY cross-package interfaces.
 | Module | Exports |
 |---|---|
 | `src/lossbench/schema.py` | `DecisionKind`, `Severity`, `DecisionEvent`, `Task`, `DecisionRequest`, `DecisionResponse`, `CostProfile`, `CostSource`, `PolicyBundle` |
+| `metrics/definitions.md` | Same-sample metric contract for metric-version-2 accuracy/loss comparisons |
+| `src/lossbench/metrics/contract.py` | `same_sample_metric_contract`, fixed-shape metadata validation, metric-version-2 mean/raw loss coherence |
 | `src/lossbench/metrics/loss.py` | `severity_weighted_loss`, `total_policy_loss`, `regret`, `expected_decision_cost` |
 | `src/lossbench/metrics/coverage.py` | `risk_coverage_curve`, `loss_at_fixed_budget` |
 | `src/lossbench/metrics/calibration.py` | `ece`, `reliability_curve`, `brier_score` |

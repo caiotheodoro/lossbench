@@ -27,10 +27,14 @@ def test_rows_stamp_retry_assisted_pass_and_suppress_pass_at_1():
         "total_cost": 0.0,
         "mean_duration_ms": 1.0,
     }
-    row = full_run._row("m", summary, 2.0, {"ece": None}, max_steps=4)
+    row = full_run._row(
+        "m", summary, 2.0, {"ece": None}, max_steps=4, metric_version=2, raw_loss=2.0
+    )
     assert row["pass_at_1"] is None
     assert row["retry_assisted_pass"] == 0.75
-    single = full_run._row("m", summary, 2.0, {"ece": None}, max_steps=1)
+    single = full_run._row(
+        "m", summary, 2.0, {"ece": None}, max_steps=1, metric_version=2, raw_loss=2.0
+    )
     assert single["pass_at_1"] == 0.75
     assert single["retry_assisted_pass"] is None
 

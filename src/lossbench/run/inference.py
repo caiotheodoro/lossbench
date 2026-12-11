@@ -149,6 +149,21 @@ def _paired_intervals(
                     f"metric v2 requires complete same-sample trials for {arm_id}: "
                     f"{len(results)} results for {len(tasks)} tasks x {trials} trials"
                 )
+            expected_trial_order = [
+                task.id for task in tasks for _ in range(trials)
+            ]
+            try:
+                result_trial_order = [result.task_id for result in results]
+            except AttributeError as exc:
+                raise ValueError(
+                    f"metric v2 requires complete same-sample trials for {arm_id}: "
+                    "every result must carry task_id in task-major trial order"
+                ) from exc
+            if result_trial_order != expected_trial_order:
+                raise ValueError(
+                    f"metric v2 requires complete same-sample trials for {arm_id}: "
+                    "result task IDs must exactly match task-major trial order"
+                )
     references = set(reference_arms)
     stub_arms = [a for a in arm_ids if a not in references] if use_stub else []
     strata = [t.domain for t in arms[arm_ids[0]][0]] if arm_ids else []
