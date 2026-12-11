@@ -7,7 +7,10 @@ import pytest
 
 from lossbench.eval.harness import summarize_suite
 from lossbench.generate import generate_suite
-from lossbench.metrics.contract import same_sample_metric_contract
+from lossbench.metrics.contract import (
+    same_sample_metric_contract,
+    validate_metric_contract_metadata,
+)
 from lossbench.metrics.sensitivity import cost_sensitivity_curves
 from lossbench.publish.hf import _results_table, _validate_results_rows
 from lossbench.run.scoring import (
@@ -153,6 +156,16 @@ def test_publication_accepts_and_renders_v2_headline_pair(tmp_path):
 def test_publication_rejects_incoherent_v2_raw_sum_provenance():
     with pytest.raises(ValueError, match="divided by trials"):
         _validate_results_rows(_v2_board(raw_loss=11.0))
+
+
+def test_metric_contract_metadata_is_fixed_shape_and_has_no_divergence_side_channel():
+    validate_metric_contract_metadata(_v2_board())
+    board = _v2_board()
+    board["metric_contract"]["divergence_accuracy_metric"] = "pass_at_1"
+    with pytest.raises(ValueError, match="unexpected fields.*divergence_accuracy_metric"):
+        validate_metric_contract_metadata(board)
+    with pytest.raises(ValueError, match="unexpected fields.*divergence_accuracy_metric"):
+        _validate_results_rows(board)
 
 
 def test_metric_definitions_doc_states_the_same_sample_contract():

@@ -274,6 +274,16 @@ def test_metric_v2_rows_require_explicit_mean_and_raw_provenance(tmp_path):
         leaderboard.load_leaderboard(path)
 
 
+def test_space_rejects_metric_v2_raw_sum_that_does_not_reconstruct_mean(tmp_path):
+    doc = json.loads(_SAMPLE_PATH.read_text(encoding="utf-8"))
+    doc["models"][0]["severity_weighted_loss_raw_sum"] = (
+        doc["models"][0]["severity_weighted_loss_raw_sum"] + 1.0
+    )
+    path = _write(tmp_path / "bad-arithmetic-board.json", doc)
+    with pytest.raises(ValueError, match="divided by trials"):
+        leaderboard.load_leaderboard(path)
+
+
 def test_conflicting_mean_alias_is_rejected(tmp_path):
     path = _write(
         tmp_path / "conflicting-board.json",

@@ -35,10 +35,17 @@ and is not headline, ranking, or cross-run-comparable loss.
 
 ## Enforcement boundary
 
-Metric-version-2 writers must fail closed when any arm lacks the same tasks in
-the same order or has incomplete trial coverage. Leaderboard consumers and the
-publication path are the enforcement seam and must reject rows whose mean-loss
-alias, raw-sum provenance, trial count, or contract metadata disagree.
+Metric-version-2 writers must fail closed before paired comparisons when any
+arm lacks the same tasks in the same order or when its result task-ID sequence
+is not exactly `[task.id for task in tasks for _ in range(k)]`, the task-major
+sequence. An aggregate result count is not sufficient: duplicated, missing,
+skewed, and permuted count-preserving result matrices are incomplete coverage.
+Leaderboard consumers and the publication path cannot reconstruct trial-level
+coverage from aggregate rows; their enforcement seam is narrower and is to
+reject rows whose mean-loss alias, raw-sum provenance, trial count, or contract
+metadata disagree. The fixed `lossbench-same-sample-metrics-v1` metadata shape
+has no optional or extension keys, so a key such as
+`divergence_accuracy_metric` is malformed rather than a side channel.
 `_divergence_note` remains claim-free: it validates supplied leaderboard
 metadata but never scans pass@1 pairs or emits a divergence claim.
 

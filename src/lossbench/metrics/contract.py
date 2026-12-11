@@ -70,11 +70,17 @@ def validate_same_sample_row(row: dict, index: int, trials: int) -> None:
 
 
 def validate_metric_contract_metadata(data: dict) -> None:
-    """Validate top-level metric-version-2 same-sample metadata."""
+    """Validate fixed-shape metric-version-2 same-sample metadata."""
     contract = data.get("metric_contract")
     if not isinstance(contract, dict):
         raise ValueError("metric-version-2 leaderboard is missing metric_contract metadata")
     expected = same_sample_metric_contract()
+    unexpected = sorted(set(contract) - set(expected))
+    if unexpected:
+        raise ValueError(
+            "metric_contract is fixed-shape for lossbench-same-sample-metrics-v1; "
+            f"unexpected fields: {unexpected}"
+        )
     for key, wanted in expected.items():
         if contract.get(key) != wanted:
             raise ValueError(

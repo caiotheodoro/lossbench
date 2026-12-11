@@ -66,8 +66,11 @@ condition is now met, and no live publication is claimed here.
   `severity_weighted_loss_mean_per_trial`; `severity_weighted_loss` is the
   compatibility alias emitted by `scripts/full_run.py`, and
   `severity_weighted_loss_raw_sum` is secondary arithmetic provenance rather
-  than a headline metric. The loader validates the contract metadata and the
-  mean/raw/trial arithmetic. Historical version-1 artifacts keep their frozen
+  than a headline metric. The loader validates the fixed-shape contract metadata
+  (unknown keys are malformed) and the mean/raw/trial arithmetic. It cannot
+  reconstruct trial-level matrix coverage from aggregate rows; that fail-closed
+  gate belongs to the metric-version-2 writer before paired comparisons.
+  Historical version-1 artifacts keep their frozen
   undivided-sum semantics, and the legacy `loss` alias is still read.
 - `mean_token_cost_usd_per_task` is optional token/API spend normalized per
   task under the run's trial configuration, not operational loss or local

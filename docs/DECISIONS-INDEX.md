@@ -71,3 +71,4 @@ are display facts, not renumbering or approval to edit history.
 | 62 | D062 | 2026-12-11 | finance-v2 contamination prefreeze design artifact, draft registration annex, and fail-closed evidence gate | 1913 | no |
 | 63 | D063 | 2026-12-11 | issue #8 identity/spec consistency resolution | 1929 | no |
 | 64 | D064 | 2026-12-11 | same-sample metric contract for metric-version-2 leaderboard surfaces | 1946 | no |
+| 65 | D065 | 2026-12-11 | exact matrix enforcement for the same-sample metric contract | 1963 | no |
