@@ -2,9 +2,8 @@ from pathlib import Path
 
 import yaml
 
-from lossbench.costs.registry import list_cost_profiles
+from lossbench.costs.registry import list_cost_profiles, list_usd_profiles, load_usd_profile
 from lossbench.costs.registry_data import load_registry
-from lossbench.costs.usd import list_usd_profiles, load_usd_profile
 
 USD = Path("src/lossbench/costs/profiles_usd")
 
@@ -34,6 +33,17 @@ def test_usd_values_match_the_registry_entries():
         )
         for band, entry_id in raw["band_sources"].items():
             assert raw["severity_costs"][band] == getattr(reg[entry_id], field), (pid, band)
+
+
+def test_registry_exposes_the_required_usd_api():
+    assert list_usd_profiles() == [
+        "usd_back_office_v1",
+        "usd_back_office_v1_high",
+        "usd_back_office_v1_low",
+    ]
+    profile = load_usd_profile("usd_back_office_v1")
+    assert profile.severity_costs["LOW"] == 6.5
+    assert profile.escalate_cost == 6.5
 
 
 def test_shipped_relative_profiles_are_unchanged():

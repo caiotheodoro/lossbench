@@ -143,6 +143,14 @@ def test_h1_rule_is_d002_and_owner_unknowns_are_blank() -> None:
         "min_erring_tasks_per_arm": H1_MIN_ERRING_TASKS_PER_ARM,
     }
     assert skeleton["h1"]["rule_source"] == "D002"
+    assert skeleton["stakes"] == {
+        "user_statement": (
+            "A payments-operations or reconciliation team deciding whether a model or "
+            "rule should enter the exception queue"
+        ),
+        "usd_profile": "usd_back_office_v1",
+        "status": "intended_prefreeze_input_not_registered",
+    }
     assert skeleton["h2"]["reference_arm"] == "cheap_lookup"
     assert len(skeleton["h2"]["beats_requires_all_three"]) == 3
     for field in (

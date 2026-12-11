@@ -128,6 +128,20 @@ def cost_provenance_summary() -> dict[str, int]:
     return provenance_summary()
 
 
+def list_usd_profiles() -> list[str]:
+    """Sorted ids of the shipped per-band USD profiles."""
+    from lossbench.costs.usd import list_usd_profiles as _list_usd_profiles
+
+    return _list_usd_profiles()
+
+
+def load_usd_profile(profile_id: str) -> CostProfile:
+    """Load one shipped per-band USD profile by id."""
+    from lossbench.costs.usd import load_usd_profile as _load_usd_profile
+
+    return _load_usd_profile(profile_id)
+
+
 def _looks_like_path(value: str) -> bool:
     return "/" in value or "\\" in value or value.lower().endswith((".yaml", ".yml"))
 
