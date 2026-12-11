@@ -13,6 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from lossbench.metrics.contract import (
+    HEADLINE_LOSS_METRIC,
+    RAW_SUM_FIELD,
+    validate_metric_contract_metadata,
+    validate_same_sample_row,
+)
 from lossbench.report.templates import md_table
 from lossbench.run.pricing import TOKEN_COST_SCHEMA, price_source_fields_valid
 
@@ -27,6 +33,7 @@ class LeaderboardRow:
     ece: float | None = None
     escalated: float | None = None
     mean_token_cost_usd_per_task: float | None = None
+    loss_is_mean_per_trial: bool = False
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -49,9 +56,10 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     required) plus the optional pass_k, ece, escalated, and endpoint token-cost
     fields (``mean_token_cost_usd_per_task`` in new artifacts, legacy
     ``total_cost`` in frozen ones); absent optional fields become None. The
-    loss key is ``severity_weighted_loss`` — the one name the run artifacts
-    and ``scripts/full_run.py`` emit — with the
-    legacy ``loss`` alias still accepted. New-schema token costs are rendered
+    loss key is ``severity_weighted_loss_mean_per_trial`` for metric-version-2
+    same-sample artifacts, falling back to the compatibility
+    ``severity_weighted_loss`` key emitted by ``scripts/full_run.py`` and then
+    the legacy ``loss`` alias. New-schema token costs are rendered
     only when the document carries their schema-declared offline rate or
     unmetered-endpoint provenance. Raises ValueError on missing model_id,
     loss, or cost provenance.
@@ -60,14 +68,56 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
         doc = json.load(fh)
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
         raise ValueError("leaderboard JSON must contain a 'models' list")
+    version = doc.get("metric_version", 1)
+    if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2):
+        raise ValueError(f"leaderboard metric_version={version!r} is not supported")
+    if version == 1 and "metric_contract" in doc:
+        raise ValueError("metric-version-1 historical rows must not carry metric_contract")
+    if version == 2 and "metric_contract" not in doc:
+        raise ValueError("metric-version-2 leaderboard is missing metric_contract metadata")
+    metric_v2 = version == 2
+    if metric_v2:
+        trials = doc.get("trials")
+        if not isinstance(trials, int) or isinstance(trials, bool) or trials < 1:
+            raise ValueError(
+                "metric-version-2 leaderboard requires a positive integer trials field"
+            )
+        validate_metric_contract_metadata(doc)
+        floors = doc.get("floors", [])
+        if not isinstance(floors, list):
+            raise ValueError("metric-version-2 leaderboard floors must be a list when present")
+        for floor_index, floor_row in enumerate(floors):
+            if not isinstance(floor_row, dict):
+                raise ValueError("metric-version-2 leaderboard floor rows must be objects")
+            validate_same_sample_row(floor_row, floor_index, trials)
     rows: list[LeaderboardRow] = []
-    for entry in doc["models"]:
+    for entry_index, entry in enumerate(doc["models"]):
         if not isinstance(entry, dict):
             raise ValueError("every leaderboard entry must be an object")
         model_id = entry.get("model_id")
-        loss = entry.get("severity_weighted_loss")
+        explicit_mean = entry.get(HEADLINE_LOSS_METRIC)
+        loss = explicit_mean if explicit_mean is not None else entry.get("severity_weighted_loss")
         if loss is None:
             loss = entry.get("loss")
+        if (
+            explicit_mean is not None
+            and entry.get("severity_weighted_loss") is not None
+            and abs(float(explicit_mean) - float(entry["severity_weighted_loss"])) > 1e-8
+        ):
+            raise ValueError(
+                f"model '{model_id}' severity_weighted_loss conflicts with "
+                f"{HEADLINE_LOSS_METRIC}"
+            )
+        if metric_v2 and explicit_mean is None:
+            raise ValueError(
+                f"missing {HEADLINE_LOSS_METRIC} for metric-version-2 model '{model_id}'"
+            )
+        if metric_v2 and RAW_SUM_FIELD not in entry:
+            raise ValueError(
+                f"missing {RAW_SUM_FIELD} provenance for metric-version-2 model '{model_id}'"
+            )
+        if metric_v2:
+            validate_same_sample_row(entry, entry_index, trials)
         if model_id is None:
             raise ValueError("missing model_id")
         if loss is None:
@@ -125,6 +175,7 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                 mean_token_cost_usd_per_task=_opt_number(
                     token_cost, "mean_token_cost_usd_per_task"
                 ),
+                loss_is_mean_per_trial=metric_v2,
             )
         )
     return sorted(rows, key=lambda row: (row.severity_weighted_loss, row.model_id))
@@ -133,10 +184,16 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
 def render_table(rows: Sequence[LeaderboardRow]) -> str:
     """Render rows as a markdown table; '-' for missing optional fields.
 
-    Columns are Model, Loss, pass^k, ECE, Escalated, Mean token cost/task;
-    loss and other numerics are formatted to 4 decimals, counts to integers.
+    Columns are Model, loss, pass^k, ECE, Escalated, Mean token cost/task;
+    metric-version-2 rows label the loss explicitly as mean loss per trial.
+    Loss and other numerics are formatted to 4 decimals, counts to integers.
     """
-    header = ("Model", "Loss", "pass^k", "ECE", "Escalated", "Mean token cost/task")
+    loss_header = (
+        "Mean loss/trial"
+        if rows and all(row.loss_is_mean_per_trial for row in rows)
+        else "Loss"
+    )
+    header = ("Model", loss_header, "pass^k", "ECE", "Escalated", "Mean token cost/task")
     body = tuple(
         (
             row.model_id,

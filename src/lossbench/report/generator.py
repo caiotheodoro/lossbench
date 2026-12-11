@@ -112,9 +112,15 @@ def _sections(report: dict[str, Any]) -> list[_templates.Section]:
             (str(model_id), _templates.format_number(loss))
             for model_id, loss in report["losses"].items()
         )
-        sections.append(_templates.Section("losses", "Losses", "table", ("Model", "Loss"), rows))
+        mean_per_trial = metadata.get("loss_semantics") == "mean_per_trial"
+        heading = "Losses (mean per trial)" if mean_per_trial else "Losses"
+        loss_header = "Mean loss/trial" if mean_per_trial else "Loss"
+        sections.append(
+            _templates.Section("losses", heading, "table", ("Model", loss_header), rows)
+        )
     sensitivities = report.get("sensitivities")
     if sensitivities:
+        sensitivity_loss_header = "mean loss/trial" if mean_per_trial else "loss"
         for model_id in sorted(sensitivities):
             rows = tuple(
                 (_templates.format_number(point["ratio"]), _templates.format_number(point["loss"]))
@@ -125,7 +131,7 @@ def _sections(report: dict[str, Any]) -> list[_templates.Section]:
                     f"sensitivity-{model_id}",
                     f"Cost Sensitivity: {model_id}",
                     "table",
-                    ("ratio", "loss"),
+                    ("ratio", sensitivity_loss_header),
                     rows,
                 )
             )

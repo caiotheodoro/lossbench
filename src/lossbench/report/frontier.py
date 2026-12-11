@@ -27,6 +27,8 @@ def frontier_report(
     cost_model: str = "reconciliation",
     extra_sections: list[dict] | None = None,
     include_ranking_stability: bool = False,
+    metric_version: int = 1,
+    loss_denominator: float = 1.0,
 ) -> tuple[dict, str]:
     """Build (report_dict, markdown) for the benchmark release.
 
@@ -36,7 +38,12 @@ def frontier_report(
     at least one model.
     """
     curves = (
-        cost_sensitivity_curves(model_error_patterns, severities, cost_ratios)
+        cost_sensitivity_curves(
+            model_error_patterns,
+            severities,
+            cost_ratios,
+            loss_denominator=loss_denominator,
+        )
         if model_error_patterns
         else None
     )
@@ -44,7 +51,12 @@ def frontier_report(
         model_losses=model_losses,
         sensitivities=curves,
         ranking_stability=(
-            ranking_stability(model_error_patterns, severities, cost_ratios)
+            ranking_stability(
+                model_error_patterns,
+                severities,
+                cost_ratios,
+                loss_denominator=loss_denominator,
+            )
             if include_ranking_stability and model_error_patterns
             else None
         ),
@@ -54,6 +66,14 @@ def frontier_report(
             "generated_at": datetime.now(UTC).isoformat(),
             "suite": suite,
             "cost_model": cost_model,
+            **(
+                {
+                    "metric_version": str(metric_version),
+                    "loss_semantics": "mean_per_trial",
+                }
+                if metric_version >= 2
+                else {}
+            ),
         },
         honest_limits=honest_limits or [],
         extra_sections=extra_sections,

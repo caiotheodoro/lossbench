@@ -11,6 +11,7 @@ unchanged.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from math import isfinite
 from typing import Any
 
 from lossbench.costs.registry import load_cost_profile
@@ -55,8 +56,15 @@ def cost_sensitivity_curves(
     severities: Sequence[Severity],
     cost_ratios: Sequence[float] = (1.0, 2.0, 5.0, 10.0, 100.0),
     base_profile: CostProfile | None = None,
+    loss_denominator: float = 1.0,
 ) -> dict[str, list[dict[str, float]]]:
-    """Per model, per ratio: severity-weighted loss over its error pattern."""
+    """Per model, per ratio: severity-weighted loss over its error pattern.
+
+    ``loss_denominator`` normalizes a repeated-trial pattern (metric version 2
+    passes the trial count) without changing legacy sum semantics by default.
+    """
+    if not isfinite(loss_denominator) or loss_denominator <= 0:
+        raise ValueError("loss_denominator must be finite and positive")
     base = base_profile or load_cost_profile("reconciliation")
     n = len(severities)
     curves: dict[str, list[dict[str, float]]] = {}
@@ -72,7 +80,7 @@ def cost_sensitivity_curves(
         for ratio in cost_ratios:
             profile = _scaled_profile(base, ratio)
             sevs = _severities_for(model, n)
-            loss = severity_weighted_loss(errors, sevs, profile)
+            loss = severity_weighted_loss(errors, sevs, profile) / loss_denominator
             per_ratio.append({"ratio": float(ratio), "loss": round(loss, 4)})
         curves[model_id] = per_ratio
     return curves
@@ -83,13 +91,16 @@ def ranking_stability(
     severities: Sequence[Severity],
     cost_ratios: Sequence[float],
     base_profile: CostProfile | None = None,
+    loss_denominator: float = 1.0,
 ) -> dict:
     """Crossovers, flips, and per-ratio loss rankings.
 
     crossover_ratios maps "(modelA,modelB)" (lexicographically ordered) to the
     first ratio at which their loss ranking swaps, or None if never.
     """
-    curves = cost_sensitivity_curves(models, severities, cost_ratios, base_profile)
+    curves = cost_sensitivity_curves(
+        models, severities, cost_ratios, base_profile, loss_denominator
+    )
     model_ids = sorted(curves)
     rankings: dict[float, list[str]] = {}
     for point_idx, ratio in enumerate(cost_ratios):

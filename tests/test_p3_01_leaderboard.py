@@ -163,6 +163,8 @@ def test_sample_fixture_loads():
     assert [row.model_id for row in rows] == ["demo-model-a", "demo-model-b", "demo-model-c"]
     assert rows[2].pass_k is None
     assert rows[2].ece is None
+    assert all(row.loss_is_mean_per_trial for row in rows)
+    assert leaderboard.render_table(rows).startswith("| Model | Mean loss/trial | pass^k")
     assert [row.severity_weighted_loss for row in rows] == sorted(
         row.severity_weighted_loss for row in rows
     )
@@ -209,7 +211,17 @@ def test_full_run_leaderboard_roundtrips_through_loader(tmp_path):
     assert len(emitted) == 1, emitted
     rows = leaderboard.load_leaderboard(emitted[0])
     assert [row.model_id for row in rows]
-    assert leaderboard.render_table(rows).startswith("| Model |")
+    assert all(row.loss_is_mean_per_trial for row in rows)
+    board = json.loads(emitted[0].read_text(encoding="utf-8"))
+    assert board["metric_version"] == 2
+    assert board["metric_contract"]["headline_accuracy_metric"] == "pass_k"
+    assert board["metric_contract"]["headline_loss_metric"] == (
+        "severity_weighted_loss_mean_per_trial"
+    )
+    runconfig = json.loads((emitted[0].parent / "runconfig.json").read_text(encoding="utf-8"))
+    assert runconfig["metric_version"] == 2
+    assert runconfig["metric_contract"] == board["metric_contract"]
+    assert leaderboard.render_table(rows).startswith("| Model | Mean loss/trial |")
 
 
 def test_severity_weighted_loss_key_accepted(tmp_path):
@@ -224,3 +236,56 @@ def test_severity_weighted_loss_key_accepted(tmp_path):
 def test_legacy_loss_alias_still_accepted(tmp_path):
     path = _write(tmp_path / "board.json", {"models": [{"model_id": "m", "loss": 0.3}]})
     assert leaderboard.load_leaderboard(path)[0].severity_weighted_loss == 0.3
+
+
+def test_loader_rejects_unknown_metric_version_or_v1_contract(tmp_path):
+    doc = json.loads(Path("spaces/leaderboard/sample_leaderboard.json").read_text())
+    doc["metric_version"] = 3
+    path = tmp_path / "board.json"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="metric_version.*not supported"):
+        leaderboard.load_leaderboard(path)
+
+    doc["metric_version"] = 1
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="must not carry metric_contract"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_metric_v2_rows_require_explicit_mean_and_raw_provenance(tmp_path):
+    path = _write(
+        tmp_path / "bad-board.json",
+        {
+            "metric_version": 2,
+            "trials": 2,
+            "metric_contract": {
+                "schema": "lossbench-same-sample-metrics-v1",
+                "trial_set": "all_scored_trials",
+                "headline_accuracy_metric": "pass_k",
+                "headline_loss_metric": "severity_weighted_loss_mean_per_trial",
+                "pass_at_1_use": "secondary_descriptive_only_never_divergence_claim",
+                "raw_sum_field": "severity_weighted_loss_raw_sum",
+                "raw_sum_use": "secondary_provenance_only_not_headline_not_cross_run_comparable",
+            },
+            "models": [{"model_id": "m", "severity_weighted_loss": 0.7}],
+        },
+    )
+    with pytest.raises(ValueError, match="severity_weighted_loss_mean_per_trial"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_conflicting_mean_alias_is_rejected(tmp_path):
+    path = _write(
+        tmp_path / "conflicting-board.json",
+        {
+            "models": [
+                {
+                    "model_id": "m",
+                    "severity_weighted_loss": 0.7,
+                    "severity_weighted_loss_mean_per_trial": 0.8,
+                }
+            ]
+        },
+    )
+    with pytest.raises(ValueError, match="conflicts"):
+        leaderboard.load_leaderboard(path)

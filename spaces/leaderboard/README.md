@@ -1,8 +1,9 @@
 # LossBench Leaderboard — Hugging Face Space (P3.1)
 
 Gradio Space that renders the LossBench leaderboard from a **static JSON**
-artifact — no live database, fully deterministic. It shows per-model
-severity-weighted loss, pass^k, ECE, escalation counts and mean endpoint token
+artifact — no live database, fully deterministic. For metric-version-2 inputs it
+shows the same-sample headline pair: mean severity-weighted loss per trial and
+pass^k reliability. It also shows ECE, escalation counts and mean endpoint token
 cost per task (never severity-weighted operational loss), plus
 the cost-sensitivity crossover summary and honest limits from the frontier
 report.
@@ -32,10 +33,25 @@ condition is now met, and no live publication is claimed here.
 
 ```json
 {
+  "metric_version": 2,
+  "trials": 2,
+  "metric_contract": {
+    "schema": "lossbench-same-sample-metrics-v1",
+    "trial_set": "all_scored_trials",
+    "headline_accuracy_metric": "pass_k",
+    "headline_loss_metric": "severity_weighted_loss_mean_per_trial",
+    "pass_at_1_use": "secondary_descriptive_only_never_divergence_claim",
+    "raw_sum_field": "severity_weighted_loss_raw_sum",
+    "raw_sum_use": "secondary_provenance_only_not_headline_not_cross_run_comparable"
+  },
   "models": [
-    {"model_id": "demo-model-a", "severity_weighted_loss": 0.42, "pass_k": 0.87,
-     "ece": 0.031, "escalated": 14},
-    {"model_id": "demo-model-b", "severity_weighted_loss": 1.6, "escalated": 21}
+    {"model_id": "demo-model-a", "severity_weighted_loss": 0.42,
+     "severity_weighted_loss_mean_per_trial": 0.42,
+     "severity_weighted_loss_raw_sum": 0.84,
+     "pass_k": 0.87, "ece": 0.031, "escalated": 14},
+    {"model_id": "demo-model-b", "severity_weighted_loss": 1.6,
+     "severity_weighted_loss_mean_per_trial": 1.6,
+     "severity_weighted_loss_raw_sum": 3.2, "escalated": 21}
   ],
   "sensitivities": {
     "demo-model-a": [{"ratio": 1.0, "loss": 0.42}, {"ratio": 10.0, "loss": 4.02}]
@@ -45,9 +61,14 @@ condition is now met, and no live publication is claimed here.
 }
 ```
 
-- `models` is required; `model_id` and `severity_weighted_loss` (the key the run
-  artifacts and `scripts/full_run.py` emit; the legacy `loss` alias is still
-  read) are required per entry, the rest are optional (absent -> `-` in the table).
+- `models` is required; `model_id` and a loss key are required per entry. For
+  metric-version-2 inputs the explicit headline key is
+  `severity_weighted_loss_mean_per_trial`; `severity_weighted_loss` is the
+  compatibility alias emitted by `scripts/full_run.py`, and
+  `severity_weighted_loss_raw_sum` is secondary arithmetic provenance rather
+  than a headline metric. The loader validates the contract metadata and the
+  mean/raw/trial arithmetic. Historical version-1 artifacts keep their frozen
+  undivided-sum semantics, and the legacy `loss` alias is still read.
 - `mean_token_cost_usd_per_task` is optional token/API spend normalized per
   task under the run's trial configuration, not operational loss or local
   compute cost; when absent the table renders `-`. Real artifacts carry its

@@ -327,7 +327,9 @@ print(outcome.total_before, outcome.total_after, len(outcome.per_case_diff))
 
 Each `scripts/full_run.py` invocation writes a self-contained evidence tree to
 `artifacts/<run_id>/` (`run_id` = date + runner + seed + max_steps): its own
-`leaderboard.json` (models plus a `floors` block), `intervals.json` (paired
+`leaderboard.json` (models plus a `floors` block; metric version two rows carry
+mean-loss-per-trial plus clearly separated raw-sum provenance under the
+same-sample contract in `metrics/definitions.md`), `intervals.json` (paired
 task-bootstrap intervals for every pair of arms under every cost profile;
 Holm-adjusted within two families fixed by arm role, with the resample count
 scaled to the family so the `separated` flag stays reachable at any roster
@@ -382,6 +384,7 @@ is not measured is listed in `docs/CLAIMS.md`.
 | `docs/ARCHITECTURE.md` | System diagrams (Mermaid), data flows, module map, contracts, deployment modes |
 | `docs/CLAIMS.md` | Every claim, its status (measured / control only / unmeasured) and where the evidence is |
 | `docs/IMPLEMENTATION.md` | Staged build plan P0->P3, status log, contract amendments |
+| `metrics/definitions.md` | Same-sample metric contract: `pass^k` reliability paired only with mean severity-weighted loss per trial |
 | `docs/AUTHORING.md` | Exact third-party domain, runner, and custom cost-YAML authoring contract |
 | `docs/PLAN-STATUS.md` | Honest delivery status: delivered, partial, open, or tested-not-met, with triggers |
 | `docs/DECISIONS-INDEX.md` | Generated index of the dated decision log |

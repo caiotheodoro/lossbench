@@ -8,6 +8,22 @@ from lossbench.metrics.loss import severity_weighted_loss
 from lossbench.run.common import METRIC_VERSION
 
 
+def _severity_weighted_loss_with_raw(
+    tasks,
+    results,
+    trials: int,
+    profile_id: str = "reconciliation",
+    metric_version: int = METRIC_VERSION,
+):
+    """Return (headline loss, undivided raw-sum provenance) for one arm."""
+    profile = load_cost_profile(profile_id)
+    errors = [not r.success for r in results]
+    severities = [t.severity for t in tasks for _ in range(trials)]
+    raw_loss = severity_weighted_loss(errors, severities, profile)
+    headline = raw_loss if metric_version == 1 else raw_loss / trials
+    return headline, raw_loss
+
+
 def _severity_weighted_loss(
     tasks,
     results,
@@ -15,11 +31,9 @@ def _severity_weighted_loss(
     profile_id: str = "reconciliation",
     metric_version: int = METRIC_VERSION,
 ):
-    profile = load_cost_profile(profile_id)
-    errors = [not r.success for r in results]
-    severities = [t.severity for t in tasks for _ in range(trials)]
-    loss = severity_weighted_loss(errors, severities, profile)
-    return loss if metric_version == 1 else loss / trials
+    return _severity_weighted_loss_with_raw(
+        tasks, results, trials, profile_id, metric_version
+    )[0]
 
 def _per_task(
     tasks, results, trials: int, profile_id: str, metric_version: int = METRIC_VERSION
@@ -61,10 +75,18 @@ def _calibration(results) -> dict:
     measured = ece(cast(list[float], confs), [r.success for r in results])
     return {**measured, "n": len(results), "n_stated_confidence": n_stated}
 
-def _row(arm_id: str, summary: dict, loss: float, calibration: dict, max_steps: int) -> dict:
+def _row(
+    arm_id: str,
+    summary: dict,
+    loss: float,
+    calibration: dict,
+    max_steps: int,
+    metric_version: int = METRIC_VERSION,
+    raw_loss: float | None = None,
+) -> dict:
     """One leaderboard row. pass@1 exists only for a single-shot run."""
     single_shot = max_steps == 1
-    return {
+    row = {
         "model_id": arm_id,
         "pass_at_1": summary["pass_at_1"] if single_shot else None,
         "retry_assisted_pass": None if single_shot else summary["pass_at_1"],
@@ -79,6 +101,12 @@ def _row(arm_id: str, summary: dict, loss: float, calibration: dict, max_steps: 
         "total_cost": summary["total_cost"],
         "mean_duration_ms": summary["mean_duration_ms"],
     }
+    if metric_version >= 2:
+        if raw_loss is None:
+            raise ValueError("metric-version-2 rows require raw-loss provenance")
+        row["severity_weighted_loss_mean_per_trial"] = round(loss, 4)
+        row["severity_weighted_loss_raw_sum"] = round(raw_loss, 4)
+    return row
 
 def _kind(a: str, b: str, reference_arms: set[str]) -> str:
     n_ref = (a in reference_arms) + (b in reference_arms)

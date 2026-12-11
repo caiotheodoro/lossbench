@@ -1,0 +1,48 @@
+# Metric definitions: same-sample comparison contract
+
+This file is the shared metric contract for LossBench run artifacts, model
+cards, leaderboard consumers, and publication renderers. It defines comparison
+semantics only; it is not a measurement and does not re-score any frozen
+artifact.
+
+## Contract `lossbench-same-sample-metrics-v1`
+
+For a run with `k` scored trials per task, the scored trial set is the complete
+task-by-trial matrix that the run configuration declares. Any accuracy-vs-loss
+comparison must use metrics defined over that same trial set.
+
+The headline pair is:
+
+1. **`pass_k` reliability**: the fraction of tasks whose `k` scored trials all
+   succeed. A failure on any trial moves this metric for that task.
+2. **`severity_weighted_loss_mean_per_trial`**: severity-weighted loss summed
+   over the same complete task-by-trial matrix, divided by `k`. A failure on
+   any trial moves this metric by that trial's severity-cost contribution.
+   Dividing by `k` keeps the unit mean loss per trial rather than making the
+   headline number grow mechanically when a run uses more trials. That mean is
+   the loss unit for comparisons across runs with different `k`; the raw sum is
+   not cross-run comparable.
+
+`pass_at_1` remains reportable as secondary descriptive evidence about the
+first trial. It is never the accuracy side of a divergence claim or any other
+accuracy-vs-loss comparison when loss uses more than the first trial.
+
+`severity_weighted_loss` in a metric-version-2 leaderboard row is a
+compatibility alias for `severity_weighted_loss_mean_per_trial`.
+`severity_weighted_loss_raw_sum` is required in metric-version-2 rows as
+secondary provenance only: it is the undivided sum over the same matrix, useful for auditing arithmetic,
+and is not headline, ranking, or cross-run-comparable loss.
+
+## Enforcement boundary
+
+Metric-version-2 writers must fail closed when any arm lacks the same tasks in
+the same order or has incomplete trial coverage. Leaderboard consumers and the
+publication path are the enforcement seam and must reject rows whose mean-loss
+alias, raw-sum provenance, trial count, or contract metadata disagree.
+`_divergence_note` remains claim-free: it validates supplied leaderboard
+metadata but never scans pass@1 pairs or emits a divergence claim.
+
+Metric-version-1 artifacts are immutable historical evidence. Their loss field
+meant the undivided sum when written. They may be replayed with version-1
+semantics, but they must not be relabelled or reinterpreted as version-2
+measurements.
