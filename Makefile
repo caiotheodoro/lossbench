@@ -50,6 +50,8 @@ artifact-check:
 	uv run python scripts/operational_loss_replay.py --check; \
 	uv run python scripts/contamination_input_only_audit.py --check; \
 	uv run python scripts/contamination_minhash_audit.py --check; \
+	uv run python experiments/finance_v2/contamination_prefreeze_design.py --check; \
+	uv run python experiments/finance_v2/contamination_prefreeze_gate.py --expect-fail-closed --report "$$a/finance_v2_prefreeze_gate.json"; \
 	uv run python scripts/cost_risk_replay.py --check; \
 	uv run python scripts/dataset_composition.py --check; \
 	uv run python -m experiments.prompt_ladder_delta.run --check
