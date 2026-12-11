@@ -44,6 +44,12 @@ from lossbench.metrics.dataset_composition import (
     render_card_composition_table,
 )
 from lossbench.run.pricing import TOKEN_COST_SCHEMA, price_source_fields_valid
+from lossbench.run.regimes import (
+    LEGACY_HARNESS_ID,
+    REGIME_STAMP_KEYS,
+    RUN_REGIME_SCHEMA,
+    oracle_free_run_metadata,
+)
 from lossbench.schema import Severity
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -98,6 +104,67 @@ def _suite(seed: int, per_domain: int):
     return tasks
 
 
+_REGIME_IDENTITY_KEYS = tuple(key for key in REGIME_STAMP_KEYS if key != "max_steps")
+
+
+def _legacy_understamped_regime(data: dict) -> bool:
+    """Whether the board is a pre-regime immutable max_steps=1 artifact."""
+
+    return not any(key in data for key in _REGIME_IDENTITY_KEYS)
+
+
+def _validate_regime_stamps(data: dict) -> None:
+    """Reject an absent partial stamp or a non-clean stamped regime.
+
+    A completely absent stamp is the immutable legacy case. It may be rendered
+    only with the explicit under-stamped caveat; it is never silently relabelled.
+    A stamped document must match the oracle-free single-shot metadata exactly
+    to be publishable as a current clean measurement.
+    """
+
+    present = [key for key in _REGIME_IDENTITY_KEYS if key in data]
+    if not present:
+        if data.get("metric_mode", "single_shot") != "single_shot":
+            raise ValueError(
+                "under-stamped leaderboard metric_mode does not match its "
+                "one-call legacy shape"
+            )
+        return
+    missing = sorted(set(REGIME_STAMP_KEYS) - set(data))
+    if missing:
+        raise ValueError(
+            "leaderboard has partial regime provenance; missing "
+            + ", ".join(missing)
+        )
+    if data["regime_schema"] != RUN_REGIME_SCHEMA:
+        raise ValueError(
+            f"leaderboard regime_schema={data['regime_schema']!r} is not "
+            f"{RUN_REGIME_SCHEMA}"
+        )
+    if data["harness_id"] == LEGACY_HARNESS_ID:
+        raise ValueError(
+            "explicit legacy frozen-harness evidence is not publishable as a "
+            "current single-shot measurement"
+        )
+    expected = oracle_free_run_metadata(1)
+    mismatched = [
+        f"{key}: {data.get(key)!r} != {expected[key]!r}"
+        for key in REGIME_STAMP_KEYS
+        if key not in data
+        or type(data[key]) is not type(expected[key])
+        or data[key] != expected[key]
+    ]
+    if mismatched:
+        raise ValueError(
+            "leaderboard regime provenance does not describe the oracle-free "
+            "clean single-shot regime: " + "; ".join(mismatched)
+        )
+    if data.get("metric_mode") not in (None, "single_shot"):
+        raise ValueError(
+            "leaderboard metric_mode does not match the stamped single_shot regime"
+        )
+
+
 def _require_single_shot(data: dict) -> None:
     """Refuse to publish a leaderboard whose retry setting is unknown or > 1.
 
@@ -117,6 +184,7 @@ def _require_single_shot(data: dict) -> None:
             f"leaderboard.json has invalid max_steps={data['max_steps']!r}; only the "
             "integer 1 is publishable as single-shot. retry-assisted runs have no pass@1."
         )
+    _validate_regime_stamps(data)
 
 
 def _is_int(value, *, minimum: int = 0) -> bool:
@@ -323,6 +391,40 @@ def _validate_metric_version_contract(data: dict) -> None:
     validate_metric_contract_metadata(data)
 
 
+def _validate_row_regime(
+    data: dict, row: dict, index: int, row_kind: str = "model"
+) -> None:
+    """Require row provenance to match the leaderboard's stamped regime."""
+
+    stamped_doc = not _legacy_understamped_regime(data)
+    present = [key for key in REGIME_STAMP_KEYS if key in row]
+    if not stamped_doc:
+        if present:
+            raise ValueError(
+                f"leaderboard {row_kind} row {index} carries regime provenance that "
+                "the under-stamped document does not"
+            )
+        return
+    if len(present) != len(REGIME_STAMP_KEYS):
+        missing = sorted(set(REGIME_STAMP_KEYS) - set(present))
+        raise ValueError(
+            f"leaderboard {row_kind} row {index} has incomplete regime provenance; "
+            f"missing {', '.join(missing)}"
+        )
+    mismatched = [
+        key
+        for key in REGIME_STAMP_KEYS
+        if key not in row
+        or type(row[key]) is not type(data.get(key))
+        or row[key] != data.get(key)
+    ]
+    if mismatched:
+        raise ValueError(
+            f"leaderboard {row_kind} row {index} regime fields do not match the "
+            f"document: {', '.join(mismatched)}"
+        )
+
+
 def _validate_results_rows(data: dict) -> None:
     """Fail explicitly when a real-results table cannot be rendered exactly.
 
@@ -352,6 +454,7 @@ def _validate_results_rows(data: dict) -> None:
             )
         if not isinstance(row["model_id"], str) or not row["model_id"]:
             raise ValueError(f"leaderboard model row {index} has an invalid model_id")
+        _validate_row_regime(data, row, index)
         _validate_nonnegative(row, index, "severity_weighted_loss")
         if data.get("metric_version", 1) >= 2:
             validate_same_sample_row(row, index, data["trials"])
@@ -431,6 +534,15 @@ def _validate_results_rows(data: dict) -> None:
                 _validate_nonnegative(row, index, "mean_token_cost_usd_per_task")
         _validate_nonnegative(row, index, "mean_duration_ms")
         _validate_joint_metric_coherence(data, row, index)
+
+    floors = data.get("floors", [])
+    if floors is not None:
+        if not isinstance(floors, list):
+            raise ValueError("leaderboard floors must be a list when present")
+        for floor_index, floor_row in enumerate(floors):
+            if not isinstance(floor_row, dict):
+                raise ValueError("leaderboard floor rows must be objects")
+            _validate_row_regime(data, floor_row, floor_index, row_kind="floor")
 
         flag_present = "false_success_applicable" in row
         rate_present = "false_success_rate" in row
@@ -612,7 +724,7 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
     for key in (
         "run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model",
-        "metric_version", "metric_contract",
+        "metric_version", "metric_contract", *REGIME_STAMP_KEYS,
     ):
         expected = leaderboard.parent.name if key == "run_id" else board.get(key, missing_token)
         actual = runconfig.get(key, missing_token)
@@ -654,6 +766,21 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         mismatches.append("report.md generated_at does not match leaderboard.json")
     if not cost_model or cost_model.group(1) != board["cost_model"]:
         mismatches.append("report.md cost_model does not match leaderboard.json")
+    regime_keys_to_check = () if _legacy_understamped_regime(board) else REGIME_STAMP_KEYS
+    for key in regime_keys_to_check:
+        expected = board.get(key, missing_token)
+        found = re.search(rf"(?m)^- {re.escape(key)}:\s*(\S+)\s*$", report_text)
+        if expected is missing_token:
+            if found:
+                mismatches.append(f"report.md carries unexpected regime field {key}")
+            continue
+        expected_text = str(expected)
+        if found is None:
+            mismatches.append(f"report.md does not record regime field {key}")
+        elif found.group(1) != expected_text:
+            mismatches.append(
+                f"report.md {key} is {found.group(1)!r}, expected {expected_text!r}"
+            )
     if mismatches:
         raise ValueError(
             "result provenance does not match leaderboard.json: " + "; ".join(mismatches)
@@ -749,9 +876,15 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
     )
     shape = ""
     if data.get("n_tasks"):
+        regime_text = (
+            "legacy under-stamped one-step evidence (no corrective retry was "
+            "executed; predates the regime-stamp contract)"
+            if _legacy_understamped_regime(data)
+            else "single-shot (1 step, no corrective retry)"
+        )
         shape = (
             f" {data['n_tasks']} tasks x {data.get('trials', 1)} trials, "
-            f"single-shot ({data['max_steps']} step, no corrective retry)"
+            + regime_text
             + (f", via {data['endpoint']}" if data.get("endpoint") else "")
             + "."
         )
@@ -784,6 +917,16 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             else "- **Loss unit:** this metric-version-1 artifact reports the "
             "historical undivided loss sum; it is frozen provenance, not a "
             "metric-version-2 mean-per-trial measurement.\n"
+        )
+        + (
+            "- **Legacy regime provenance:** this immutable artifact predates "
+            "the regime-stamp contract. It is rendered as under-stamped "
+            "one-step frozen-harness evidence, not as a newly stamped "
+            "measurement.\n"
+            if _legacy_understamped_regime(data)
+            else "- **Evaluation regime:** oracle-free single-shot "
+            "(`lossbench.eval.oracle-free.v1`); the verifier scores but sends "
+            "no model-visible feedback.\n"
         )
         + "- Token cost is deliberately omitted from this card. Where a run "
         "leaderboard emits it, `mean_token_cost_usd_per_task` is endpoint API "
@@ -922,7 +1065,13 @@ def _coverage_note(data: dict | None, eval_task_count: int) -> str:
     run_description = (
         f"`n_tasks={n}` ({per_domain}/domain), seed "
         f"{seed if seed is not None else 'not recorded'}, trials {data.get('trials', 1)}, "
-        f"`max_steps={data['max_steps']}`, `partial: {_partial_label(data)}`"
+        f"`max_steps={data['max_steps']}`, "
+        + (
+            "`regime: legacy under-stamped`, "
+            if _legacy_understamped_regime(data)
+            else "`regime: oracle-free single_shot`, "
+        )
+        + f"`partial: {_partial_label(data)}`"
     )
     if seed != EVAL_SEED:
         seed_text = (

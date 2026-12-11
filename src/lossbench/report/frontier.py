@@ -29,6 +29,7 @@ def frontier_report(
     include_ranking_stability: bool = False,
     metric_version: int = 1,
     loss_denominator: float = 1.0,
+    regime_metadata: dict | None = None,
 ) -> tuple[dict, str]:
     """Build (report_dict, markdown) for the benchmark release.
 
@@ -74,6 +75,7 @@ def frontier_report(
                 if metric_version >= 2
                 else {}
             ),
+            **(regime_metadata or {}),
         },
         honest_limits=honest_limits or [],
         extra_sections=extra_sections,

@@ -121,9 +121,18 @@ def test_render_table_shape():
     ]
     out = leaderboard.render_table(rows)
     lines = out.splitlines()
-    assert lines[0] == "| Model | Loss | pass^k | ECE | Escalated | Mean token cost/task |"
-    assert "| model-a | 0.4219 | 0.8700 | 0.0312 | 14 | 92.5000 |" in lines
-    assert "| model-b | 1.6000 | - | - | - | - |" in lines
+    assert lines[0] == (
+        "| Model | Loss | pass^k | ECE | Escalated | Regime | pass@1 status | "
+        "Mean token cost/task |"
+    )
+    assert (
+        "| model-a | 0.4219 | 0.8700 | 0.0312 | 14 | legacy under-stamped | "
+        "not a newly stamped measurement | 92.5000 |" in lines
+    )
+    assert (
+        "| model-b | 1.6000 | - | - | - | legacy under-stamped | "
+        "not a newly stamped measurement | - |" in lines
+    )
 
 
 def test_token_cost_schema_is_accepted_and_ambiguous_duplicates_raise(tmp_path):
@@ -487,4 +496,59 @@ def test_conflicting_mean_alias_is_rejected(tmp_path):
         },
     )
     with pytest.raises(ValueError, match="conflicts"):
+        leaderboard.load_leaderboard(path)
+
+
+def test_oracle_free_regime_labels_and_rejection(tmp_path):
+    from lossbench.run.regimes import legacy_frozen_run_metadata, oracle_free_run_metadata
+
+    regime = oracle_free_run_metadata(1)
+    row = {"model_id": "m", "severity_weighted_loss": 0.5, **regime}
+    doc = {"max_steps": 1, "models": [row], **regime}
+    path = _write(tmp_path / "stamped-board.json", doc)
+    loaded = leaderboard.load_leaderboard(path)[0]
+    assert loaded.regime_label == "oracle-free single-shot"
+    assert loaded.pass1_label == "pass@1/headline eligible"
+    assert "oracle-free single-shot" in leaderboard.render_table([loaded])
+
+    bad_row = json.loads(json.dumps(doc))
+    bad_row["models"][0].pop("oracle_feedback")
+    path = _write(tmp_path / "bad-row.json", bad_row)
+    with pytest.raises(ValueError, match="incomplete regime provenance"):
+        leaderboard.load_leaderboard(path)
+
+    for index, mutation in enumerate(
+        (
+            lambda d: d.update({"max_steps": True}),
+            lambda d: d.update({"max_steps": 1.0}),
+            lambda d: d.update({"task_regime": "schema_recovery"}),
+            lambda d: d.update({"oracle_feedback": True}),
+            lambda d: d.update({"metric_mode": "retry_assisted"}),
+            lambda d: d.update(legacy_frozen_run_metadata(1)),
+        )
+    ):
+        bad = json.loads(json.dumps(doc))
+        mutation(bad)
+        path = _write(tmp_path / f"bad-regime-{index}.json", bad)
+        with pytest.raises(ValueError, match="regime|max_steps"):
+            leaderboard.load_leaderboard(path)
+
+    consistent_recovery = json.loads(json.dumps(doc))
+    recovery = oracle_free_run_metadata(2)
+    consistent_recovery.update(recovery)
+    consistent_recovery["models"][0].update(recovery)
+    path = _write(tmp_path / "schema-recovery-board.json", consistent_recovery)
+    with pytest.raises(ValueError, match="exact oracle-free single-shot"):
+        leaderboard.load_leaderboard(path)
+
+    orphan_row = {"max_steps": 1, "models": [{**row, "harness_id": regime["harness_id"]}]}
+    orphan_row["models"][0].pop("regime_schema")
+    path = _write(tmp_path / "orphan-row-stamp.json", orphan_row)
+    with pytest.raises(ValueError, match="under-stamped document"):
+        leaderboard.load_leaderboard(path)
+
+    partial = json.loads(json.dumps(doc))
+    partial.pop("harness_version")
+    path = _write(tmp_path / "partial-regime.json", partial)
+    with pytest.raises(ValueError, match="partial regime provenance"):
         leaderboard.load_leaderboard(path)

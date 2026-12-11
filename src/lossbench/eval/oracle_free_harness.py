@@ -27,6 +27,7 @@ from lossbench.cache.store import ResponseCache
 from lossbench.eval.harness import (
     TrialResult,
     domain_verifier,
+    is_answer,
     is_blank_completion,
     parse_outcome,
 )
@@ -60,7 +61,15 @@ _FORBIDDEN_FEEDBACK_MARKERS = (
     "answer key",
     "correct outcome",
     "expected outcome",
+    "correct answer",
+    "correctness",
+    "expected answer",
     "did not pass",
+    "failed verification",
+    "pass/fail",
+    "pass or fail",
+    "wrong answer",
+    "incorrect answer",
     "answer was wrong",
     "answer was incorrect",
 )
@@ -288,8 +297,16 @@ class OracleFreeEvalHarness:
             params = {
                 "task_id": task.id,
                 "step": step,
+                "regime_schema": "lossbench-run-regime-v1",
                 "harness_id": HARNESS_ID,
                 "harness_revision": HARNESS_REVISION,
+                "harness_version": HARNESS_VERSION,
+                "max_steps": self.max_steps,
+                "task_regime": self.regime,
+                "feedback_scope": "published_output_contract_only",
+                "oracle_feedback": False,
+                "pass1_eligible": self.regime == REGIME_SINGLE_SHOT,
+                "headline_eligible": self.regime == REGIME_SINGLE_SHOT,
             }
             try:
                 result = self._decide(task, prompt, prompt_hash, params, seed, input_hash)
@@ -324,9 +341,13 @@ class OracleFreeEvalHarness:
                     required_fields=self._required_fields,
                 )
 
+            answered = is_answer(parsed)
             if violation is not None:
                 matched = False
-                can_retry = step + 1 < self.max_steps
+                # Blank/null content is a provider no-answer failure (D008), not
+                # a repairable answer shape. It ends this trial without feedback
+                # even when the configured episode has recovery steps left.
+                can_retry = step + 1 < self.max_steps and not blank
                 if can_retry:
                     feedback_codes.append(violation.code)
                 events.append(
@@ -339,10 +360,13 @@ class OracleFreeEvalHarness:
                         step,
                         outcome,
                         matched=False,
-                        is_final=not can_retry,
+                        is_final=blank or not can_retry,
                         violation=violation,
                     )
                 )
+                if blank:
+                    errored = True
+                    break
                 if not can_retry:
                     break
                 prompt = feedback_prompt(task, violation)
@@ -453,6 +477,17 @@ class OracleFreeEvalHarness:
         enriched["confidence_source"] = "model" if confidence is not None else "fallback"
         enriched["harness_feedback_code"] = None if violation is None else violation.code
         enriched["harness_feedback_field"] = None if violation is None else violation.field
+        enriched["regime_schema"] = "lossbench-run-regime-v1"
+        enriched["harness_id"] = HARNESS_ID
+        enriched["harness_revision"] = HARNESS_REVISION
+        enriched["harness_version"] = HARNESS_VERSION
+        enriched["max_steps"] = self.max_steps
+        enriched["task_regime"] = self.regime
+        enriched["feedback_scope"] = "published_output_contract_only"
+        enriched["oracle_feedback"] = False
+        enriched["pass1_eligible"] = self.regime == REGIME_SINGLE_SHOT
+        enriched["headline_eligible"] = self.regime == REGIME_SINGLE_SHOT
+        enriched["measurement_status"] = "current"
         if is_final:
             enriched["error"] = not matched
         return DecisionEvent(

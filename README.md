@@ -349,11 +349,18 @@ the same suite: `modal_constant` and `blind_enumerator` (never read the input:
 the chance floor) and `rule_oracle` (applies the published domain rules to the
 prompt: the ceiling). A model number is only meaningful between them.
 
-The scored configuration is **single-shot** (`--max-steps 1`, the default).
-Corrective retries tell the arm its last answer failed the verifier; an arm
-that never reads the input passes about one quarter of the seed-7 suite in one
-step and more than four fifths in eight (`tests/test_benchmark_validity.py`).
-A run with more than one step is labelled retry-assisted and reports no pass-at-one result.
+The scored configuration is **oracle-free single-shot** (`--max-steps 1`, the
+default): the verifier scores after the call and never feeds its verdict back.
+The frozen legacy corrective harness did tell the arm its last answer failed
+the verifier; an arm that never reads the input passes about one quarter of the
+seed-7 suite in one step and more than four fifths in eight under that legacy
+mode (`tests/test_benchmark_validity.py`). That mode is explicit legacy replay
+or byte-reproduction machinery only, and its corrective multi-step evidence is
+oracle-contaminated retry-assisted non-evidence for pass-at-one. A new multi-step
+oracle-free run is schema recovery only: feedback may name published output
+contract failures, a contract-valid semantic miss stops after one call, and
+the artifact reports no pass-at-one result. Regime, harness, feedback-scope and
+eligibility stamps are defined in `metrics/definitions.md`.
 
 Quantitative prose digit literals in this README are either generated with the
 results table, bound to exact JSON pointers in `docs/readme-number-bindings.json`,

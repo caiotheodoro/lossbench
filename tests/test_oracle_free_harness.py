@@ -1,9 +1,12 @@
 """Oracle-free harness v1: recovery can report only contract failures."""
 
+import ast
+import inspect
 import json
 
 import pytest
 
+import lossbench.eval.oracle_free_harness as oracle_free
 from lossbench.eval.harness import summarize_suite
 from lossbench.eval.oracle_free_harness import (
     HARNESS_ID,
@@ -77,8 +80,14 @@ def test_schema_recovery_feedback_never_mentions_verifier_or_answer_key() -> Non
         "gold",
         "answer key",
         "correct outcome",
+        "correctness",
         "expected outcome",
         "did not pass",
+        "failed verification",
+        "pass/fail",
+        "pass or fail",
+        "wrong answer",
+        "incorrect answer",
         "answer was wrong",
         "answer was incorrect",
     ):
@@ -210,3 +219,84 @@ def test_domain_without_a_declared_contract_fails_before_model_call() -> None:
     with pytest.raises(ValueError, match="no output contract"):
         OracleFreeEvalHarness(runner).run_task(task)
     assert runner.calls == 0
+
+
+def test_contract_feedback_construction_never_reads_gold_or_verifier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Static shape plus dynamic ordering: scoring stays after a valid reply."""
+
+    for fn in (validate_output_contract, feedback_prompt):
+        tree = ast.parse(inspect.getsource(fn))
+        assert not any(
+            isinstance(node, ast.Attribute) and node.attr == "gold"
+            for node in ast.walk(tree)
+        )
+        assert not any(
+            isinstance(node, ast.Name) and node.id == "domain_verifier"
+            for node in ast.walk(tree)
+        )
+
+    task = _task()
+    verifier_calls: list[Task] = []
+    real_verifier = oracle_free.domain_verifier
+
+    def watched_verifier(task_arg: Task, outcome: dict) -> bool:
+        verifier_calls.append(task_arg)
+        return real_verifier(task_arg, outcome)
+
+    monkeypatch.setattr(oracle_free, "domain_verifier", watched_verifier)
+
+    class NoEarlyVerifierRunner:
+        name = "no-early-verifier"
+
+        def __init__(self) -> None:
+            self.prompts: list[str] = []
+
+        def decide(self, prompt: str, **params) -> RunnerResult:
+            self.prompts.append(prompt)
+            assert verifier_calls == []
+            text = (
+                "not JSON"
+                if len(self.prompts) == 1
+                else _gold(task)
+            )
+            return RunnerResult(
+                text=text,
+                model_id=self.name,
+                latency_ms=0.0,
+                token_usage={},
+                cost=0.0,
+            )
+
+    runner = NoEarlyVerifierRunner()
+    result = OracleFreeEvalHarness(runner, max_steps=2).run_task(task)
+
+    assert result.success
+    assert len(runner.prompts) == 2
+    assert verifier_calls == [task]
+
+
+def test_oracle_free_event_and_result_provenance_is_exact() -> None:
+    task = _task()
+    runner = ScriptedRunner([_gold(task)])
+    result = OracleFreeEvalHarness(runner, max_steps=1).run_task(task, seed=2)
+
+    assert result.max_steps == 1
+    assert result.regime == REGIME_SINGLE_SHOT
+    assert result.steps_executed == 1
+    outcome = result.events[0].observed_outcome
+    assert outcome is not None
+    assert outcome["regime_schema"] == "lossbench-run-regime-v1"
+    assert outcome["harness_id"] == HARNESS_ID
+    assert outcome["harness_revision"] == HARNESS_REVISION
+    assert outcome["harness_version"] == HARNESS_VERSION
+    assert outcome["max_steps"] == 1
+    assert outcome["task_regime"] == REGIME_SINGLE_SHOT
+    assert outcome["feedback_scope"] == "published_output_contract_only"
+    assert outcome["oracle_feedback"] is False
+    assert outcome["pass1_eligible"] is True
+    assert outcome["headline_eligible"] is True
+    assert outcome["measurement_status"] == "current"
+    assert result.events[0].harness_id == HARNESS_ID
+    assert result.events[0].harness_revision == HARNESS_REVISION

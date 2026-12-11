@@ -16,6 +16,7 @@ from lossbench.generate import DOMAINS, generate_suite
 from lossbench.run.arms import _evaluate_arm
 from lossbench.run.cli import _recorded_trial_seed_base
 from lossbench.run.cli import main as full_run_main
+from lossbench.run.regimes import REGIME_STAMP_KEYS, oracle_free_run_metadata
 from lossbench.runners import openai_compat
 from lossbench.runners.base import RunnerResult
 from lossbench.runners.recording import COMPLETIONS_FILE, ReplaySource
@@ -137,6 +138,9 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
     assert {row["task_id"] for row in completion_rows} == {
         task.id for domain in DOMAINS for task in generate_suite(domain, seed=7, n_tasks=1)
     }
+    expected_regime = oracle_free_run_metadata(1)
+    for row in completion_rows:
+        assert {key: row.get(key) for key in REGIME_STAMP_KEYS} == expected_regime
 
     leaderboard = json.loads((real_dir / "leaderboard.json").read_text())
     (probe_row,) = leaderboard["models"]
@@ -161,7 +165,9 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
     legacy_file = tmp_path / "legacy-seed-completions.jsonl"
     legacy_rows = []
     for row in completion_rows:
-        legacy = dict(row)
+        legacy = {
+            key: value for key, value in row.items() if key not in REGIME_STAMP_KEYS
+        }
         legacy["seed"] = row["seed"] - 6
         legacy_rows.append(json.dumps(legacy, sort_keys=True))
     legacy_file.write_text("\n".join(legacy_rows) + "\n")
@@ -176,6 +182,7 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
             "--trials", "2",
             "--models", "probe-seed",
             "--replay-completions", str(legacy_file), "--unmetered",
+            "--harness", "legacy-frozen",
         ]
     )
     replay_dir = _one_run_dir(replay_out)
@@ -183,6 +190,18 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
     assert replay_config["replay"]["recorded_trial_seed_base"] == 1
     assert replay_config["replay"]["recorded_trial_seeds"] == [1, 2]
     assert "does not retroactively change" in replay_config["replay"]["legacy_seed_note"]
+    assert replay_config["harness_id"] == "lossbench.eval.harness"
+    assert replay_config["task_regime"] == "legacy_single_shot"
+    assert replay_config["feedback_scope"] == "none_executed_legacy_understamped"
+    assert replay_config["oracle_feedback"] is False
+    assert replay_config["pass1_eligible"] is False
+    assert replay_config["headline_eligible"] is False
+    assert replay_config["replay"]["regime_note"] == (
+        "under-stamped frozen-harness evidence replayed in explicit legacy mode"
+    )
+    replay_board = json.loads((replay_dir / "leaderboard.json").read_text())
+    assert replay_board["measurement_status"] == "legacy_understamped_replay"
+    assert replay_board["banner"] == "REPLAY OF STORED COMPLETIONS — NOT A NEW RUN"
     assert _ProbeClient.calls == []
 
 

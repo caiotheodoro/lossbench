@@ -83,9 +83,20 @@ def _row(
     max_steps: int,
     metric_version: int = METRIC_VERSION,
     raw_loss: float | None = None,
+    regime: dict | None = None,
 ) -> dict:
-    """One leaderboard row. pass@1 exists only for a single-shot run."""
-    single_shot = max_steps == 1
+    """One leaderboard row. pass@1 exists only for a clean single-shot run."""
+    if regime is not None and (
+        type(regime.get("max_steps")) is not int
+        or regime.get("max_steps") != max_steps
+    ):
+        raise ValueError("leaderboard row regime max_steps does not match the run")
+    single_shot = (
+        max_steps == 1
+        if regime is None
+        else regime.get("task_regime") in {"single_shot", "legacy_single_shot"}
+        and regime.get("max_steps") == 1
+    )
     row = {
         "model_id": arm_id,
         "pass_at_1": summary["pass_at_1"] if single_shot else None,
@@ -101,6 +112,9 @@ def _row(
         "total_cost": summary["total_cost"],
         "mean_duration_ms": summary["mean_duration_ms"],
     }
+    if regime is not None:
+        for key, value in regime.items():
+            row[key] = value
     if metric_version >= 2:
         if raw_loss is None:
             raise ValueError("metric-version-2 rows require raw-loss provenance")

@@ -40,6 +40,7 @@ from pathlib import Path
 
 from lossbench.artifact_manifest import verify_manifest
 from lossbench.generate.prompt import PROMPT_VERSION_ENV
+from lossbench.run.regimes import selection_for_harness_id
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 from scripts.check_determinism import _run_dir, _run_dirs, compare
 
@@ -64,6 +65,21 @@ def committed_run_dir() -> Path:
     if len(stubs) != 1:
         raise RuntimeError(f"expected exactly one committed stub run, found {len(stubs)}")
     return stubs[0]
+
+
+def _harness_args(runconfig: dict) -> list[str]:
+    """CLI selection needed to reproduce this artifact, never to relabel it."""
+
+    harness_id = runconfig.get("harness_id")
+    if harness_id is None:
+        # Under-stamped historical bytes can be reproduced only through the
+        # explicitly separated legacy machinery gate; this does not stamp or
+        # rewrite the committed artifact.
+        return ["--harness", "legacy-frozen", "--legacy-byte-reproduction"]
+    selection = selection_for_harness_id(harness_id)
+    if selection is None:
+        raise RuntimeError(f"artifact records unknown harness_id {harness_id!r}")
+    return ["--harness", selection]
 
 
 def _git(*argv: str) -> subprocess.CompletedProcess:
@@ -168,6 +184,7 @@ def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
             "--models", ",".join(runconfig["model_ids"]),
             "--metric-version", str(runconfig.get("metric_version", 1)),
             "--replay-completions", str(completions),
+            *_harness_args(runconfig),
         ],
         check=True,
         cwd=REPO,
@@ -226,6 +243,7 @@ def check_one(committed: Path, into: Path) -> int:
             "--cost-model", runconfig["cost_model"],
             "--models", ",".join(runconfig["model_ids"]),
             "--metric-version", str(runconfig.get("metric_version", 1)),
+            *_harness_args(runconfig),
         ],
         check=True,
         cwd=REPO,

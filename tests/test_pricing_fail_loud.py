@@ -134,7 +134,7 @@ def test_bare_replay_completions_without_cost_provenance_are_refused(tmp_path, c
             "--n-tasks", "3",
             "--trials", "1",
             "--models", "m",
-            "--replay-completions", str(path),
+            "--replay-completions", str(path), "--harness", "legacy-frozen",
         ])
     assert "no sibling runconfig.json cost provenance" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()

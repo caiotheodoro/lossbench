@@ -39,6 +39,11 @@ from pathlib import Path
 
 from lossbench.eval.harness import is_answer, is_blank_completion, parse_outcome
 from lossbench.metrics.h1 import MAX_NO_ANSWER_RATE, MAX_RUNNER_ERROR_RATE
+from lossbench.run.regimes import (
+    REGIME_STAMP_KEYS,
+    oracle_free_run_metadata,
+    regime_values_match,
+)
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
 
 DECISIONS_PATH = "docs/DECISIONS.md"
@@ -204,6 +209,47 @@ def _load(path: Path) -> dict | None:
     return doc if isinstance(doc, dict) else None
 
 
+def _regime_provenance_violations(runconfig: dict, leaderboard: dict, intervals: dict) -> list[str]:
+    """Fail closed on stamped regime mismatch; immutable legacy may be blank.
+
+    D005's historical artifact predates the stamp schema, so complete absence is
+    the legacy case. Any partial or present stamp must be the exact oracle-free
+    single-shot metadata, matching across the three H1 admission surfaces.
+    """
+
+    identity = [key for key in REGIME_STAMP_KEYS if key != "max_steps"]
+    docs = {"runconfig": runconfig, "leaderboard": leaderboard, "intervals": intervals}
+    rows_value = leaderboard.get("models", [])
+    rows = list(rows_value) if isinstance(rows_value, list) else []
+    floors_value = leaderboard.get("floors", [])
+    if isinstance(floors_value, list):
+        rows.extend(floors_value)
+    row_has_stamp = any(
+        isinstance(row, dict) and any(key in row for key in identity)
+        for row in rows
+    )
+    if not any(key in doc for doc in docs.values() for key in identity) and not row_has_stamp:
+        return []
+    try:
+        expected = oracle_free_run_metadata(D005_MAX_STEPS)
+    except (TypeError, ValueError) as exc:  # defensive; D005_MAX_STEPS is constant
+        return [f"internal H1 regime expectation is invalid: {exc}"]
+    out: list[str] = []
+    for name, doc in docs.items():
+        missing = sorted(set(REGIME_STAMP_KEYS) - set(doc))
+        if missing:
+            out.append(f"{name}.json has partial regime provenance: missing {missing}")
+            continue
+        if not regime_values_match(doc, expected):
+            out.append(f"{name}.json is not exact oracle-free single-shot provenance")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        if not regime_values_match(row, expected):
+            out.append(f"leaderboard model row {index} regime provenance is absent or mismatched")
+    return out
+
+
 def protocol_violations(
     run_dir: Path, declared: list[str] | None, *, repo: Path | None = None
 ) -> list[str]:
@@ -240,10 +286,11 @@ def protocol_violations(
     }
     for key, want in expected.items():
         for name, doc in (("runconfig", runconfig), ("leaderboard", leaderboard)):
-            if doc.get(key) != want:
+            if type(doc.get(key)) is not type(want) or doc.get(key) != want:
                 out.append(f"{name}.{key} is {doc.get(key)!r}; D005 fixes it at {want}")
     if runconfig.get("metric_mode") != "single_shot":
         out.append("the run is retry-assisted; H1 is read from single-shot runs only")
+    out.extend(_regime_provenance_violations(runconfig, leaderboard, intervals))
 
     model_ids = runconfig.get("model_ids") or []
     scored = [row.get("model_id") for row in leaderboard.get("models", [])]
