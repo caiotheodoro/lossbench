@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import scripts.full_run as full_run  # noqa: E402  # pytest pythonpath loads repo root here
+from lossbench.run import cli as run_cli  # noqa: E402
 from lossbench.run.regimes import (  # noqa: E402
     LEGACY_HARNESS_ID,
     REGIME_LEGACY_ORACLE_CONTAMINATED_RETRY,
@@ -18,7 +19,7 @@ from lossbench.run.regimes import (  # noqa: E402
 
 
 def test_new_runs_default_to_oracle_free_and_legacy_is_explicit():
-    source = inspect.getsource(full_run.main)
+    source = inspect.getsource(run_cli._main_impl)
     assert '"--harness"' in source
     assert 'choices=(HARNESS_ORACLE_FREE, HARNESS_LEGACY_FROZEN)' in source
     assert 'harness_selection = args.harness or HARNESS_ORACLE_FREE' in source
