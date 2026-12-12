@@ -69,12 +69,17 @@ from datasets import load_dataset
 
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate.reconciliation import verifier_reconciliation
+from lossbench.hf_rows import normalize_hf_row
 from lossbench.schema import Task
 
 rows = load_dataset("caiotheodoro/lossbench-finance-v1")
 row = rows["eval"][0]
 
-# JSONL/HF rows already contain nested objects. Do not decode them a second time.
+# load_dataset returns Arrow-normalized rows, not exact raw JSONL objects.
+# Strip schema-unification nulls and restore date strings before validation.
+row = normalize_hf_row(row)
+
+# Normalized rows already contain nested objects. Do not decode them a second time.
 assert isinstance(row["initial_state"], dict)
 assert isinstance(row["gold"], dict)
 assert isinstance(row["available_tools"], list)
@@ -111,6 +116,29 @@ at 500 tasks per domain. A reduced `--per-domain` debug payload changes the
 eval row count and is not evidence of a full-size publication.
 
 ## Row format
+
+There are two related but distinct consumer row forms:
+
+1. **Raw JSONL serialization.** Each line of `data/eval.jsonl` and
+   `data/train.jsonl` is one serialized JSON object. This is the canonical
+   export shape: optional absent keys stay absent, cross-domain keys are not
+   unioned into a row, and calendar dates are strings.
+2. **HF/Arrow-normalized rows.** Rows returned by `datasets.load_dataset` are
+   materialized through Arrow schema unification. Absent optional nested keys
+   can appear with null values (for example `prior_bookings=None`), keys from
+   other domains can be unioned into `initial_state` and `gold` as nulls,
+   variant-detail keys can be null-filled, and date-looking strings can be
+   inferred as timestamp/date objects. These are loader artifacts of the row
+   representation, not additional exported task semantics.
+
+For HF/Arrow rows, call `lossbench.hf_rows.normalize_hf_row` before `Task`
+validation or verifier use, as the Quick Start does. The adapter removes
+schema-unification nulls recursively and converts date/timestamp values back
+to ISO date strings. It preserves genuine exported null semantics for
+reconciliation `initial_state.statement` and nullable `gold.exception_type`.
+It is an input-shape adapter only: it does not weaken validation, repair
+malformed non-null fields, or change verifier outcome rules for canonical task
+states. Raw JSONL rows may be parsed once and validated directly without this adapter.
 
 Each line of `data/eval.jsonl` and `data/train.jsonl` is one serialized JSON
 object. After parsing the line once, `initial_state` and `gold` are already nested
@@ -150,8 +178,11 @@ hygiene; its absence is not a malformed row.
 
 ### Nested `initial_state` shapes
 
-Type names below are JSON/Python types produced after one JSON decode. Monetary
-and exposure quantities are serialized as decimal strings, not floats.
+Type names below are raw JSON/Python types produced after one JSON decode, or
+equivalently HF/Arrow rows after `normalize_hf_row`. They are not a claim that
+un-normalized `load_dataset` rows have exactly these key-presence and scalar
+types. Monetary and exposure quantities are serialized as decimal strings, not
+floats.
 
 | Domain/path | Exported type and shape |
 |---|---|

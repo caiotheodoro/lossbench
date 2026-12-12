@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -106,6 +106,15 @@ def _is_weekend(d: date) -> bool:
     return d.weekday() >= 5
 
 
+def _date_text(value: Any) -> str:
+    """Canonical exported date text for a string or Arrow-inferred date value."""
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(value)
+
+
 def _token_overlap(a: str, b: str) -> float:
     ta = {t for t in a.replace(",", "").upper().split() if t}
     tb = {t for t in b.replace(",", "").upper().split() if t}
@@ -143,7 +152,11 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if diff > _TOLERANCE:
         return {"verdict": "EXCEPTION", "exception_type": "AMOUNT_MISMATCH"}
 
-    prior = set(initial_state.get("prior_bookings", []))
+    # Arrow schema unification materializes the optional key as null when it
+    # was absent in a raw row.  Treat exactly that shape as absent; do not
+    # broaden handling of other malformed non-list values.
+    prior_value = initial_state.get("prior_bookings", [])
+    prior = set(() if prior_value is None else prior_value)
     if statement["reference"] in prior:
         return {"verdict": "EXCEPTION", "exception_type": "DUPLICATE"}
 
@@ -155,9 +168,11 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if ledger["counterparty"] != statement["counterparty"]:
         return {"verdict": "EXCEPTION", "exception_type": "COUNTERPARTY_MISMATCH"}
 
-    if ledger["value_date"] != statement["value_date"]:
-        vd = date.fromisoformat(statement["value_date"])
-        bd = date.fromisoformat(ledger["booking_date"])
+    statement_value_date = _date_text(statement["value_date"])
+    ledger_value_date = _date_text(ledger["value_date"])
+    if ledger_value_date != statement_value_date:
+        vd = date.fromisoformat(statement_value_date)
+        bd = date.fromisoformat(_date_text(ledger["booking_date"]))
         if _is_weekend(vd) or (vd - bd).days > 2:
             return {"verdict": "EXCEPTION", "exception_type": "VALUE_DATE_MISMATCH"}
 

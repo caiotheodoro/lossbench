@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import copy
 import importlib.util
 import json
+import os
 import re
 import string
 import sys
@@ -13,8 +15,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from lossbench.generate import generate_suite
+from lossbench.generate.payment_repair import verifier_payment_repair
+from lossbench.generate.reconciliation import compute_verdict_from_state, verifier_reconciliation
+from lossbench.generate.settlement import verifier_settlement
+from lossbench.hf_rows import normalize_hf_row
 from lossbench.schema import Task
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +62,176 @@ def _python_block(card: str) -> str:
     match = re.search(r"```python\n(.*?)\n```", card, re.DOTALL)
     assert match is not None
     return match.group(1)
+
+
+@pytest.fixture(scope="module")
+def hf_arrow_roundtrip(tmp_path_factory):
+    """Representative rows round-tripped through the real datasets/Arrow JSON loader."""
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
+    # ``datasets`` is a consumer/client dependency, not a LossBench runtime or
+    # locked dev dependency; uv.lock is byte-bound to committed measurement
+    # provenance and cannot absorb a new client dependency in this lane. When
+    # the client is installed (as the published Quick Start instructs), these
+    # tests execute against the real loader rather than a stub.
+    datasets_module = pytest.importorskip(
+        "datasets", reason="HF client regression requires the optional datasets package"
+    )
+    pytest.importorskip("pyarrow", reason="HF client regression requires pyarrow")
+    load_dataset = datasets_module.load_dataset
+
+    raw = []
+    for domain, count in (("reconciliation", 100), ("payment_repair", 20), ("settlement", 20)):
+        raw.extend(
+            json.loads(task.model_dump_json(exclude={"signature"}))
+            for task in generate_suite(domain, seed=7, n_tasks=count)
+        )
+    path = tmp_path_factory.mktemp("hf-arrow-rows") / "rows.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(row, separators=(",", ":")) for row in raw) + "\n",
+        encoding="utf-8",
+    )
+    dataset = load_dataset("json", data_files=str(path), split="train")
+    return raw, dataset
+
+
+def test_hf_arrow_roundtrip_preserves_raw_rows_for_all_domains(hf_arrow_roundtrip):
+    raw, dataset = hf_arrow_roundtrip
+    indices = {
+        "reconciliation": 0,
+        "payment_repair": next(i for i, row in enumerate(raw) if row["domain"] == "payment_repair"),
+        "settlement": next(i for i, row in enumerate(raw) if row["domain"] == "settlement"),
+    }
+    for index, raw_row in enumerate(raw):
+        assert normalize_hf_row(dataset[index]) == raw_row
+
+    verifiers = {
+        "reconciliation": verifier_reconciliation,
+        "payment_repair": verifier_payment_repair,
+        "settlement": verifier_settlement,
+    }
+    for domain, index in indices.items():
+        hf_row = dataset[index]
+        assert hf_row != raw[index]
+        assert normalize_hf_row(hf_row) == raw[index]
+        task = Task.model_validate(normalize_hf_row(hf_row))
+        assert verifiers[domain](task, task.gold) is True
+
+
+def test_hf_arrow_null_unions_and_timestamp_inference_are_normalized(hf_arrow_roundtrip):
+    raw, dataset = hf_arrow_roundtrip
+    missing_prior = next(
+        i
+        for i, row in enumerate(raw[:100])
+        if row["domain"] == "reconciliation" and "prior_bookings" not in row["initial_state"]
+    )
+    with_prior = next(
+        i
+        for i, row in enumerate(raw[:100])
+        if row["domain"] == "reconciliation" and "prior_bookings" in row["initial_state"]
+    )
+
+    hf_missing = dataset[missing_prior]["initial_state"]
+    assert hf_missing["prior_bookings"] is None
+    assert hf_missing["payment"] is None
+    assert hf_missing["trade"] is None
+    assert "prior_bookings" not in normalize_hf_row(dataset[missing_prior])["initial_state"]
+    assert normalize_hf_row(dataset[with_prior]) == raw[with_prior]
+
+    payment_index = next(i for i, row in enumerate(raw) if row["domain"] == "payment_repair")
+    hf_payment = dataset[payment_index]
+    assert hf_payment["initial_state"]["ledger"] is None
+    assert hf_payment["initial_state"]["settlement_signal"] is None
+    assert hf_payment["gold"]["exposure_class"] is None
+    assert type(hf_payment["initial_state"]["payment"]["value_date"]).__name__ in {
+        "datetime",
+        "Timestamp",
+    }
+    assert normalize_hf_row(hf_payment) == raw[payment_index]
+
+    assert type(dataset[0]["initial_state"]["ledger"]["value_date"]).__name__ in {
+        "datetime",
+        "Timestamp",
+    }
+    normalized_first = normalize_hf_row(dataset[0])
+    assert (
+        normalized_first["initial_state"]["ledger"]["value_date"]
+        == raw[0]["initial_state"]["ledger"]["value_date"]
+    )
+
+
+def test_unnormalized_hf_rows_remain_verifier_robust_for_all_domains(hf_arrow_roundtrip):
+    raw, dataset = hf_arrow_roundtrip
+    verifiers = {
+        "reconciliation": verifier_reconciliation,
+        "payment_repair": verifier_payment_repair,
+        "settlement": verifier_settlement,
+    }
+    for domain, verifier in verifiers.items():
+        index = next(
+            i
+            for i, row in enumerate(raw)
+            if row["domain"] == domain and verifier(Task.model_validate(row), row["gold"]) is True
+        )
+        task = Task.model_validate(dataset[index])
+        assert verifier(task, task.gold) is True
+
+
+def test_hf_normalization_and_malformed_input_fail_closed(hf_arrow_roundtrip):
+    raw, _dataset = hf_arrow_roundtrip
+    for bad in (None, [], (), "not-a-row", 0):
+        with pytest.raises(TypeError):
+            normalize_hf_row(bad)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError):
+        Task.model_validate(normalize_hf_row({"domain": "reconciliation"}))
+
+    malformed = copy.deepcopy(raw[0]["initial_state"])
+    malformed["prior_bookings"] = 7
+    with pytest.raises(TypeError):
+        compute_verdict_from_state(malformed)
+
+
+def test_raw_jsonl_compatibility_remains_unchanged(hf_arrow_roundtrip):
+    raw, _dataset = hf_arrow_roundtrip
+    verifiers = {
+        "reconciliation": verifier_reconciliation,
+        "payment_repair": verifier_payment_repair,
+        "settlement": verifier_settlement,
+    }
+    for domain in verifiers:
+        row = next(item for item in raw if item["domain"] == domain)
+        task = Task.model_validate(row)
+        assert verifiers[domain](task, task.gold) is True
+        assert all(isinstance(value, str) for value in _date_values(row["initial_state"]))
+
+
+def _date_values(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key in {"value_date", "booking_date", "source_value_date", "expected_settlement"}:
+                yield child
+            yield from _date_values(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _date_values(child)
+
+
+def test_exact_quick_start_executes_against_hf_arrow_row(hf_arrow_roundtrip, monkeypatch):
+    _raw, dataset = hf_arrow_roundtrip
+    code = _python_block(_card())
+    import datasets
+
+    monkeypatch.setattr(
+        datasets,
+        "load_dataset",
+        lambda *args, **kwargs: {"eval": [dataset[0]]},
+    )
+    namespace = {"__name__": "lossbench_quick_start_regression"}
+    exec(compile(code, "dataset-card-quick-start", "exec"), namespace)
+    assert namespace["passed"] is True
+    assert namespace["loss"] == 0.0
+    assert namespace["row"]["initial_state"]["ledger"]["value_date"] == "2026-08-06"
 
 
 def test_package_metadata_is_complete_and_consistent():
@@ -153,6 +330,7 @@ def test_quick_start_python_parses_and_uses_serialized_row_contract():
     ):
         assert expected in code
     assert "json.loads" not in code
+    assert "row = normalize_hf_row(row)" in code
 
     # The type claims are the exporter's real types, not merely prose: validate
     # a canonical serialized row against every isinstance assertion above.
@@ -164,6 +342,24 @@ def test_quick_start_python_parses_and_uses_serialized_row_contract():
     assert isinstance(row["severity"], str)
     assert isinstance(row["difficulty"], float)
     assert isinstance(row["seed"], int)
+
+
+def test_hf_arrow_row_contract_is_documented():
+    card = _card()
+    for fragment in (
+        "**Raw JSONL serialization.**",
+        "**HF/Arrow-normalized rows.**",
+        "prior_bookings=None",
+        "unioned into `initial_state` and `gold` as nulls",
+        "variant-detail keys can be null-filled",
+        "date-looking strings can be",
+        "normalize_hf_row",
+        "preserves genuine exported null semantics",
+        "does not weaken validation",
+        "Raw JSONL rows may be parsed once and validated directly",
+        "not a claim that",
+    ):
+        assert fragment in card
 
 
 def test_every_exported_top_level_field_is_documented():
