@@ -66,7 +66,14 @@ def test_zero_overlap_clean_sets():
     assert report["detection"] is None
 
 
-def test_full_detection_at_any_leak_fraction():
+def test_exact_copy_positive_control_at_injection_fractions():
+    """Metadata-only exact copies are a positive control, not robustness evidence.
+
+    The training and probe rows differ only in metadata fields excluded from the
+    signatures, so every signature family must detect them. This control catches
+    implementation regressions in membership/direction, but it is not evidence
+    for detection of edited, paraphrased, or otherwise near-duplicate leaks.
+    """
     eval_set = [_make_task(TRAIN_SIZE + i) for i in range(EVAL_SIZE)]
     for fraction in (0.05, 0.2, 0.5):
         n_leaked = int(EVAL_SIZE * fraction)
@@ -75,7 +82,9 @@ def test_full_detection_at_any_leak_fraction():
         train = [_make_task(i) for i in range(TRAIN_SIZE)]
         train += [_meta_only_copy(t) for t in leaked_sources]
         report = monitor_report(train, eval_set, leaked)
-        assert report["detection"] >= 1.0
+        assert report["detection"] == 1.0
+        assert report["detection_exact"] == 1.0
+        assert report["detection_input"] == 1.0
         assert report["overlap"] > 0.0
         assert leak_fraction_detected(train, eval_set, leaked) == 1.0
 
@@ -130,22 +139,44 @@ def _as_leaked_copy(task: Task, i: int, prompt_suffix: str = "") -> Task:
     )
 
 
+def _add_edge_whitespace(value):
+    if isinstance(value, dict):
+        return {key: _add_edge_whitespace(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_add_edge_whitespace(item) for item in value]
+    return f"  {value}\n" if isinstance(value, str) else value
+
+
 def test_whitespace_edited_leak_is_caught_by_content_signature():
-    """20 of 100 eval tasks copied into train with one trailing space in the
-    prompt. The exact signature sees nothing; the content signature sees all."""
+    """20 of 100 eval tasks copied into train with whitespace edits in the
+    prompt and nested input-state strings. The exact signature sees nothing;
+    whitespace-normalised answer-inclusive and input signatures see all."""
     from lossbench.contamination import content_signature, eval_overlap
 
     train, eval_set = _generated(101), _generated(7)
     leaked = eval_set[:20]
-    dirty_train = train + [_as_leaked_copy(t, i, " ") for i, t in enumerate(leaked)]
+    copies = [
+        _as_leaked_copy(t, i, " ").model_copy(
+            update={"initial_state": _add_edge_whitespace(t.initial_state)}
+        )
+        for i, t in enumerate(leaked)
+    ]
+    assert all(
+        copy.initial_state != source.initial_state
+        for copy, source in zip(copies, leaked, strict=True)
+    )
+    dirty_train = train + copies
 
-    assert signature_overlap(dirty_train, eval_set) == 0.0  # the old check: blind
+    assert signature_overlap(dirty_train, eval_set) == 0.0  # the exact-surface check: blind
     assert eval_overlap(dirty_train, eval_set, content_signature) == 0.20
     report = monitor_report(dirty_train, eval_set, leaked)
     assert report["overlap"] == 0.0
     assert report["content_overlap"] == 0.20
+    assert report["input_overlap"] == 0.20
     assert report["clean"] == 0.0
+    assert report["input_clean"] == 0.0
     assert report["detection"] == 1.0
+    assert report["detection_input"] == 1.0
     assert report["detection_exact"] == 0.0
 
 
