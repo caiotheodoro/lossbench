@@ -234,7 +234,7 @@ def test_prompt_v3_states_exact_payment_and_settlement_contracts():
     settlement = "\n".join(policy_rules("settlement", 3))
     for required in (
         "exactly an integer",
-        "truncated, coerced",
+        "truncated or coerced",
         "strings accepted by decimal.Decimal and finite",
         "exactly 2, zero, or negative integers",
     ):

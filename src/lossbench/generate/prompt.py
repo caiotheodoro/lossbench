@@ -266,9 +266,10 @@ POLICY_RULES: dict[str, tuple[str, ...]] = {
         "detail.source_amount, when present, must be a string accepted by "
         "decimal.Decimal and must be finite and positive; "
         "detail.source_creditor_name, when present, must be a string. "
-        "Missing, null, boolean, numeric, wrong-container, unknown-signal, "
-        "malformed, zero, negative, or nonfinite values raise a controlled input "
-        "error rather than producing a verdict. Canonical generated inputs "
+        "Missing required payment keys, explicit nulls, booleans or numbers in "
+        "place of required strings, wrong containers, unknown signals, and "
+        "malformed, zero, negative, or nonfinite amount strings raise a controlled "
+        "input error rather than producing a verdict. Canonical generated inputs "
         "satisfy this contract. The expected amount is detail.source_amount when "
         "that key is present, otherwise exactly payment.amount. The beneficiary "
         "source is detail.source_creditor_name when that key is present, "
@@ -302,11 +303,12 @@ POLICY_RULES: dict[str, tuple[str, ...]] = {
         "strings accepted by decimal.Decimal and finite. For DELAYED, "
         "detail.delay_days must be exactly an integer; for "
         "MISSING_CONFIRMATION, detail.days_missing must be exactly an integer. "
-        "Booleans, fractional numbers, numeric strings, nulls, "
-        "missing count keys, nonfinite decimals, wrong types, unknown signals, "
-        "and wrong containers raise a controlled input error rather than being "
-        "truncated, coerced, or given a verdict. Canonical generated inputs "
-        "satisfy this contract.",
+        "For those count fields, booleans, fractional numbers, numeric strings, "
+        "nulls, and missing keys raise a controlled input error rather than "
+        "being truncated or coerced. For those amount fields, nonstrings, "
+        "malformed strings, and nonfinite values likewise raise a controlled "
+        "input error. Unknown signals and wrong containers are controlled "
+        "input errors. Canonical generated inputs satisfy this contract.",
         "First derive exposure_class:",
         "- signal HERSTATT_EXPOSURE -> CRITICAL.",
         "- signal LIMIT_BREACH -> HIGH when parsed finite decimal "
