@@ -5,17 +5,31 @@ from __future__ import annotations
 import ast
 import copy
 import importlib.util
+import inspect
 import json
 import os
 import re
+import shutil
 import string
+import subprocess
 import sys
+import tarfile
 import tomllib
+import zipfile
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 import yaml
 
+from lossbench.canonical_hf_artifact import (
+    ARTIFACT_RESOURCE,
+    ARTIFACT_SCHEMA_VERSION,
+    canonical_object_sha256,
+    immutable_artifact_bytes,
+    parse_canonical_artifact_bytes,
+)
+from lossbench.extensions import domain_spec, register_domain
 from lossbench.generate import generate_suite
 from lossbench.generate.payment_repair import verifier_payment_repair
 from lossbench.generate.reconciliation import compute_verdict_from_state, verifier_reconciliation
@@ -103,17 +117,37 @@ def hf_canonical_eval_dataset(tmp_path_factory):
         "datasets", reason="HF client regression requires the optional datasets package"
     )
     pytest.importorskip("pyarrow", reason="HF client regression requires pyarrow")
-    raw = []
+    raw_lines = []
     for domain in ("reconciliation", "payment_repair", "settlement"):
-        raw.extend(
-            json.loads(task.model_dump_json(exclude={"signature"}))
+        raw_lines.extend(
+            task.model_dump_json(exclude={"signature"})
             for task in generate_suite(domain, seed=7, n_tasks=1000)
         )
+    raw = [json.loads(line) for line in raw_lines]
     path = tmp_path_factory.mktemp("hf-canonical-eval") / "eval.jsonl"
-    path.write_text(
-        "\n".join(json.dumps(row, separators=(",", ":")) for row in raw) + "\n",
-        encoding="utf-8",
+    path.write_text("\n".join(raw_lines) + "\n", encoding="utf-8")
+    dataset = datasets_module.load_dataset("json", data_files=str(path), split="train")
+    return raw, dataset
+
+
+@pytest.fixture(scope="module")
+def hf_canonical_train_dataset(tmp_path_factory):
+    """The complete canonical train split through the real offline Arrow loader."""
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
+    datasets_module = pytest.importorskip(
+        "datasets", reason="HF client regression requires the optional datasets package"
     )
+    pytest.importorskip("pyarrow", reason="HF client regression requires pyarrow")
+    raw_lines = []
+    for domain in ("reconciliation", "payment_repair", "settlement"):
+        raw_lines.extend(
+            task.model_dump_json(exclude={"signature"})
+            for task in generate_suite(domain, seed=101, n_tasks=500)
+        )
+    raw = [json.loads(line) for line in raw_lines]
+    path = tmp_path_factory.mktemp("hf-canonical-train") / "train.jsonl"
+    path.write_text("\n".join(raw_lines) + "\n", encoding="utf-8")
     dataset = datasets_module.load_dataset("json", data_files=str(path), split="train")
     return raw, dataset
 
@@ -517,15 +551,305 @@ def test_semantic_null_variant_invariants_fail_before_digest(hf_arrow_roundtrip)
         normalize_hf_row(settlement, split="eval")
 
 
+def _run_pristine_artifact_generation(root: Path = _REPO_ROOT) -> bytes:
+    result = subprocess.run(
+        [sys.executable, "-I", str(root / "scripts" / "generate_canonical_hf_artifact.py")],
+        cwd=root,
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    return result.stdout
+
+
+@pytest.fixture(scope="module")
+def pristine_artifact_bytes() -> bytes:
+    return _run_pristine_artifact_generation()
+
+
+def _artifact_document():
+    return json.loads(immutable_artifact_bytes())
+
+
+def _artifact_bytes(document) -> bytes:
+    return (
+        json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
+    ).encode("utf-8")
+
+
+def test_immutable_artifact_strict_schema_order_counts_and_positions():
+    artifact = parse_canonical_artifact_bytes(immutable_artifact_bytes())
+    assert artifact.schema_version == ARTIFACT_SCHEMA_VERSION
+    assert artifact.suite == "finance-v1"
+    assert artifact.domain_order == ("reconciliation", "payment_repair", "settlement")
+    assert tuple(split.split for split in artifact.splits) == ("train", "eval")
+    train, eval_split = artifact.splits
+    assert (train.seed, train.tasks_per_domain, train.row_count) == (101, 500, 1500)
+    assert (eval_split.seed, eval_split.tasks_per_domain, eval_split.row_count) == (7, 1000, 3000)
+    for proof, per_domain in ((train, 500), (eval_split, 1000)):
+        assert [row.position for row in proof.rows] == list(range(proof.row_count))
+        assert len({row.task_id for row in proof.rows}) == proof.row_count
+        assert len({row.canonical_object_sha256 for row in proof.rows}) == proof.row_count
+        assert len({row.raw_jsonl_sha256 for row in proof.rows}) == proof.row_count
+        for domain_index, domain in enumerate(artifact.domain_order):
+            block = proof.rows[domain_index * per_domain : (domain_index + 1) * per_domain]
+            assert len(block) == per_domain
+            assert {row.domain for row in block} == {domain}
+
+
+def test_pristine_isolated_subprocess_reproduces_committed_artifact_exactly(
+    pristine_artifact_bytes,
+):
+    assert pristine_artifact_bytes == immutable_artifact_bytes()
+    assert parse_canonical_artifact_bytes(pristine_artifact_bytes) is not None
+    # The artifact is only local consumer provenance evidence. It carries no
+    # impossible same-commit source-hash self-reference or external-state claim.
+    assert b"source_commit" not in immutable_artifact_bytes()
+    assert b"commit_sha" not in immutable_artifact_bytes()
+
+
+def test_parent_process_registry_replacement_is_irrelevant_to_pristine_generation():
+    original = domain_spec("reconciliation")
+
+    def evil_generator(**kwargs):
+        return [
+            task.model_copy(update={"prompt": task.prompt + " EVIL"})
+            for task in original.generator(**kwargs)
+        ]
+
+    register_domain(
+        "reconciliation",
+        generator=evil_generator,
+        verifier=original.verifier,
+        verifier_name=original.verifier_name,
+        replace=True,
+    )
+    try:
+        assert _run_pristine_artifact_generation() == immutable_artifact_bytes()
+    finally:
+        register_domain(
+            "reconciliation",
+            generator=original.generator,
+            verifier=original.verifier,
+            verifier_name=original.verifier_name,
+            replace=True,
+        )
+    restored = domain_spec("reconciliation")
+    assert restored.generator is original.generator
+    assert restored.verifier is original.verifier
+
+
+def test_strict_artifact_parser_rejects_duplicate_keys_type_count_order_and_split_mutations():
+    original_bytes = immutable_artifact_bytes()
+    marker = b'"suite":"finance-v1"'
+    assert marker in original_bytes
+    duplicated_key = original_bytes.replace(
+        marker, marker + b',"suite":"finance-v1"', 1
+    )
+    with pytest.raises(ValueError, match="duplicate JSON object key"):
+        parse_canonical_artifact_bytes(duplicated_key)
+
+    document = _artifact_document()
+    assert _artifact_bytes(document) == original_bytes
+
+    def mutated_copy(mutate):
+        doc = copy.deepcopy(document)
+        mutate(doc)
+        return _artifact_bytes(doc)
+
+    def schema(doc):
+        doc["schema_version"] = "wrong"
+
+    def root_type(doc):
+        doc["suite"] = 7
+
+    def domain_order(doc):
+        doc["domain_order"] = list(reversed(doc["domain_order"]))
+
+    def row_count(doc):
+        doc["splits"][1]["row_count"] += 1
+
+    def row_order(doc):
+        rows = doc["splits"][1]["rows"]
+        rows[0], rows[1] = rows[1], rows[0]
+
+    def position(doc):
+        doc["splits"][1]["rows"][0]["position"] = 1
+
+    def split_order(doc):
+        doc["splits"] = list(reversed(doc["splits"]))
+
+    def missing_split(doc):
+        doc["splits"] = doc["splits"][:1]
+
+    def malformed_digest(doc):
+        doc["splits"][1]["rows"][0]["canonical_object_sha256"] = "X" * 64
+
+    def duplicate_id(doc):
+        doc["splits"][1]["rows"][1]["id"] = doc["splits"][1]["rows"][0]["id"]
+
+    def domain_order_row(doc):
+        doc["splits"][1]["rows"][0]["domain"] = "payment_repair"
+
+    cases = [
+        schema,
+        root_type,
+        domain_order,
+        row_count,
+        row_order,
+        position,
+        split_order,
+        missing_split,
+        malformed_digest,
+        duplicate_id,
+        domain_order_row,
+    ]
+    for mutate in cases:
+        with pytest.raises(ValueError):
+            parse_canonical_artifact_bytes(mutated_copy(mutate))
+
+
+def test_reproducibility_comparison_detects_digest_and_raw_object_linkage_mutation(
+    pristine_artifact_bytes,
+):
+    document = _artifact_document()
+    row = document["splits"][1]["rows"][0]
+    correct_object_digest = row["canonical_object_sha256"]
+    row["canonical_object_sha256"] = sha256(b"deliberately wrong object").hexdigest()
+    assert row["canonical_object_sha256"] != correct_object_digest
+    mutated = _artifact_bytes(document)
+    # Schema validation can prove shape and uniqueness, but only the governed
+    # byte-for-byte pristine comparison can prove that this schema-valid digest
+    # substitution did not occur. That comparison is validation machinery, not
+    # runtime trust, and catches the raw/object linkage corruption here.
+    parse_canonical_artifact_bytes(mutated)
+    assert mutated != pristine_artifact_bytes
+
+
+def test_runtime_admission_surface_has_no_registry_generation_or_manifest_override():
+    source = (_REPO_ROOT / "src" / "lossbench" / "hf_rows.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    imported = set()
+    called_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            imported.add(node.module)
+        elif isinstance(node, ast.Import):
+            imported.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            called_names.add(node.func.id)
+    assert "lossbench.generate" not in imported
+    assert "lossbench.extensions" not in imported
+    assert "generate_suite" not in called_names
+    assert "register_domain" not in called_names
+    assert "domain_spec" not in called_names
+    assert list(inspect.signature(normalize_hf_row).parameters) == ["row", "split"]
+    assert list(inspect.signature(validate_hf_rows).parameters) == ["rows", "split"]
+
+
+def _run_registry_replacement_probe(after_cache_warm: bool) -> subprocess.CompletedProcess[bytes]:
+    warm_block = (
+        'assert normalize_hf_row(canonical, split="eval") == canonical'
+        if after_cache_warm
+        else ""
+    )
+    code = f'''
+import json
+from lossbench.extensions import domain_spec, register_domain
+from lossbench.generate import generate_suite
+from lossbench.hf_rows import normalize_hf_row
+
+original = domain_spec("reconciliation")
+canonical_task = generate_suite("reconciliation", seed=7, n_tasks=1)[0]
+canonical = json.loads(canonical_task.model_dump_json(exclude={{"signature"}}))
+{warm_block}
+
+def evil_generator(**kwargs):
+    return [
+        task.model_copy(update={{"prompt": task.prompt + " EVIL"}})
+        for task in original.generator(**kwargs)
+    ]
+
+register_domain(
+    "reconciliation",
+    generator=evil_generator,
+    verifier=original.verifier,
+    verifier_name=original.verifier_name,
+    replace=True,
+)
+mutated_task = generate_suite("reconciliation", seed=7, n_tasks=1)[0]
+mutated = json.loads(mutated_task.model_dump_json(exclude={{"signature"}}))
+assert mutated["prompt"].endswith(" EVIL")
+try:
+    normalize_hf_row(mutated, split="eval")
+except ValueError:
+    pass
+else:
+    raise SystemExit("supported replacement row was admitted as canonical")
+assert normalize_hf_row(canonical, split="eval") == canonical
+'''
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(_REPO_ROOT / "src")
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=_REPO_ROOT,
+        env=env,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def test_supported_replacement_before_first_admission_cannot_alter_canonical_admission():
+    result = _run_registry_replacement_probe(after_cache_warm=False)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+
+
+def test_supported_replacement_after_cache_warm_cannot_alter_canonical_admission():
+    result = _run_registry_replacement_probe(after_cache_warm=True)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+
+
+def test_source_drift_in_shipped_generator_is_detected_by_pristine_comparison(tmp_path):
+    fake_root = tmp_path / "drifted-tree"
+    (fake_root / "scripts").mkdir(parents=True)
+    shutil.copytree(_REPO_ROOT / "src", fake_root / "src")
+    shutil.copy2(
+        _REPO_ROOT / "scripts" / "generate_canonical_hf_artifact.py",
+        fake_root / "scripts" / "generate_canonical_hf_artifact.py",
+    )
+    target = fake_root / "src" / "lossbench" / "generate" / "reconciliation.py"
+    source = target.read_text(encoding="utf-8")
+    assert '"DEUTDEFF"' in source
+    target.write_text(source.replace('"DEUTDEFF"', '"DRIFDEFF"', 1), encoding="utf-8")
+    drifted = _run_pristine_artifact_generation(fake_root)
+    assert drifted != immutable_artifact_bytes()
+
+
 def test_canonical_manifest_links_object_and_raw_jsonl_digests():
     manifest = canonical_hf_manifest("eval")
-    assert manifest["schema_version"] == "lossbench-canonical-hf-row-manifest-v1"
+    assert manifest["schema_version"] == ARTIFACT_SCHEMA_VERSION
+    assert manifest["suite"] == "finance-v1"
     assert manifest["seed"] == 7
     assert manifest["tasks_per_domain"] == 1000
     assert manifest["row_count"] == 3000
     assert len(manifest["rows"]) == 3000
     assert len({row["canonical_object_sha256"] for row in manifest["rows"]}) == 3000
     assert all(len(row["raw_jsonl_sha256"]) == 64 for row in manifest["rows"])
+    position = 0
+    for domain in ("reconciliation", "payment_repair", "settlement"):
+        for task in generate_suite(domain, seed=7, n_tasks=1000):
+            raw_line = task.model_dump_json(exclude={"signature"})
+            decoded = json.loads(raw_line)
+            entry = manifest["rows"][position]
+            assert entry["position"] == position
+            assert entry["id"] == decoded["id"]
+            assert entry["domain"] == domain
+            assert entry["canonical_object_sha256"] == canonical_object_sha256(decoded)
+            assert entry["raw_jsonl_sha256"] == sha256((raw_line + "\n").encode()).hexdigest()
+            position += 1
+    assert position == 3000
     train = canonical_hf_manifest("train")
     assert train["seed"] == 101
     assert train["row_count"] == 1500
@@ -542,7 +866,9 @@ def test_complete_split_sequence_rejects_missing_extra_duplicate_and_reordered_r
     hf_canonical_eval_dataset,
 ):
     raw, dataset = hf_canonical_eval_dataset
+    before = copy.deepcopy(dataset[0])
     assert validate_hf_rows(dataset, split="eval") == raw
+    assert dataset[0] == before
 
     with pytest.raises(ValueError, match="received 2999"):
         validate_hf_rows(raw[:-1], split="eval")
@@ -558,6 +884,28 @@ def test_complete_split_sequence_rejects_missing_extra_duplicate_and_reordered_r
     reordered[0], reordered[1] = reordered[1], reordered[0]
     with pytest.raises(ValueError, match="row order mismatch"):
         validate_hf_rows(reordered, split="eval")
+
+
+def test_complete_canonical_train_rows_through_real_arrow_loader(hf_canonical_train_dataset):
+    raw, dataset = hf_canonical_train_dataset
+    before = copy.deepcopy(dataset[0])
+    normalized = validate_hf_rows(dataset, split="train")
+    assert normalized == raw
+    assert len(normalized) == 1500
+    assert dataset[0] == before
+
+
+def test_immutable_artifact_is_packaged_as_package_data_not_configuration():
+    from importlib import resources
+
+    resource = resources.files("lossbench").joinpath("data").joinpath(ARTIFACT_RESOURCE)
+    assert resource.is_file()
+    assert resource.read_bytes() == immutable_artifact_bytes()
+    project = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text())
+    assert project["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/lossbench"]
+    # There is deliberately no artifact path/hash setting in project metadata:
+    # admission cannot be redirected by caller- or environment-supplied config.
+    assert "canonical" not in json.dumps(project.get("tool", {}).get("hatch", {})).lower()
 
 
 def test_duplicate_json_key_digest_visible_mutation_fails_closed(hf_arrow_roundtrip):
@@ -743,6 +1091,31 @@ def test_quick_start_python_parses_and_uses_serialized_row_contract():
     assert isinstance(row["seed"], int)
 
 
+def test_offline_wheel_and_sdist_include_exact_immutable_artifact(tmp_path):
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("uv executable is required for the offline package-inclusion gate")
+    result = subprocess.run(
+        [uv, "build", "--offline", "--out-dir", str(tmp_path)],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        check=False,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    wheel = next(tmp_path.glob("*.whl"))
+    sdist = next(tmp_path.glob("*.tar.gz"))
+    wheel_member = f"lossbench/data/{ARTIFACT_RESOURCE}"
+    with zipfile.ZipFile(wheel) as archive:
+        assert archive.read(wheel_member) == immutable_artifact_bytes()
+    sdist_suffix = f"src/lossbench/data/{ARTIFACT_RESOURCE}"
+    with tarfile.open(sdist) as archive:
+        member = next(name for name in archive.getnames() if name.endswith(sdist_suffix))
+        extracted = archive.extractfile(member)
+        assert extracted is not None
+        assert extracted.read() == immutable_artifact_bytes()
+
+
 def test_hf_arrow_row_contract_is_documented():
     card = " ".join(_card().split())
     for fragment in (
@@ -757,6 +1130,10 @@ def test_hf_arrow_row_contract_is_documented():
         "does not recursively delete unknown nulls",
         "exact canonical rows",
         "exact ordered digest",
+        "versioned immutable canonical digest artifact",
+        "never calls `generate_suite`, the mutable extension registry",
+        "no caller-supplied manifest, path, or hash override",
+        "local consumer provenance evidence only",
         "cannot distinguish an optional key absent",
         "explicit `prior_bookings:null` and wrong scalar",
         "Raw JSONL rows may be parsed once and validated directly",

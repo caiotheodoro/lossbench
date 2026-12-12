@@ -5,8 +5,8 @@ Arrow, whose schema unification can materialize absent optional, cross-domain,
 or cross-variant keys as null and whose timestamp inference can materialize
 calendar-date strings as date/datetime objects.  This module reverses exactly
 those documented representation artifacts and then admits a row only when it is
-identical to one canonical finance-v1 row regenerated from the publication
-seed/domain-order/count contract.
+identical to one canonical finance-v1 row recorded in the immutable
+governed digest artifact for the publication seed/domain-order/count contract.
 
 This is deliberately not a general repair layer for arbitrary rows.  Provenance
 is mandatory: callers must name the canonical split.  Row-level admission is
@@ -17,20 +17,35 @@ or extra rows fail closed.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from datetime import date, datetime, time
 from functools import lru_cache
-from hashlib import sha256
 from typing import Any
 
-CANONICAL_TRAIN_SEED = 101
-CANONICAL_EVAL_SEED = 7
-CANONICAL_TRAIN_PER_DOMAIN = 500
-CANONICAL_EVAL_PER_DOMAIN = 1000
-CANONICAL_DOMAIN_ORDER = ("reconciliation", "payment_repair", "settlement")
+from lossbench.canonical_hf_artifact import (
+    CANONICAL_DOMAIN_ORDER,
+    CANONICAL_EVAL_PER_DOMAIN,
+    CANONICAL_EVAL_SEED,
+    CANONICAL_TRAIN_PER_DOMAIN,
+    CANONICAL_TRAIN_SEED,
+    CanonicalRowProof,
+    canonical_object_sha256,
+    load_immutable_canonical_artifact,
+    split_parameters,
+    split_proof,
+)
+
+__all__ = [
+    "CANONICAL_DOMAIN_ORDER",
+    "CANONICAL_EVAL_PER_DOMAIN",
+    "CANONICAL_EVAL_SEED",
+    "CANONICAL_TRAIN_PER_DOMAIN",
+    "CANONICAL_TRAIN_SEED",
+    "canonical_hf_manifest",
+    "normalize_hf_row",
+    "validate_hf_rows",
+]
 
 _TOP_KEYS = {
     "id",
@@ -133,60 +148,30 @@ _DATE_PATHS = {
 }
 
 
-@dataclass(frozen=True)
-class _CanonicalEntry:
-    task_id: str
-    canonical_object_sha256: str
-    raw_jsonl_sha256: str
+@lru_cache(maxsize=1)
+def _immutable_artifact():
+    """Load the package's immutable governed artifact once for runtime admission."""
+    return load_immutable_canonical_artifact()
 
 
 def _canonical_object_digest(row: Mapping[str, Any]) -> str:
-    """Digest a decoded JSON object with type-distinct deterministic encoding."""
-    encoded = json.dumps(
-        row,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
-    return sha256(encoded).hexdigest()
+    """Digest a decoded JSON object with deterministic canonical encoding."""
+    return canonical_object_sha256(dict(row))
 
 
 def _split_parameters(split: str) -> tuple[int, int]:
-    if split == "eval":
-        return CANONICAL_EVAL_SEED, CANONICAL_EVAL_PER_DOMAIN
-    if split == "train":
-        return CANONICAL_TRAIN_SEED, CANONICAL_TRAIN_PER_DOMAIN
-    raise ValueError("split must be exactly 'eval' or 'train' for canonical finance-v1 admission")
+    return split_parameters(split)
 
 
 @lru_cache(maxsize=2)
-def _canonical_entries(split: str) -> tuple[_CanonicalEntry, ...]:
-    """Regenerate canonical raw JSONL row provenance for one published split."""
-    seed, per_domain = _split_parameters(split)
-    from lossbench.generate import generate_suite
+def _canonical_entries(split: str) -> tuple[CanonicalRowProof, ...]:
+    """Return immutable artifact row proofs for one canonical split.
 
-    entries: list[_CanonicalEntry] = []
-    object_digests: set[str] = set()
-    for domain in CANONICAL_DOMAIN_ORDER:
-        for task in generate_suite(domain, seed=seed, n_tasks=per_domain):
-            raw_line = task.model_dump_json(exclude={"signature"})
-            decoded = json.loads(raw_line)
-            object_digest = _canonical_object_digest(decoded)
-            if object_digest in object_digests:
-                raise ValueError("canonical finance-v1 generation produced a duplicate row object")
-            object_digests.add(object_digest)
-            # The LF terminator is part of the byte serialization of every row
-            # in the canonical JSONL export, including the final row.
-            raw_digest = sha256((raw_line + "\n").encode("utf-8")).hexdigest()
-            entries.append(
-                _CanonicalEntry(
-                    task_id=decoded["id"],
-                    canonical_object_sha256=object_digest,
-                    raw_jsonl_sha256=raw_digest,
-                )
-            )
-    return tuple(entries)
+    This function deliberately performs no generation and does not consult the
+    process-local extension registry.  Its only provenance input is the
+    immutable artifact resource shipped in the package.
+    """
+    return split_proof(_immutable_artifact(), split).rows
 
 
 @lru_cache(maxsize=2)
@@ -196,29 +181,33 @@ def _canonical_object_digest_set(split: str) -> frozenset[str]:
 
 
 def canonical_hf_manifest(split: str) -> dict[str, Any]:
-    """Return canonical row provenance for one full-size finance-v1 split.
+    """Return immutable canonical row provenance for one finance-v1 split.
 
-    The manifest is regenerated, not transcribed: each entry links a digest of
-    the decoded canonical object to the SHA-256 of the exact canonical JSONL row
-    bytes (including the row's LF terminator).  It contains no task payload text.
+    The manifest is a read-only view of the governed immutable artifact.  Each
+    entry links a digest of the decoded canonical object to the SHA-256 of the
+    exact canonical JSONL row bytes (including the row's LF terminator).  It
+    contains no task payload text and no impossible source-commit
+    self-reference.
     """
     seed, per_domain = _split_parameters(split)
-    entries = _canonical_entries(split)
+    artifact = _immutable_artifact()
+    proof = split_proof(artifact, split)
+    entries = proof.rows
     return {
-        "schema_version": "lossbench-canonical-hf-row-manifest-v1",
+        "schema_version": artifact.schema_version,
+        "suite": artifact.suite,
         "split": split,
         "seed": seed,
         "tasks_per_domain": per_domain,
         "domain_order": list(CANONICAL_DOMAIN_ORDER),
         "row_count": len(entries),
-        "canonical_object_digest": (
-            "sha256 of json.dumps(decoded row, sort_keys=True, separators=(',', ':'), "
-            "ensure_ascii=False, allow_nan=False)"
-        ),
-        "raw_jsonl_digest": "sha256 of the exact exported row bytes including LF",
+        "canonical_object_digest": artifact.canonical_object_digest_algorithm,
+        "raw_jsonl_digest": artifact.raw_jsonl_digest_algorithm,
         "rows": [
             {
+                "position": entry.position,
                 "id": entry.task_id,
+                "domain": entry.domain,
                 "canonical_object_sha256": entry.canonical_object_sha256,
                 "raw_jsonl_sha256": entry.raw_jsonl_sha256,
             }

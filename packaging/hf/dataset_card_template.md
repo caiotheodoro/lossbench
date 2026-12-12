@@ -148,11 +148,16 @@ reduced debug payloads. It removes only domain-, variant-, and path-aware
 schema-unification nulls and converts date/midnight timestamp objects only at
 documented calendar-date paths. It does not recursively delete unknown nulls,
 accept tuples, or use generic string coercion for wrong scalar date types.
-After shape normalization it regenerates canonical raw JSONL provenance from
-the pinned publication seed/domain-order/count contract and admits only exact
-canonical rows by deterministic object digest linked to the canonical raw-row
-byte digest. Complete-split validation also requires the exact ordered digest
-sequence, so missing, duplicated, reordered, or extra rows fail closed.
+After shape normalization it loads only the versioned immutable canonical
+digest artifact packaged with LossBench. Runtime admission never calls
+`generate_suite`, the mutable extension registry, or process-local generator
+state, and it accepts no caller-supplied manifest, path, or hash override. It
+admits only exact canonical rows by deterministic object digest linked to the
+canonical raw-row byte digest. Complete-split validation also requires the
+exact ordered digest sequence, so missing, duplicated, reordered, or extra rows
+fail closed. The immutable digests are local consumer provenance evidence only:
+they are not evidence of live Hub publication, a dataset-repository revision,
+a package-index release, a source tag, external review, or external adoption.
 
 Arrow schema unification cannot distinguish an optional key absent in raw JSON
 from an explicit raw JSON null after both become null. The adapter does not
@@ -345,6 +350,14 @@ $contamination_policy
 ## Reproducibility
 
 $reproducibility_notes
+
+The immutable canonical digest artifact is reproducibility-checked by
+regenerating canonical rows in a fresh isolated Python subprocess from the
+pristine shipped source contract and comparing the complete artifact bytes
+exactly. That check is validation machinery, not a benchmark measurement,
+model inference, training, or live publication evidence. The artifact cannot
+embed the hash of the source commit that contains it; no same-commit
+self-reference is claimed.
 
 The shared metric definitions shipped beside this card are in
 `metrics/definitions.md`; the source change log is shipped as `CHANGELOG.md`;
