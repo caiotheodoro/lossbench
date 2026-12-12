@@ -518,14 +518,37 @@ def atomic_write_bytes_immutable(path: Path, data: bytes) -> None:
     _fsync_directory(parent)
 
 
+def _validate_partial_fields(
+    path: Any, size_bytes: Any, sha256: Any, state: Any
+) -> tuple[str, int | None, str | None, str]:
+    """Validate the exact in-memory partial-artifact representation."""
+
+    if not isinstance(path, str) or not path:
+        raise SchemaValidationError("partial artifact path must be nonempty text")
+    if size_bytes is not None:
+        require_exact_int(size_bytes, "partial.size_bytes", minimum=0)
+    if sha256 is not None and not (isinstance(sha256, str) and _HEX_RE.fullmatch(sha256)):
+        raise SchemaValidationError("partial sha256 must be null or lowercase SHA-256 hex")
+    if not isinstance(state, str) or state not in _PARTIAL_STATES:
+        raise SchemaValidationError("partial artifact state is outside the control-only taxonomy")
+    return path, size_bytes, sha256, state
+
+
 @dataclass(frozen=True, slots=True)
 class PartialArtifact:
-    """Observed representation of an interrupted temporary artifact."""
+    """Observed representation of an interrupted temporary artifact.
+
+    Construction is fail-closed: malformed states, sizes, digests, or blank
+    paths cannot enter a merge input and be discovered only during serialization.
+    """
 
     path: str
     size_bytes: int | None
     sha256: str | None
     state: str
+
+    def __post_init__(self) -> None:
+        _validate_partial_fields(self.path, self.size_bytes, self.sha256, self.state)
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -534,6 +557,34 @@ class PartialArtifact:
             "sha256": self.sha256,
             "state": self.state,
         }
+
+
+def _validate_partial_artifact(partial: Any) -> PartialArtifact:
+    """Validate a partial object at a merge boundary rather than trusting type."""
+
+    if not isinstance(partial, PartialArtifact):
+        raise SchemaValidationError("partial_artifacts must contain PartialArtifact objects")
+    try:
+        fields = _validate_partial_fields(
+            partial.path, partial.size_bytes, partial.sha256, partial.state
+        )
+    except AttributeError as exc:
+        raise SchemaValidationError("partial artifact is missing exact fields") from exc
+    return PartialArtifact(*fields)
+
+
+def _validate_partial_sequence(partials: Iterable[Any]) -> tuple[PartialArtifact, ...]:
+    """Validate partial objects and reject repeated filesystem paths."""
+
+    validated: list[PartialArtifact] = []
+    seen_paths: set[str] = set()
+    for partial in partials:
+        exact = _validate_partial_artifact(partial)
+        if exact.path in seen_paths:
+            raise SchemaValidationError("partial artifact paths must be unique")
+        seen_paths.add(exact.path)
+        validated.append(exact)
+    return tuple(sorted(validated, key=lambda item: item.path))
 
 
 def scan_partial_artifacts(directory: Path) -> tuple[PartialArtifact, ...]:
@@ -657,10 +708,7 @@ def merge_shard_documents(
 
     docs = _validate_documents(tuple(documents))
     exps = _validate_expectations(tuple(expectations))
-    for partial in partial_artifacts:
-        if not isinstance(partial, PartialArtifact):
-            raise SchemaValidationError("partial_artifacts must contain PartialArtifact objects")
-    partials = tuple(sorted(partial_artifacts, key=lambda partial: partial.path))
+    partials = _validate_partial_sequence(partial_artifacts)
 
     defects: list[dict[str, Any]] = []
     docs_by_shard = {document.shard_id: document for document in docs}
@@ -819,26 +867,28 @@ def validate_merge_envelope(raw: Any) -> MergeResult:
         raise SchemaValidationError("merge envelope rows are not in task-major order")
     if len(rows) != row_count:
         raise SchemaValidationError("merge_envelope.row_count does not equal len(rows)")
+    if raw["status"] == "complete":
+        if not rows:
+            raise SchemaValidationError("complete merge must contain at least one row")
+        logical_keys = {
+            LogicalRowKey(
+                task_id=cast(str, row["task_id"]), row_index=cast(int, row["row_index"])
+            )
+            for row in rows
+        }
+        if len(logical_keys) != len(rows):
+            raise SchemaValidationError("complete merge repeats a logical row key")
     if raw["status"] == "incomplete" and rows:
         raise SchemaValidationError("incomplete merge must not expose rows")
     defects = tuple(_validate_defect(item) for item in defects_raw)
-    partials: list[PartialArtifact] = []
+    parsed_partials: list[PartialArtifact] = []
     for item in partials_raw:
         if not isinstance(item, dict) or set(item) != {"path", "size_bytes", "sha256", "state"}:
             raise SchemaValidationError("partial artifact representation has invalid keys")
-        if not isinstance(item["path"], str) or not item["path"]:
-            raise SchemaValidationError("partial artifact path must be nonempty text")
-        if not isinstance(item["state"], str) or item["state"] not in _PARTIAL_STATES:
-            raise SchemaValidationError(
-                "partial artifact state is outside the control-only taxonomy"
-            )
-        size = item["size_bytes"]
-        digest = item["sha256"]
-        if size is not None:
-            require_exact_int(size, "partial.size_bytes", minimum=0)
-        if digest is not None and not (isinstance(digest, str) and _HEX_RE.fullmatch(digest)):
-            raise SchemaValidationError("partial sha256 must be null or lowercase SHA-256 hex")
-        partials.append(PartialArtifact(item["path"], size, digest, item["state"]))
+        parsed_partials.append(
+            PartialArtifact(item["path"], item["size_bytes"], item["sha256"], item["state"])
+        )
+    partials = list(_validate_partial_sequence(parsed_partials))
     if raw["status"] == "complete" and (defects or partials):
         raise SchemaValidationError("complete merge must not carry defects or partial artifacts")
     if raw["status"] == "incomplete" and not defects:

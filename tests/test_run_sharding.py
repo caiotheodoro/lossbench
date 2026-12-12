@@ -43,6 +43,39 @@ def _row(shard: str, task: str, index: int = 0, value: str = "ok") -> dict[str, 
     }
 
 
+def _manual_complete_envelope(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "schema": sharding.CONTROL_ONLY_MERGE_SCHEMA,
+        "control_only": True,
+        "status": "complete",
+        "row_count": len(rows),
+        "rows": rows,
+        "defects": [],
+        "partial_artifacts": [],
+    }
+
+
+def _manual_incomplete_envelope(partials: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "schema": sharding.CONTROL_ONLY_MERGE_SCHEMA,
+        "control_only": True,
+        "status": "incomplete",
+        "row_count": 0,
+        "rows": [],
+        "defects": [
+            {
+                "kind": "missing_shard",
+                "shard_id": "shard-a",
+                "task_id": None,
+                "row_index": None,
+                "path": None,
+                "detail": "synthetic missing shard fixture",
+            }
+        ],
+        "partial_artifacts": partials,
+    }
+
+
 def test_one_writer_per_shard_atomic_merge_and_task_major_order(tmp_path: Path) -> None:
     shard_a_rows = [_row("shard-a", "task-002"), _row("shard-a", "task-001")]
     shard_b_rows = [_row("shard-b", "task-003", 1), _row("shard-b", "task-003", 0)]
@@ -334,6 +367,157 @@ def test_merge_envelope_rejects_contradictory_status_unsorted_rows_and_bad_defec
     ]
     with pytest.raises(SchemaValidationError, match="defect kind"):
         sharding.validate_merge_envelope(bad_defect)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param(
+            [
+                _row("shard-a", "task-001", value="same"),
+                _row("shard-a", "task-001", value="same"),
+            ],
+            id="exact-duplicate-same-shard",
+        ),
+        pytest.param(
+            [
+                _row("shard-a", "task-001", value="a"),
+                _row("shard-a", "task-001", value="b"),
+            ],
+            id="contradictory-same-shard",
+        ),
+        pytest.param(
+            [
+                _row("shard-a", "task-001", value="same"),
+                _row("shard-b", "task-001", value="same"),
+            ],
+            id="exact-duplicate-cross-shard",
+        ),
+        pytest.param(
+            [
+                _row("shard-a", "task-001", value="a"),
+                _row("shard-b", "task-001", value="b"),
+            ],
+            id="contradictory-cross-shard",
+        ),
+    ],
+)
+def test_manual_complete_merge_rejects_any_repeated_logical_row_key(
+    rows: list[dict[str, Any]],
+) -> None:
+    envelope = _manual_complete_envelope(rows)
+    with pytest.raises(SchemaValidationError, match="repeats a logical row key"):
+        sharding.validate_merge_envelope(envelope)
+    with pytest.raises(SchemaValidationError, match="repeats a logical row key"):
+        parse_merge_result_bytes(sharding.canonical_json_bytes(envelope))
+
+
+def test_manual_empty_complete_merge_is_rejected_without_empty_suite_governance() -> None:
+    envelope = _manual_complete_envelope([])
+    with pytest.raises(SchemaValidationError, match="at least one row"):
+        sharding.validate_merge_envelope(envelope)
+    with pytest.raises(SchemaValidationError, match="at least one row"):
+        parse_merge_result_bytes(sharding.canonical_json_bytes(envelope))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("path", ""),
+        ("size_bytes", -1),
+        ("size_bytes", True),
+        ("size_bytes", 1.0),
+        ("size_bytes", "0"),
+        ("sha256", "A" * 64),
+        ("sha256", "0" * 63),
+        ("sha256", "g" * 64),
+        ("sha256", 0),
+        ("state", "bogus"),
+    ],
+)
+def test_partial_artifact_constructor_rejects_malformed_input(field: str, value: Any) -> None:
+    fields: dict[str, Any] = {
+        "path": "partial.tmp",
+        "size_bytes": None,
+        "sha256": None,
+        "state": "partial_interrupted_write",
+    }
+    fields[field] = value
+    with pytest.raises(SchemaValidationError):
+        sharding.PartialArtifact(**fields)
+
+
+def test_merge_input_revalidates_partial_objects_and_rejects_duplicate_paths() -> None:
+    document = sharding.validate_shard_envelope(
+        shard_envelope_object("shard-a", "writer-a", [_row("shard-a", "task-001")])
+    )
+    expectations = [make_expectation("shard-a", ["task-001"], 1)]
+    mutated = sharding.PartialArtifact(
+        "partial-a.tmp", None, None, "partial_interrupted_write"
+    )
+    object.__setattr__(mutated, "state", "bogus")
+    with pytest.raises(SchemaValidationError, match="outside the control-only taxonomy"):
+        merge_shard_documents([document], expectations, partial_artifacts=[mutated])
+
+    uninitialized = object.__new__(sharding.PartialArtifact)
+    with pytest.raises(SchemaValidationError, match="missing exact fields"):
+        merge_shard_documents([document], expectations, partial_artifacts=[uninitialized])
+
+    first = sharding.PartialArtifact(
+        "duplicate.tmp", None, None, "partial_interrupted_write"
+    )
+    second = sharding.PartialArtifact(
+        "duplicate.tmp", 0, None, "partial_nonregular_or_symlink"
+    )
+    with pytest.raises(SchemaValidationError, match="paths must be unique"):
+        merge_shard_documents([document], expectations, partial_artifacts=[first, second])
+
+    with pytest.raises(SchemaValidationError, match="PartialArtifact objects"):
+        merge_shard_documents(
+            [document],
+            expectations,
+            partial_artifacts=[{"path": "not-a-partial-object"}],
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("path", ""),
+        ("size_bytes", -1),
+        ("size_bytes", True),
+        ("size_bytes", 1.0),
+        ("size_bytes", "0"),
+        ("sha256", "A" * 64),
+        ("sha256", "0" * 63),
+        ("sha256", "g" * 64),
+        ("sha256", 0),
+        ("state", "bogus"),
+    ],
+)
+def test_merge_envelope_rejects_malformed_partial_representations(
+    field: str, value: Any
+) -> None:
+    partial = {
+        "path": "partial.tmp",
+        "size_bytes": None,
+        "sha256": None,
+        "state": "partial_interrupted_write",
+    }
+    partial[field] = value
+    with pytest.raises(SchemaValidationError):
+        sharding.validate_merge_envelope(_manual_incomplete_envelope([partial]))
+
+
+def test_merge_envelope_rejects_duplicate_partial_paths() -> None:
+    partial = {
+        "path": "duplicate.tmp",
+        "size_bytes": None,
+        "sha256": None,
+        "state": "partial_interrupted_write",
+    }
+    with pytest.raises(SchemaValidationError, match="paths must be unique"):
+        sharding.validate_merge_envelope(_manual_incomplete_envelope([partial, dict(partial)]))
 
 
 def test_atomic_write_rejects_non_bytes_and_existing_symlink(tmp_path: Path) -> None:
