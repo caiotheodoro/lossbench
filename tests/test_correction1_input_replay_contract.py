@@ -422,3 +422,91 @@ def test_payment_exponent_numeric_string_is_finite_positive_decimal_input():
     outcome = compute_repair_decision_from_state(state)
     assert outcome["verdict"] == "REPAIR_SAFE"
     assert outcome["repair"] == "approve"
+
+
+def _write_multistep_replay_source(source: Path, *, mixed_step1=False):
+    source.mkdir()
+    (source / "runconfig.json").write_text(
+        json.dumps({"max_steps": 2, "prompt_version": 2})
+    )
+    rows = []
+    with pinned_prompt_version(2):
+        tasks = [task for domain in DOMAINS for task in generate_suite(domain, 7, 1)]
+    for task in tasks:
+        rows.append(
+            {
+                "arm": "m",
+                "task_id": task.id,
+                "seed": 7,
+                "step": 0,
+                "prompt_sha256": prompt_sha256(task.prompt),
+                "error": None,
+                "text": '{"verdict":"wrong"}',
+                "text_was_string": True,
+                "provider_model": "m",
+                "finish_reason": "stop",
+                "token_usage": {},
+                "usage_reported": True,
+                "cost": 0.0,
+            }
+        )
+        retry_prompt = (
+            f"Your previous answer for task '{task.id}' did not pass the domain "
+            f"verifier. Re-answer, reporting the correct outcome.\n\n{task.prompt}"
+        )
+        if mixed_step1:
+            with pinned_prompt_version(3):
+                v3_task = generate_suite(task.domain, 7, 1)[0]
+            retry_prompt = (
+                f"Your previous answer for task '{task.id}' did not pass the domain "
+                "verifier. Re-answer, reporting the correct outcome.\n\n"
+                f"{v3_task.prompt}"
+            )
+        rows.append(
+            {
+                "arm": "m",
+                "task_id": task.id,
+                "seed": 7,
+                "step": 1,
+                "prompt_sha256": prompt_sha256(retry_prompt),
+                "error": None,
+                "text": json.dumps(task.gold),
+                "text_was_string": True,
+                "provider_model": "m",
+                "finish_reason": "stop",
+                "token_usage": {},
+                "usage_reported": True,
+                "cost": 0.0,
+            }
+        )
+    (source / "completions.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return source / "completions.jsonl"
+
+
+def _multistep_replay_args(source_file: Path, out: Path):
+    args = _replay_args(source_file, out)
+    return [*args, "--max-steps", "2"]
+
+
+def test_direct_multistep_replay_valid_positive_control(tmp_path):
+    from lossbench.run.cli import main as full_run_main
+
+    completions = _write_multistep_replay_source(tmp_path / "source-multi")
+    out = tmp_path / "out-multi"
+    full_run_main(_multistep_replay_args(completions, out))
+    (run_dir,) = [path for path in out.iterdir() if path.is_dir()]
+    config = json.loads((run_dir / "runconfig.json").read_text())
+    assert config["prompt_version"] == 2
+    assert config["max_steps"] == 2
+
+
+def test_direct_multistep_mixed_retry_prompt_fails_before_output_state(tmp_path):
+    from lossbench.run.cli import main as full_run_main
+
+    completions = _write_multistep_replay_source(
+        tmp_path / "source-mixed-multi", mixed_step1=True
+    )
+    out = tmp_path / "out-mixed-multi"
+    with pytest.raises(SystemExit, match="does not reproduce the recorded run"):
+        full_run_main(_multistep_replay_args(completions, out))
+    assert not out.exists()
