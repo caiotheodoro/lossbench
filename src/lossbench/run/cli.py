@@ -566,18 +566,6 @@ def _main_impl(
                     "completions rows carry regime provenance but the sibling "
                     "runconfig does not; refusing to guess a consistent regime"
                 )
-        if recorded_runconfig is None:
-            parser.error(
-                "--replay-completions requires a sibling runconfig.json; "
-                "bare completions have no exact prompt-version provenance"
-            )
-        try:
-            recorded_prompt_version = _recorded_prompt_version(recorded_runconfig)
-        except ValueError as exc:
-            parser.error(str(exc))
-        if provenance_stack is None:
-            raise SystemExit("internal replay provenance stack is unavailable")
-        provenance_stack.enter_context(pinned_prompt_version(recorded_prompt_version))
         recorded_cost_reporting = _recorded_cost_reporting(args.replay_completions)
         if (
             isinstance(recorded_cost_reporting, dict)
@@ -596,6 +584,18 @@ def _main_impl(
                 "the artifact directory, or pass --unmetered to attest that the "
                 "recorded endpoint had zero direct token spend"
             )
+        if recorded_runconfig is None:
+            parser.error(
+                "--replay-completions requires a sibling runconfig.json; "
+                "bare completions have no exact prompt-version provenance"
+            )
+        try:
+            recorded_prompt_version = _recorded_prompt_version(recorded_runconfig)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if provenance_stack is None:
+            raise SystemExit("internal replay provenance stack is unavailable")
+        provenance_stack.enter_context(pinned_prompt_version(recorded_prompt_version))
         absent = [m for m in model_ids if m not in replay.arms()]
         if absent or replay.problems:
             parser.error(
