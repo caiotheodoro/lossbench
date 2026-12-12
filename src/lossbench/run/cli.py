@@ -609,7 +609,8 @@ def _main_impl(
         prompt_errors = _replay_prompt_provenance_errors(replay, args.seed, args.n_tasks)
         if prompt_errors:
             parser.error(
-                "completions prompt provenance is malformed or mixed before replay: "
+                "completions prompt provenance is malformed or mixed before replay; "
+                "replay does not reproduce the recorded run: "
                 + "; ".join(prompt_errors[:3])
             )
     model_class: str | None
