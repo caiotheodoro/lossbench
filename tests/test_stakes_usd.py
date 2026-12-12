@@ -1,7 +1,10 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+from lossbench.generate.prompt import PROMPT_VERSION_ENV
 
 
 def test_stakes_artifact_regenerates():
@@ -10,6 +13,7 @@ def test_stakes_artifact_regenerates():
         check=False,
         capture_output=True,
         text=True,
+        env={**os.environ, PROMPT_VERSION_ENV: "2"},
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

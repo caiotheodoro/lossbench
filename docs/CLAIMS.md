@@ -59,8 +59,12 @@ that. The trained-local control under `experiments/h1_control` can only back
   applies (amount tolerance, value-date rule, order of the checks) and the
   answer template listed enum values without quotes. Prompt version 2
   (`src/lossbench/generate/prompt.py`, `tests/test_prompt_v2.py`) states the
-  rules and quotes the values. Prompt hashes and every task's
-  `task_signature` changed with it (D013 corrects D011 on this); the
+  rules and quotes the values. Prompt version 3
+  (`src/lossbench/generate/prompt.py`, `tests/test_prompt_v3_exact_ladder.py`)
+  restates the reconciliation ladder's exact surface conventions for future
+  runs; versions 1 and 2 remain immutable historical prompt conditions and
+  are not like-for-like prompt-v3 measurements. Prompt hashes and every task's
+  `task_signature` changed with version 2 (D013 corrects D011 on this); the
   content and template signatures did not. Any dataset published before
   D011 carries version 1 prompts, and a verbatim-copy check between it and
   a version 2 suite finds nothing: use the content signature. C15 was

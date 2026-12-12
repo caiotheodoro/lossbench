@@ -27,6 +27,11 @@ CANONICAL_TRAIN_PER_DOMAIN = 500
 CANONICAL_EVAL_PER_DOMAIN = 1000
 CANONICAL_DOMAIN_ORDER = ("reconciliation", "payment_repair", "settlement")
 CANONICAL_SPLIT_ORDER = ("train", "eval")
+# The immutable committed digest artifact was generated under prompt version 2.
+# That artifact is historical provenance and is not rewritten when a newer
+# default prompt version exists. Pristine reproduction therefore pins version 2
+# explicitly instead of rediscovering it from mutable process state.
+CANONICAL_HF_PROMPT_VERSION = 2
 
 ARTIFACT_SCHEMA_VERSION = "lossbench-canonical-hf-digest-artifact-v1"
 ARTIFACT_SUITE = "finance-v1"
@@ -313,12 +318,7 @@ def parse_canonical_artifact_bytes(data: bytes) -> CanonicalArtifact:
 
 def immutable_artifact_bytes() -> bytes:
     """Read the package's one governed immutable canonical artifact resource."""
-    return (
-        resources.files("lossbench")
-        .joinpath("data")
-        .joinpath(ARTIFACT_RESOURCE)
-        .read_bytes()
-    )
+    return resources.files("lossbench").joinpath("data").joinpath(ARTIFACT_RESOURCE).read_bytes()
 
 
 def load_immutable_canonical_artifact() -> CanonicalArtifact:
@@ -340,7 +340,7 @@ def split_proof(artifact: CanonicalArtifact, split: str) -> CanonicalSplitProof:
     raise ValueError(f"canonical artifact does not contain required split {split!r}")
 
 
-def _pristine_domain_tasks(domain: str, *, seed: int, n_tasks: int):
+def _pristine_domain_tasks_at_pinned_prompt(domain: str, *, seed: int, n_tasks: int):
     """Generate one domain through shipped implementation modules, not the registry.
 
     This function is validation machinery only.  Runtime admission never calls
@@ -387,6 +387,14 @@ def _pristine_domain_tasks(domain: str, *, seed: int, n_tasks: int):
             verifier=verifier_settlement,
         )
     raise ValueError(f"unknown canonical finance-v1 domain {domain!r}")
+
+
+def _pristine_domain_tasks(domain: str, *, seed: int, n_tasks: int):
+    """Generate canonical-artifact rows under the artifact's pinned prompt version."""
+    from lossbench.generate.prompt import pinned_prompt_version
+
+    with pinned_prompt_version(CANONICAL_HF_PROMPT_VERSION):
+        return _pristine_domain_tasks_at_pinned_prompt(domain, seed=seed, n_tasks=n_tasks)
 
 
 def generate_canonical_artifact_document() -> dict[str, Any]:

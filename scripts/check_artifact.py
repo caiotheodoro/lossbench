@@ -67,6 +67,16 @@ def committed_run_dir() -> Path:
     return stubs[0]
 
 
+def _prompt_replay_env(runconfig: dict) -> dict[str, str]:
+    """Environment for regenerating/replaying exactly the recorded prompt condition.
+
+    A run recorded before D011 has no prompt_version key, which is the governed
+    historical encoding of prompt version 1. The artifact's own stamp is
+    binding for both real-completion replay and regenerable stub artifacts.
+    """
+    return {**os.environ, PROMPT_VERSION_ENV: str(runconfig.get("prompt_version", 1))}
+
+
 def _harness_args(runconfig: dict) -> list[str]:
     """CLI selection needed to reproduce this artifact, never to relabel it."""
 
@@ -188,8 +198,7 @@ def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
         ],
         check=True,
         cwd=REPO,
-        # A run recorded before D011 has no prompt_version: it saw version 1.
-        env={**os.environ, PROMPT_VERSION_ENV: str(runconfig.get("prompt_version", 1))},
+        env=_prompt_replay_env(runconfig),
     )
     return compare_replay(committed, _run_dir(into))
 
@@ -247,6 +256,7 @@ def check_one(committed: Path, into: Path) -> int:
         ],
         check=True,
         cwd=REPO,
+        env=_prompt_replay_env(runconfig),
     )
     same = compare(committed, _run_dir(into))
     return 0 if same else 1

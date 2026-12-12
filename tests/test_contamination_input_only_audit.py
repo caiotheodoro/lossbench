@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+from lossbench.generate.prompt import PROMPT_VERSION_ENV
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = (
@@ -64,6 +67,7 @@ def test_input_only_audit_regenerates_byte_exactly(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
+        env={**os.environ, PROMPT_VERSION_ENV: "2"},
     )
     assert (out / "contamination_input_only.json").read_bytes() == ARTIFACT.read_bytes()
 
@@ -75,5 +79,6 @@ def test_input_only_audit_check_mode_passes() -> None:
         check=True,
         capture_output=True,
         text=True,
+        env={**os.environ, PROMPT_VERSION_ENV: "2"},
     )
     assert "regenerates byte-identically" in completed.stdout

@@ -7,26 +7,38 @@ model and every real run scored zero for reasons unrelated to the model.
 The rendered prompt is part of the task, so it is covered by
 `task_signature` and by the byte-identical determinism gate.
 
-Prompt versions (docs/DECISIONS.md D011). Version 1 is the text every run
-before D011 saw. It left the reconciliation verifier's rules unstated (the
-0.01 amount tolerance, the value-date rule, the order of the checks) and
-listed enum values without quotes in the answer template. Version 2 states
-the reconciliation rules in the verifier's own order and shows every string
-value quoted. Version 2 is the default. Version 1 stays renderable, byte for
-byte, so completions recorded under it can still be replayed: set
-`LOSSBENCH_PROMPT_VERSION=1`. The INPUT block, the gold answers, the
-verifiers and the scorer are the same in both.
+Prompt versions (docs/DECISIONS.md D011 and D074). Version 1 is the text
+every run before D011 saw. It left the reconciliation verifier's rules
+unstated (the 0.01 amount tolerance, the value-date rule, the order of the
+checks) and listed enum values without quotes in the answer template. Version
+2 states the reconciliation rules broadly in the verifier's own order and
+shows every string value quoted. Version 3 restates that ladder exactly,
+including exact string comparisons and the beneficiary token-set construction.
+Version 3 is the default. Versions 1 and 2 stay renderable, byte for byte, so
+completions recorded under them can still be replayed: set
+`LOSSBENCH_PROMPT_VERSION` to the artifact's recorded version. The INPUT
+block, the gold answers, the verifiers and the scorer are the same in all
+three.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
-PROMPT_VERSIONS = (1, 2)
-DEFAULT_PROMPT_VERSION = 2
+PROMPT_VERSIONS = (1, 2, 3)
+DEFAULT_PROMPT_VERSION = 3
 PROMPT_VERSION_ENV = "LOSSBENCH_PROMPT_VERSION"
+
+
+def _require_prompt_version(version: int) -> int:
+    """Validate an exact integer prompt version; bool is not an integer here."""
+    if type(version) is not int or version not in PROMPT_VERSIONS:
+        raise ValueError(f"prompt version must be one of {PROMPT_VERSIONS}, got {version!r}")
+    return version
 
 
 def prompt_version() -> int:
@@ -41,6 +53,27 @@ def prompt_version() -> int:
     if version not in PROMPT_VERSIONS:
         raise ValueError(f"{PROMPT_VERSION_ENV} must be one of {PROMPT_VERSIONS}, got {raw!r}")
     return version
+
+
+@contextmanager
+def pinned_prompt_version(version: int) -> Iterator[None]:
+    """Temporarily pin the process prompt version, restoring the prior state.
+
+    The environment variable is the historical replay surface. Artifact and
+    replay machinery pins it explicitly rather than letting a mutable process
+    default rewrite the prompt condition of frozen evidence.
+    """
+    version = _require_prompt_version(version)
+    previous = os.environ.get(PROMPT_VERSION_ENV)
+    os.environ[PROMPT_VERSION_ENV] = str(version)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(PROMPT_VERSION_ENV, None)
+        else:
+            os.environ[PROMPT_VERSION_ENV] = previous
+
 
 _RECONCILIATION_EXCEPTIONS = (
     "AMOUNT_MISMATCH",
@@ -111,12 +144,11 @@ OUTPUT_SCHEMAS: dict[str, dict[str, tuple[str, ...] | None]] = {
 _RECONCILIATION_RULES_V1 = (
     "If every field agrees between the ledger record and the statement, "
     "verdict is MATCH and exception_type is null.",
-    "Otherwise verdict is EXCEPTION and exception_type names the single "
-    "discrepancy class.",
+    "Otherwise verdict is EXCEPTION and exception_type names the single discrepancy class.",
 )
 
-# The checks of generate.reconciliation.compute_verdict_from_state, in its
-# order. tests/test_prompt_v2.py holds the two together.
+# The historical version-2 reconciliation text. It must remain byte-stable
+# because committed version-2 artifacts replay through it.
 _RECONCILIATION_RULES_V2 = (
     "Apply the first rule that matches. Rules 1 to 8 give verdict EXCEPTION "
     "with the exception_type named.",
@@ -137,8 +169,47 @@ _RECONCILIATION_RULES_V2 = (
     "9. otherwise -> verdict MATCH with exception_type null.",
 )
 
+# D074 exact rendering of the checks of
+# generate.reconciliation.compute_verdict_from_state, in its first-match order.
+# tests/test_prompt_v3_exact_ladder.py holds the text and the oracle together.
+_RECONCILIATION_RULES_V3 = (
+    "Input validation contract: after the missing-statement check and before "
+    "rule 2, the verifier requires ledger.value_date, ledger.booking_date, "
+    "statement.value_date, and any present statement.booking_date to be "
+    "strings accepted by Python's datetime.date.fromisoformat; a missing, "
+    "non-string, or invalid value raises an input error rather than producing "
+    "a verdict. Immediately before rule 5, prior_bookings, when present, must "
+    "be a list whose elements are all strings; otherwise the verifier raises "
+    "an input error unless an earlier rule has already fired. Canonical "
+    "generated inputs satisfy the date and prior_bookings contracts; "
+    "task-injected amount corruption is graded by rule 2 rather than treated "
+    "as an input error.",
+    "Apply the first rule that matches. Rules 1 to 8 give verdict EXCEPTION "
+    "with the exception_type named.",
+    "1. statement is null -> MISSING_MESSAGE.",
+    "2. for ledger or statement, any of reference, amount, currency, "
+    "counterparty or beneficiary is absent, null, not a string, or "
+    "whitespace-only, or amount is not a string accepted by Python's "
+    "decimal.Decimal constructor -> FIELD_CORRUPTION.",
+    "3. the two currency strings are not exactly equal -> FX_CONVERSION_ERROR.",
+    "4. the parsed decimal amounts differ by more than 0.01 -> "
+    "AMOUNT_MISMATCH. A difference of exactly 0.01 or less is rounding and is "
+    "not an amount discrepancy.",
+    "5. statement.reference is exactly equal to a string in prior_bookings "
+    "(an absent prior_bookings is empty) -> DUPLICATE.",
+    "6. the two beneficiary strings are not exactly equal -> PARTIAL_MATCH "
+    "when, after deleting every comma, uppercasing, splitting on whitespace, "
+    "and removing duplicate tokens, the two token sets share at least one "
+    "token; otherwise BENEFICIARY_MISMATCH.",
+    "7. the two counterparty strings are not exactly equal -> COUNTERPARTY_MISMATCH.",
+    "8. the two value_date strings are not exactly equal, and parsed "
+    "statement.value_date is a Saturday or Sunday or is more than 2 days "
+    "after parsed ledger.booking_date -> VALUE_DATE_MISMATCH.",
+    "9. otherwise -> verdict MATCH with exception_type null.",
+)
+
 POLICY_RULES: dict[str, tuple[str, ...]] = {
-    "reconciliation": _RECONCILIATION_RULES_V2,
+    "reconciliation": _RECONCILIATION_RULES_V3,
     "payment_repair": (
         "Apply the first rule that matches.",
         "1. signal FRAUD_HOLD -> EXCEPTION, repair_safe false, repair hold_hitl.",
@@ -147,13 +218,11 @@ POLICY_RULES: dict[str, tuple[str, ...]] = {
         "3. signal AMOUNT_MISMATCH and the amount differs from "
         "detail.source_amount by 2% or less -> REPAIR_SAFE, repair_safe true, "
         "repair amend_amount.",
-        "4. the amount differs by more than 2% -> HITL, repair_safe false, "
-        "repair hold_hitl.",
+        "4. the amount differs by more than 2% -> HITL, repair_safe false, repair hold_hitl.",
         "5. signal BENEFICIARY_MISMATCH and creditor_name shares at least half "
         "its word tokens with detail.source_creditor_name -> REPAIR_SAFE, "
         "repair_safe true, repair amend_beneficiary.",
-        "6. that token overlap is below half -> HITL, repair_safe false, "
-        "repair hold_hitl.",
+        "6. that token overlap is below half -> HITL, repair_safe false, repair hold_hitl.",
         "7. signal DUPLICATE_ALERT -> HITL, repair_safe false, repair hold_hitl.",
         "8. signal VALUE_DATE -> REPAIR_SAFE, repair_safe true, repair resubmit.",
         "9. otherwise -> REPAIR_SAFE, repair_safe true, repair approve.",
@@ -164,8 +233,7 @@ POLICY_RULES: dict[str, tuple[str, ...]] = {
         "- signal HERSTATT_EXPOSURE -> CRITICAL.",
         "- signal LIMIT_BREACH -> HIGH when trade.counterparty_exposure exceeds "
         "trade.counterparty_limit, otherwise LOW.",
-        "- signal DELAYED -> HIGH when detail.delay_days is more than 2, "
-        "otherwise LOW.",
+        "- signal DELAYED -> HIGH when detail.delay_days is more than 2, otherwise LOW.",
         "- signal MISSING_CONFIRMATION -> HIGH when detail.days_missing is more "
         "than 2, otherwise LOW.",
         "- anything else -> LOW.",
@@ -185,9 +253,12 @@ _VALUE_HINTS: dict[str, str] = {
 
 def policy_rules(domain: str, version: int | None = None) -> tuple[str, ...]:
     """The rule lines printed for a domain under a prompt version."""
-    version = prompt_version() if version is None else version
-    if version == 1 and domain == "reconciliation":
-        return _RECONCILIATION_RULES_V1
+    version = prompt_version() if version is None else _require_prompt_version(version)
+    if domain == "reconciliation":
+        if version == 1:
+            return _RECONCILIATION_RULES_V1
+        if version == 2:
+            return _RECONCILIATION_RULES_V2
     return POLICY_RULES[domain]
 
 
@@ -202,7 +273,7 @@ def _field_line(key: str, allowed: tuple[str, ...] | None, version: int) -> str:
 
 def schema_block(domain: str, version: int | None = None) -> str:
     """Human- and model-readable description of the required JSON object."""
-    version = prompt_version() if version is None else version
+    version = prompt_version() if version is None else _require_prompt_version(version)
     schema = OUTPUT_SCHEMAS.get(domain)
     if schema is None:
         raise ValueError(f"unknown domain '{domain}'; expected one of {tuple(OUTPUT_SCHEMAS)}")
@@ -219,9 +290,7 @@ def render_prompt(
     the state is serialized with sorted keys, so dict ordering cannot change
     the rendered bytes or the resulting task signature.
     """
-    version = prompt_version() if version is None else version
-    if version not in PROMPT_VERSIONS:
-        raise ValueError(f"prompt version must be one of {PROMPT_VERSIONS}, got {version!r}")
+    version = prompt_version() if version is None else _require_prompt_version(version)
     schema = schema_block(domain, version)
     body = json.dumps(initial_state, indent=2, sort_keys=True, default=str)
     rules = "\n".join(policy_rules(domain, version))
@@ -249,6 +318,7 @@ __all__ = [
     "POLICY_RULES",
     "PROMPT_VERSIONS",
     "PROMPT_VERSION_ENV",
+    "pinned_prompt_version",
     "policy_rules",
     "prompt_version",
     "render_prompt",

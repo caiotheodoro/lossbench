@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from lossbench.generate.prompt import PROMPT_VERSION_ENV  # noqa: E402
 from scripts import check_artifact  # noqa: E402
 from scripts.check_determinism import compare  # noqa: E402
 
@@ -83,3 +84,33 @@ def test_the_committed_artifact_records_the_current_lock():
     doc = json.loads((COMMITTED / "runconfig.json").read_text())
     lock = hashlib.sha256((check_artifact.REPO / "uv.lock").read_bytes()).hexdigest()
     assert doc["uv_lock_sha256"] == lock
+
+
+def test_stub_regeneration_pins_the_recorded_prompt_version(tmp_path, monkeypatch):
+    """The stub artifact is historical evidence too: regeneration must not use
+    the mutable current default when the artifact says v2 (or omits v1)."""
+    run = tmp_path / "run"
+    shutil.copytree(COMMITTED, run)
+    config_path = run / "runconfig.json"
+    original = json.loads(config_path.read_text())
+    calls = []
+
+    def fake_run(*args, **kwargs):
+        calls.append(kwargs)
+        return None
+
+    monkeypatch.setattr(check_artifact.subprocess, "run", fake_run)
+    monkeypatch.setattr(check_artifact, "revision_status", lambda rc: ("ok", "revision ok"))
+    monkeypatch.setattr(check_artifact, "compare", lambda a, b: True)
+    monkeypatch.setattr(check_artifact, "_run_dir", lambda root: root)
+
+    for recorded, expected in ((2, "2"), (None, "1"), (3, "3")):
+        config = dict(original)
+        if recorded is None:
+            config.pop("prompt_version", None)
+        else:
+            config["prompt_version"] = recorded
+        config_path.write_text(json.dumps(config))
+        calls.clear()
+        assert check_artifact.check_one(run, tmp_path / "into") == 0
+        assert calls[-1]["env"][PROMPT_VERSION_ENV] == expected

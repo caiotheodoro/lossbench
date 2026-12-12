@@ -9,6 +9,7 @@ results" while a completed real-inference run sat in the tree.
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def _make_run(
     partial: bool = False,
     seed: int = 7,
     n_tasks: int = 3000,
-    prompt_version: int = 2,
+    prompt_version: int = 3,
     runconfig_runner: str | None = None,
 ) -> Path:
     run = root / name
@@ -128,8 +129,7 @@ def test_build_payload_renders_real_results_from_nested_run(tmp_path):
     assert "real-model-a" in card
     assert "No model results published" not in card
     assert (
-        "Immutable legacy `total_cost` accounting fields are not sourced per-token prices"
-        in card
+        "Immutable legacy `total_cost` accounting fields are not sourced per-token prices" in card
     )
     assert "must not be displayed as zero, free, or per-task cost" in card
     # the shipped payload carries the run's own files under results/
@@ -163,15 +163,42 @@ def test_build_payload_is_byte_deterministic(tmp_path):
     assert differ == []
 
 
-def test_payload_prompt_contract_is_prompt_v2(tmp_path):
-    """The shipped eval rows must carry the current prompt text: the v2
-    contract states the reconciliation rules in the verifier's order."""
+def test_payload_prompt_contract_is_canonical_prompt_v2(tmp_path):
+    """Shipped eval rows remain the immutable canonical prompt-v2 rows.
+
+    Prompt v3 is the default for future runs; the canonical HF digest artifact
+    is historical v2 provenance and is not rewritten by D074.
+    """
     out = tmp_path / "payload"
     publish.build_payload(out, per_domain=5, artifacts=tmp_path / "empty-artifacts")
     first = json.loads((out / "data" / "eval.jsonl").read_text().splitlines()[0])
     assert "RULES:" in first["prompt"]
     assert "VALUE_DATE_MISMATCH" in first["prompt"]
     assert "signature" not in first
+
+
+def test_canonical_payload_suite_pins_immutable_prompt_v2(monkeypatch, tmp_path):
+    """The immutable canonical HF digest artifact remains v2 even though v3 is
+    the future-run default; generation must not inherit mutable process state."""
+    monkeypatch.setenv("LOSSBENCH_PROMPT_VERSION", "3")
+    rows = publish._suite(101, 1)
+    assert rows[0].domain == "reconciliation"
+    assert "plain decimal" in rows[0].prompt
+    assert "decimal.Decimal constructor" not in rows[0].prompt
+    assert os.environ["LOSSBENCH_PROMPT_VERSION"] == "3"
+
+
+def test_honest_limits_distinguish_future_v3_from_immutable_canonical_v2_rows():
+    limits = publish._honest_limits(False)
+    assert "Prompt version 3 states the exact mechanical decision rules" in limits
+    assert "immutable canonical rows" in limits
+    assert "prompt-v2 historical provenance" in limits
+    assert "not every exact surface convention" in limits
+    assert "not like-for-like prompt-v3 measurements" in limits
+    # The old unconditional claim is false of the immutable v2 rows still shipped.
+    assert "whether it can guess an unpublished convention" not in limits
+    assert "Wave-4" not in limits
+    assert "pre/post" not in limits
 
 
 def test_card_never_carries_retracted_divergence_language(tmp_path):
@@ -659,9 +686,7 @@ def test_null_token_cost_requires_declared_unmetered_provenance(tmp_path):
     board["cost_reporting"] = {
         "schema": "lossbench-token-cost-reporting-v1",
         "rates_are_live_verified": False,
-        "models": {
-            "real-model-a": {"status": "not_applicable_unmetered_endpoint_no_token_rate"}
-        }
+        "models": {"real-model-a": {"status": "not_applicable_unmetered_endpoint_no_token_rate"}},
     }
     board_path.write_text(json.dumps(board))
     assert publish._results_table(board_path)
@@ -820,9 +845,7 @@ def test_provenance_incomplete_newer_board_does_not_suppress_valid_older_board(t
 
 
 @pytest.mark.parametrize("provenance_name", ["runconfig.json", "report.md"])
-def test_nonregular_provenance_newer_board_does_not_suppress_valid_older(
-    tmp_path, provenance_name
-):
+def test_nonregular_provenance_newer_board_does_not_suppress_valid_older(tmp_path, provenance_name):
     """A directory at a provenance path is malformed provenance, not a crash."""
     valid = _make_run(
         tmp_path,
@@ -862,9 +885,7 @@ def test_nonregular_leaderboard_newer_board_does_not_suppress_valid_older(tmp_pa
     assert publish.discover_run_dir(tmp_path) == valid
 
 
-def test_permission_error_inspecting_leaderboard_does_not_crash_discovery(
-    tmp_path, monkeypatch
-):
+def test_permission_error_inspecting_leaderboard_does_not_crash_discovery(tmp_path, monkeypatch):
     """An inaccessible run path is malformed evidence, not silent/crashing input."""
     valid = _make_run(
         tmp_path,
@@ -888,9 +909,7 @@ def test_permission_error_inspecting_leaderboard_does_not_crash_discovery(
     assert publish.discover_run_dir(tmp_path) == valid
 
 
-def test_permission_error_reading_leaderboard_does_not_crash_discovery(
-    tmp_path, monkeypatch
-):
+def test_permission_error_reading_leaderboard_does_not_crash_discovery(tmp_path, monkeypatch):
     valid = _make_run(
         tmp_path,
         "2026-12-04T000000-openai_compat-seed7-steps1",
@@ -914,9 +933,7 @@ def test_permission_error_reading_leaderboard_does_not_crash_discovery(
 
 
 @pytest.mark.parametrize("provenance_name", ["runconfig.json", "report.md"])
-def test_nonregular_provenance_fails_closed_when_it_is_the_only_board(
-    tmp_path, provenance_name
-):
+def test_nonregular_provenance_fails_closed_when_it_is_the_only_board(tmp_path, provenance_name):
     artifacts = tmp_path / "artifacts"
     run = _make_run(
         artifacts, "2026-12-06T000000-openai_compat-seed7-steps1", "openai_compat", n_tasks=60
@@ -1277,6 +1294,33 @@ def test_runconfig_integer_provenance_does_not_type_collapse(tmp_path):
             publish._require_matching_provenance(run / "leaderboard.json", board)
 
 
+def test_runconfig_prompt_version_is_typed_and_known(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    run = _publication_test_run(artifacts)
+    board = json.loads((run / "leaderboard.json").read_text())
+    original_config = json.loads((run / "runconfig.json").read_text())
+
+    for malformed in (True, False, "3", 3.0, 0, 4, None):
+        config = dict(original_config)
+        config["prompt_version"] = malformed
+        (run / "runconfig.json").write_text(json.dumps(config))
+        with pytest.raises(ValueError, match="prompt_version: runconfig has"):
+            publish._require_matching_provenance(run / "leaderboard.json", board)
+
+    for version in (1, 2, 3):
+        config = dict(original_config)
+        config["prompt_version"] = version
+        (run / "runconfig.json").write_text(json.dumps(config))
+        publish._require_matching_provenance(run / "leaderboard.json", board)
+
+    # Historical pre-D011 artifacts carry no key and are classified as prompt v1
+    # by the replay/publishing compatibility rule rather than rewritten.
+    config = dict(original_config)
+    config.pop("prompt_version")
+    (run / "runconfig.json").write_text(json.dumps(config))
+    publish._require_matching_provenance(run / "leaderboard.json", board)
+
+
 def test_dangling_runconfig_symlink_is_malformed_presence_not_missing(tmp_path):
     artifacts = tmp_path / "artifacts"
     run = _publication_test_run(artifacts)
@@ -1498,6 +1542,7 @@ def test_joint_metric_validation_skips_fraction_grid_for_partial_runs(tmp_path):
 
 # --- run-input validation regressions (scripts/full_run.py) ---------------
 
+
 def _load_full_run():
     spec = importlib.util.spec_from_file_location(
         "lossbench_full_run", _REPO_ROOT / "scripts" / "full_run.py"
@@ -1518,9 +1563,7 @@ def test_full_run_refuses_bad_n_tasks_before_any_output(tmp_path, n_tasks):
     after partial output. Both must now fail before the run directory or
     any artifact exists."""
     with pytest.raises(SystemExit):
-        full_run_main(
-            ["--out", str(tmp_path), "--n-tasks", n_tasks, "--seed", "7"]
-        )
+        full_run_main(["--out", str(tmp_path), "--n-tasks", n_tasks, "--seed", "7"])
     assert list(tmp_path.iterdir()) == []
 
 

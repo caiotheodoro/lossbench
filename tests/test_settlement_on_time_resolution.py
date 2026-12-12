@@ -2,7 +2,7 @@
 
 The mismatch: the settlement rules referenced ``signal ON_TIME`` while
 ``ON_TIME`` was absent from the schema's exception_type enum, so the schema
-block never offered it. The resolution shipped in prompt v2 is the
+block never offered it. The resolution retained in prompt v3 is the
 remove-from-enum branch of the issue's "add to signals or remove from rules":
 ON_TIME is never an exception_type value at all — it yields verdict MATCH
 with exception_type null — so the enum offers exactly the signals that can be
@@ -33,13 +33,13 @@ def test_on_time_is_a_signal_but_never_an_exception_type_value():
     assert set(SETTLEMENT_EXCEPTION_ENUM) == set(SIGNALS) - {"ON_TIME"}
 
 
-@pytest.mark.parametrize("version", (1, 2))
+@pytest.mark.parametrize("version", (1, 2, 3))
 def test_schema_block_does_not_offer_on_time_as_exception_type(version):
     block = schema_block("settlement", version)
     assert "ON_TIME" not in block
 
 
-@pytest.mark.parametrize("version", (1, 2))
+@pytest.mark.parametrize("version", (1, 2, 3))
 def test_rendered_settlement_prompt_states_the_on_time_null_mapping(version):
     state = {"settlement_signal": {"signal": "ON_TIME"}}
     rendered = render_prompt("i", state, "settlement", version=version)

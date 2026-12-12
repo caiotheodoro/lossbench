@@ -30,6 +30,7 @@ import urllib.error
 import urllib.request
 
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version
 
 
 def request_body(model: str, prompt: str, max_tokens: int) -> dict:
@@ -42,14 +43,28 @@ def request_body(model: str, prompt: str, max_tokens: int) -> dict:
     }
 
 
-def suite_prompts(seed: int, n_tasks: int) -> list[tuple[str, str]]:
-    """(task id, prompt) in the order `scripts.full_run` builds the suite."""
-    per_domain = n_tasks // len(DOMAINS)
-    return [
-        (task.id, task.prompt)
-        for domain in DOMAINS
-        for task in generate_suite(domain, seed=seed, n_tasks=per_domain)
-    ]
+def suite_prompts(
+    seed: int, n_tasks: int, *, version: int | None = None
+) -> list[tuple[str, str]]:
+    """(task id, prompt) in the order `scripts.full_run` builds the suite.
+
+    ``version`` is the explicit historical replay condition when reconstructing
+    a committed run; ``None`` intentionally uses the current prompt default for
+    a future run.
+    """
+
+    def build() -> list[tuple[str, str]]:
+        per_domain = n_tasks // len(DOMAINS)
+        return [
+            (task.id, task.prompt)
+            for domain in DOMAINS
+            for task in generate_suite(domain, seed=seed, n_tasks=per_domain)
+        ]
+
+    if version is None:
+        return build()
+    with pinned_prompt_version(version):
+        return build()
 
 
 def shard(prompts: list[tuple[str, str]], spec: str) -> list[tuple[str, str]]:

@@ -30,6 +30,7 @@ from lossbench.costs.usd import load_usd_profile
 from lossbench.eval.harness import parse_outcome
 from lossbench.generate import DOMAINS, generate_suite
 from lossbench.generate.payment_repair import SEVERITY_BY_SIGNAL
+from lossbench.generate.prompt import pinned_prompt_version
 from lossbench.generate.reconciliation import SEVERITY_BY_EXCEPTION
 from lossbench.metrics.bootstrap import (
     DEFAULT_SEED,
@@ -46,6 +47,13 @@ ROOT = Path(__file__).resolve().parents[2]
 RUN = ROOT / "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
 OUT = ROOT / "experiments/related_work_h2h/results"
 SEED = 20261209
+
+
+def _recorded_prompt_version() -> int:
+    """Prompt version recorded by the frozen seed-7 artifact this replay reads."""
+    config = json.loads((RUN / "runconfig.json").read_text())
+    return config.get("prompt_version", 1)
+
 N_FOLDS = 5
 CRC_ALPHA_MULTIPLIERS = (0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0)
 PROFILE_IDS = ("reconciliation", "principal_risk", "usd_back_office_v1")
@@ -232,14 +240,17 @@ def _train_w2_classifier_rows() -> dict[str, Any]:
     before merge. Reproduction loads that frozen file instead of retraining,
     because sklearn/liblinear floating-point behavior is platform-dependent.
     """
-    train = {
-        d: generate_suite(d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"])
-        for d in DOMAINS
-    }
-    evals = {
-        d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
-        for d in DOMAINS
-    }
+    with pinned_prompt_version(_recorded_prompt_version()):
+        train = {
+            d: generate_suite(
+                d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"]
+            )
+            for d in DOMAINS
+        }
+        evals = {
+            d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
+            for d in DOMAINS
+        }
     tasks = [t for d in DOMAINS for t in evals[d]]
     class_severity = {d: {_label(t.gold): t.severity for t in train[d]} for d in DOMAINS}
     by_domain_rows = {d: [i for i, t in enumerate(tasks) if t.domain == d] for d in DOMAINS}
@@ -288,15 +299,18 @@ def load_w2() -> dict[str, Any]:
     liblinear, BLAS and CPU-kernel floating-point differences. The trained
     classifiers remain control arms only and are not model evidence.
     """
-    evals = {
-        d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
-        for d in DOMAINS
-    }
+    with pinned_prompt_version(_recorded_prompt_version()):
+        evals = {
+            d: generate_suite(d, seed=FROZEN["eval_seed"], n_tasks=FROZEN["eval_tasks_per_domain"])
+            for d in DOMAINS
+        }
+        train = {
+            d: generate_suite(
+                d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"]
+            )
+            for d in DOMAINS
+        }
     tasks = [t for d in DOMAINS for t in evals[d]]
-    train = {
-        d: generate_suite(d, seed=FROZEN["train_seed"], n_tasks=FROZEN["train_tasks_per_domain"])
-        for d in DOMAINS
-    }
     class_severity = {d: {_label(t.gold): t.severity for t in train[d]} for d in DOMAINS}
 
     path = OUT / "w2_d003_frozen_inputs.json"
