@@ -608,10 +608,41 @@ def _main_impl(
             parser.error(f"cannot replay {args.replay_completions}: {exc}")
         prompt_errors = _replay_prompt_provenance_errors(replay, args.seed, args.n_tasks)
         if prompt_errors:
-            parser.error(
+            raise SystemExit(
                 "completions prompt provenance is malformed or mixed before replay; "
                 "replay does not reproduce the recorded run: "
                 + "; ".join(prompt_errors[:3])
+            )
+    preplayed_models: dict[str, tuple] = {}
+    if mode == RUNNER_REPLAY:
+        # Execute the replay once before the output directory exists. This is
+        # not a second measurement and not inference: it is the same stored-
+        # completion re-score, performed early so mixed/missing prompt or step
+        # provenance is fail-closed before partial replay state can be written.
+        # The returned trial objects are reused below rather than scored twice.
+        assert replay is not None
+        preflight_source = ReplaySource(args.replay_completions)
+        for model_id in model_ids:
+            preplayed_models[model_id] = _evaluate_model(
+                model_id,
+                args.seed,
+                args.n_tasks,
+                args.trials,
+                mode,
+                max_steps=args.max_steps,
+                replay=preflight_source,
+                trial_seed_base=replay_trial_seed_base,
+                unmetered=args.unmetered,
+                harness=harness_selection,
+                record_provenance=regime_metadata,
+            )
+        if preflight_source.problems or preflight_source.unserved():
+            raise SystemExit(
+                "replay does not reproduce the recorded run before output: "
+                f"{len(preflight_source.problems)} calls had no faithful record "
+                f"({preflight_source.problems[:3]}), "
+                f"{preflight_source.unserved()} recorded calls were never requested. "
+                "Check --seed, --n-tasks, --trials, --max-steps and --models."
             )
     model_class: str | None
     if mode == RUNNER_REAL:
@@ -804,24 +835,27 @@ def _main_impl(
 
     for model_id in model_ids:
         try:
-            tasks, results, summary = _evaluate_model(
-                model_id,
-                args.seed,
-                args.n_tasks,
-                args.trials,
-                mode,
-                max_steps=args.max_steps,
-                tracker=tracker,
-                base_url=base_url,
-                prices=prices,
-                sampling=sampling,
-                log=log,
-                replay=replay,
-                trial_seed_base=replay_trial_seed_base,
-                unmetered=args.unmetered,
-                harness=harness_selection,
-                record_provenance=regime_metadata,
-            )
+            if mode == RUNNER_REPLAY:
+                tasks, results, summary = preplayed_models[model_id]
+            else:
+                tasks, results, summary = _evaluate_model(
+                    model_id,
+                    args.seed,
+                    args.n_tasks,
+                    args.trials,
+                    mode,
+                    max_steps=args.max_steps,
+                    tracker=tracker,
+                    base_url=base_url,
+                    prices=prices,
+                    sampling=sampling,
+                    log=log,
+                    replay=replay,
+                    trial_seed_base=replay_trial_seed_base,
+                    unmetered=args.unmetered,
+                    harness=harness_selection,
+                    record_provenance=regime_metadata,
+                )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
             budget_abort_msg = (
@@ -883,7 +917,7 @@ def _main_impl(
         }
         for arm_id, (tasks, results) in arms.items()
     }
-    if replay is not None and (replay.problems or replay.unserved()):
+    if replay is not None and not preplayed_models and (replay.problems or replay.unserved()):
         # The harness records a runner exception as a provider failure, so an
         # unfaithful replay would otherwise be scored and written as a result.
         raise SystemExit(

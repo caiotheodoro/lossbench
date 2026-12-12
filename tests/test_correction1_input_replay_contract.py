@@ -347,14 +347,13 @@ def test_direct_replay_pins_valid_v2_positive_control_and_restores_environment(
     assert PROMPT_VERSION_ENV not in os.environ
 
 
-def test_direct_replay_mixed_prompt_version_fails_before_any_output_state(tmp_path, capsys):
+def test_direct_replay_mixed_prompt_version_fails_before_any_output_state(tmp_path):
     from lossbench.run.cli import main as full_run_main
 
     completions = _write_replay_source(tmp_path / "source", mixed_hash=True)
     out = tmp_path / "out"
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match="malformed or mixed"):
         full_run_main(_replay_args(completions, out))
-    assert "malformed or mixed" in capsys.readouterr().err
     assert not out.exists()
 
 
