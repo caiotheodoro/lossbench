@@ -14,8 +14,12 @@ _PUBLISH_PATH = _REPO_ROOT / "packaging" / "hf" / "publish.py"
 
 _CARD_SECTIONS = [
     "Overview",
+    "Quick Start",
     "Tasks",
     "Row format",
+    "Top-level row fields",
+    "Curation and annotation",
+    "Bias and limitations",
     "License",
     "Use boundaries",
     "Severity taxonomy",
@@ -92,6 +96,7 @@ def _card() -> str:
         ),
         reproducibility_notes="Identical seeds reproduce byte-identical suites and results.",
         contact="LossBench team (lossbench@example.com)",
+        source_revision="483bb2b28f0f1cbefff1fbc218d7c542ec82764c",
     )
 
 
@@ -143,7 +148,7 @@ def test_validate_eval_yaml_rejects_missing(remove):
 def test_dataset_card_sections():
     card = _card()
     for section in _CARD_SECTIONS:
-        assert f"## {section}" in card
+        assert f"## {section}" in card or f"### {section}" in card
     assert "pluggable" in card
 
 

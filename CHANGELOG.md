@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-12: publication metadata and dataset-card contract
+
+- **Package publication metadata is explicit.** `pyproject.toml` now wires
+  the readme, Apache-2.0 license expression and license file, authors,
+  maintainers, classifiers, keywords, and source/issue/changelog URLs.
+  `CITATION.cff` records software citation metadata consistent with version
+  `0.1.0`, and `CONTRIBUTING.md` records validation, immutable-evidence, and
+  no-unauthorized-publication boundaries. This is metadata machinery only:
+  it does not claim a package-index upload, a new release tag, or live Hub
+  state.
+- **The Hugging Face dataset card is a stricter render contract.** The card
+  now carries a pinned-source Quick Start using
+  `load_dataset("caiotheodoro/lossbench-finance-v1")`, a type-accurate scoring
+  example, field-by-field exported-row documentation including nested object
+  variants, programmatic curation/no-human-annotation disclosure, numbered
+  bias and limitation boundaries, and retained contamination, severity,
+  cost-model, coverage, evidence, privacy, and human-override caveats.
+- **Shared metric definitions ship in the local payload.** The publisher
+  validates package/citation/changelog/contributing/metric-definition
+  consistency and copies exact `CHANGELOG.md`, `CITATION.cff`,
+  `CONTRIBUTING.md`, and `metrics/definitions.md` bytes into the staged
+  payload before fail-closed governance scanning. Changelog inclusion is
+  provenance wiring, not release evidence. Missing files, inconsistent
+  metadata, strict-template failures, a dirty tracked source tree, malformed
+  source revision, or scanner findings abort before replacement or upload.
+  No external publication was performed (`docs/DECISIONS.md` D070).
+
 ### 2026-12-09: HSR frozen-closure correction
 
 - **The frozen harness bytes are restored exactly.** `src/lossbench/eval/harness.py`

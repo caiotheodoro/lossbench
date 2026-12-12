@@ -136,6 +136,8 @@ def test_build_payload_renders_real_results_from_nested_run(tmp_path):
     assert (out / "results" / "leaderboard.json").exists()
     assert (out / "results" / "report.md").exists()
     assert (out / "results" / "runconfig.json").exists()
+    for relative in ("CHANGELOG.md", "CITATION.cff", "CONTRIBUTING.md", "metrics/definitions.md"):
+        assert (out / relative).read_bytes() == (_REPO_ROOT / relative).read_bytes()
 
 
 def test_build_payload_is_byte_deterministic(tmp_path):

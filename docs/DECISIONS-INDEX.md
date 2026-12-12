@@ -76,3 +76,4 @@ are display facts, not renumbering or approval to edit history.
 | 67 | D067 | 2026-12-11 | oracle-free run integration and regime-stamped artifact admission | 1997 | no |
 | 68 | D068 | 2026-12-11 | strict duplicate-free provenance encoding, completion-row admission, nested-stamp rejection, and exact raw-object output contract | 2014 | no |
 | 69 | D069 | 2026-12-12 | issue #16 contamination closeout scoping; exact-copy controls are not robustness evidence | 2031 | no |
+| 70 | D070 | 2026-12-12 | issue #21 publication metadata/card contract; no external publication | 2049 | no |

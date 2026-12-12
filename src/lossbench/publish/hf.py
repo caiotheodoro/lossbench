@@ -25,10 +25,14 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from pathlib import Path
+
+import yaml
 
 from lossbench.contamination.minhash import audit_summary_only, audit_task_inputs
 from lossbench.contamination.monitor import monitor_report
@@ -73,6 +77,132 @@ DEFAULT_REPO = "caiotheodoro/lossbench-finance-v1"
 LICENSE = "cc-by-4.0"
 COST_MODELS = ["flat", "reconciliation", "principal_risk", "review_heavy"]
 SEVERITY_BANDS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
+def _source_revision() -> str:
+    """Return the clean source commit that may be pinned in a rendered card.
+
+    The Quick Start pins a commit rather than an index release. Pinning HEAD
+    while tracked publication machinery differs from HEAD would point readers
+    at bytes that did not render the card, so a dirty tracked tree fails
+    closed instead of receiving a fallback or invented revision.
+    """
+
+    def git(*args: str) -> str:
+        completed = subprocess.run(
+            ["git", *args],
+            cwd=_REPO_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if completed.returncode != 0:
+            raise ValueError(
+                "publication payload requires a git checkout with a readable source revision"
+            )
+        return completed.stdout.strip()
+
+    revision = git("rev-parse", "HEAD")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError(f"git HEAD is not a lowercase commit SHA: {revision!r}")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise ValueError(
+            "tracked source tree is dirty; refusing to pin a commit that does "
+            "not contain the exact publication machinery being rendered"
+        )
+    return revision
+
+
+_PUBLICATION_DOCUMENTS = (
+    ("CHANGELOG.md", Path("CHANGELOG.md")),
+    ("CITATION.cff", Path("CITATION.cff")),
+    ("CONTRIBUTING.md", Path("CONTRIBUTING.md")),
+    ("metrics/definitions.md", Path("metrics/definitions.md")),
+)
+
+
+def _regular_source_file(relative: str) -> Path:
+    """Return a canonical regular tracked-file source or fail publication closed."""
+    path = _REPO_ROOT / relative
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"required publication document is not a regular file: {relative}")
+    return path
+
+
+def _validate_publication_documents() -> None:
+    """Validate package/citation/changelog/metric-contract wiring before copying.
+
+    This is a consistency gate, not a release claim. The changelog is required
+    to retain an Unreleased section and must not invent a release section for
+    the package version merely because packaging metadata carries that version.
+    """
+
+    project = tomllib.loads(_regular_source_file("pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]
+    version = project.get("version")
+    if not isinstance(version, str) or not version:
+        raise ValueError("pyproject.toml project.version must be a non-empty string")
+    if project.get("readme") != "README.md":
+        raise ValueError("pyproject.toml must wire README.md as the package readme")
+    license_value = project.get("license")
+    if license_value != "Apache-2.0":
+        raise ValueError("pyproject.toml must carry SPDX license expression Apache-2.0")
+    if "LICENSE" not in project.get("license-files", []):
+        raise ValueError("pyproject.toml must wire LICENSE as a license file")
+
+    citation_text = _regular_source_file("CITATION.cff").read_text(encoding="utf-8")
+    citation = yaml.safe_load(citation_text)
+    if not isinstance(citation, dict):
+        raise ValueError("CITATION.cff must be a YAML mapping")
+    if citation.get("cff-version") != "1.2.0" or citation.get("type") != "software":
+        raise ValueError("CITATION.cff must be CFF 1.2.0 software metadata")
+    if citation.get("version") != version:
+        raise ValueError("CITATION.cff version must match pyproject.toml")
+    if citation.get("license") != "Apache-2.0":
+        raise ValueError("CITATION.cff license must match the source license")
+    if citation.get("repository-code") != "https://github.com/caiotheodoro/lossbench":
+        raise ValueError("CITATION.cff repository-code must name the source repository")
+
+    changelog = _regular_source_file("CHANGELOG.md").read_text(encoding="utf-8")
+    if not changelog.startswith("# Changelog\n") or "## [Unreleased]" not in changelog:
+        raise ValueError("CHANGELOG.md must retain a # Changelog heading and Unreleased section")
+    release_heading = re.compile(rf"^## \[{re.escape(version)}\]", re.MULTILINE)
+    if release_heading.search(changelog):
+        raise ValueError(
+            f"CHANGELOG.md contains a [{version}] release heading; this publication "
+            "path may not infer or fabricate package-release state"
+        )
+
+    contributing = _regular_source_file("CONTRIBUTING.md").read_text(encoding="utf-8")
+    for fragment in ("make validate", "frozen", "must not upload to PyPI or Hugging Face"):
+        if fragment not in contributing:
+            raise ValueError(f"CONTRIBUTING.md is missing required boundary text: {fragment}")
+
+    definitions = _regular_source_file("metrics/definitions.md").read_text(encoding="utf-8")
+    for fragment in (
+        "lossbench-same-sample-metrics-v1",
+        "pass@1",
+        "pass^k",
+        "Expected calibration error",
+        "Contamination measurement contract",
+        "Token cost is not operational loss",
+        "lossbench-run-regime-v1",
+    ):
+        if fragment not in definitions:
+            raise ValueError(
+                f"metrics/definitions.md is missing required contract text: {fragment}"
+            )
+
+
+def _stage_publication_documents(out: Path) -> None:
+    """Copy the exact source documents that a future authorized upload ships."""
+    _validate_publication_documents()
+    for source_relative, destination_relative in _PUBLICATION_DOCUMENTS:
+        source = _regular_source_file(source_relative)
+        destination = out / destination_relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
 
 
 def _load_exporter():
@@ -1414,6 +1544,11 @@ def _build_payload_into(
         json.dumps(weights, indent=2, default=str) + "\n", encoding="utf-8"
     )
 
+    # Publication metadata and the shared metric contract are payload bytes,
+    # not merely repository-side documentation. Validation happens before the
+    # copy and the governance scan below covers the copied files as well.
+    _stage_publication_documents(out)
+
     cost_risk_path = _REPO_ROOT / "derived-artifacts/cost-risk-replay-seed7/cost_risk_replay.json"
     critical_outcome = (
         critical_outcome_evidence(strict_json_loads(cost_risk_path.read_text(encoding="utf-8")))
@@ -1478,6 +1613,7 @@ def _build_payload_into(
             "than `main`."
         ),
         contact="https://github.com/caiotheodoro/lossbench/issues",
+        source_revision=_source_revision(),
         results_table=results_table,
         coverage_note=coverage_note,
         severity_composition_table=render_card_composition_table(composition),
