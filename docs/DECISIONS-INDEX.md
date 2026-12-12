@@ -78,3 +78,4 @@ are display facts, not renumbering or approval to edit history.
 | 69 | D069 | 2026-12-12 | issue #16 contamination closeout scoping; exact-copy controls are not robustness evidence | 2031 | no |
 | 70 | D070 | 2026-12-12 | issue #21 publication metadata/card contract; no external publication | 2049 | no |
 | 71 | D071 | 2026-12-12 | Hugging Face/Arrow row normalization is an explicit consumer contract | 2068 | no |
+| 72 | D072 | 2026-12-12 | canonical-only Hugging Face row admission amendment | 2082 | no |
