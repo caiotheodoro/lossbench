@@ -81,3 +81,5 @@ are display facts, not renumbering or approval to edit history.
 | 72 | D072 | 2026-12-12 | canonical-only Hugging Face row admission amendment | 2082 | no |
 | 73 | D073 | 2026-12-12 | immutable canonical HF provenance artifact redesign | 2098 | no |
 | 74 | D074 | 2026-12-12 | prompt version 3 exact reconciliation ladder and historical prompt comparability classification | 2113 | no |
+| 75 | D075 | 2026-12-12 | correction-1 exact valid-input domain and replay prompt pinning | 2127 | no |
+| 76 | D076 | 2026-12-12 | correction-1 strict payment input-domain amendment | 2141 | no |
