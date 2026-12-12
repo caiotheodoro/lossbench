@@ -117,8 +117,8 @@ def test_payment_beneficiary_discriminator_uses_jaccard_union_not_creditor_half(
     state = payment_state("BENEFICIARY_MISMATCH", creditor_name="A B")
     state["exception_signal"]["detail"]["source_creditor_name"] = "A C D E"
     outcome = compute_repair_decision_from_state(state)
-    # One shared token over union {A,B,C,D,E}: 1/4 = 0.25, not one of two
-    # creditor tokens (0.5). The verifier must therefore choose HITL.
+    # One shared token over union {A,B,C,D,E}: exact Jaccard is 1/5 = 0.2.
+    # A creditor-relative denominator would be 1/2 = 0.5; exact Jaccard chooses HITL.
     assert outcome["verdict"] == "HITL"
     assert outcome["repair_safe"] is False
 
