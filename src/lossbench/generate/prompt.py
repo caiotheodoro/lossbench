@@ -42,17 +42,19 @@ def _require_prompt_version(version: int) -> int:
 
 
 def prompt_version() -> int:
-    """The prompt version in force: the environment override, else the default."""
+    """The prompt version in force: the environment override, else the default.
+
+    The environment spelling is exact: no whitespace stripping, sign, leading
+    zero, or integer-like coercion. Empty and whitespace-only values are
+    malformed rather than silently meaning either unset or a pinned version.
+    """
     raw = os.environ.get(PROMPT_VERSION_ENV)
-    if raw is None or not raw.strip():
+    if raw is None:
         return DEFAULT_PROMPT_VERSION
-    try:
-        version = int(raw)
-    except ValueError:
-        version = -1
-    if version not in PROMPT_VERSIONS:
-        raise ValueError(f"{PROMPT_VERSION_ENV} must be one of {PROMPT_VERSIONS}, got {raw!r}")
-    return version
+    exact = {"1": 1, "2": 2, "3": 3}
+    if raw not in exact:
+        raise ValueError(f"{PROMPT_VERSION_ENV} must be exactly '1', '2', or '3', got {raw!r}")
+    return exact[raw]
 
 
 @contextmanager
@@ -190,7 +192,11 @@ _RECONCILIATION_RULES_V3 = (
     "2. for ledger or statement, any of reference, amount, currency, "
     "counterparty or beneficiary is absent, null, not a string, or "
     "whitespace-only, or amount is not a string accepted by Python's "
-    "decimal.Decimal constructor -> FIELD_CORRUPTION.",
+    "decimal.Decimal constructor -> FIELD_CORRUPTION. If either amount string "
+    "is accepted by decimal.Decimal but is NaN or infinite, the verifier "
+    "instead raises a controlled input error before any verdict; finite "
+    "positive, zero, negative, ordinary, and exponent decimal spellings are "
+    "compared by decimal ordering.",
     "3. the two currency strings are not exactly equal -> FX_CONVERSION_ERROR.",
     "4. the parsed decimal amounts differ by more than 0.01 -> "
     "AMOUNT_MISMATCH. A difference of exactly 0.01 or less is rounding and is "
@@ -208,40 +214,113 @@ _RECONCILIATION_RULES_V3 = (
     "9. otherwise -> verdict MATCH with exception_type null.",
 )
 
+
+# Historical payment/settlement rule text shared by prompt versions 1 and 2.
+# These tuples are immutable replay bytes even though version 3 below states
+# stricter controlled-input semantics exactly.
+_PAYMENT_RULES_HISTORICAL = (
+    "Apply the first rule that matches.",
+    "1. signal FRAUD_HOLD -> EXCEPTION, repair_safe false, repair hold_hitl.",
+    "2. payment.creditor or payment.creditor_name blank or missing -> HITL, "
+    "repair_safe false, repair hold_hitl.",
+    "3. signal AMOUNT_MISMATCH and the amount differs from "
+    "detail.source_amount by 2% or less -> REPAIR_SAFE, repair_safe true, "
+    "repair amend_amount.",
+    "4. the amount differs by more than 2% -> HITL, repair_safe false, repair hold_hitl.",
+    "5. signal BENEFICIARY_MISMATCH and creditor_name shares at least half "
+    "its word tokens with detail.source_creditor_name -> REPAIR_SAFE, "
+    "repair_safe true, repair amend_beneficiary.",
+    "6. that token overlap is below half -> HITL, repair_safe false, repair hold_hitl.",
+    "7. signal DUPLICATE_ALERT -> HITL, repair_safe false, repair hold_hitl.",
+    "8. signal VALUE_DATE -> REPAIR_SAFE, repair_safe true, repair resubmit.",
+    "9. otherwise -> REPAIR_SAFE, repair_safe true, repair approve.",
+    "exception_type is always the signal named in the input.",
+)
+
+_SETTLEMENT_RULES_HISTORICAL = (
+    "First derive exposure_class:",
+    "- signal HERSTATT_EXPOSURE -> CRITICAL.",
+    "- signal LIMIT_BREACH -> HIGH when trade.counterparty_exposure exceeds "
+    "trade.counterparty_limit, otherwise LOW.",
+    "- signal DELAYED -> HIGH when detail.delay_days is more than 2, otherwise LOW.",
+    "- signal MISSING_CONFIRMATION -> HIGH when detail.days_missing is more "
+    "than 2, otherwise LOW.",
+    "- anything else -> LOW.",
+    "Then the verdict:",
+    "- signal ON_TIME -> MATCH with exception_type null.",
+    "- exposure_class HIGH or CRITICAL -> HITL.",
+    "- otherwise -> ESCALATE.",
+    "exception_type is the signal named in the input, except for ON_TIME.",
+)
+
 POLICY_RULES: dict[str, tuple[str, ...]] = {
     "reconciliation": _RECONCILIATION_RULES_V3,
     "payment_repair": (
+        "Input validation contract: payment and exception_signal must be objects; "
+        "detail, when present, must be an object; exception_signal.signal must be "
+        "exactly one of the eight payment exception strings offered below; "
+        "payment.creditor, payment.creditor_name, and payment.amount must be "
+        "strings; payment.amount must be a finite positive decimal string; "
+        "detail.source_amount, when present, must be a finite positive decimal "
+        "string; detail.source_creditor_name, when present, must be a string. "
+        "Missing, null, boolean, numeric, wrong-container, unknown-signal, "
+        "malformed, zero, negative, or nonfinite values raise a controlled input "
+        "error rather than producing a verdict. Canonical generated inputs "
+        "satisfy this contract. The expected amount is detail.source_amount when "
+        "that key is present, otherwise exactly payment.amount. The beneficiary "
+        "source is detail.source_creditor_name when that key is present, "
+        "otherwise exactly payment.creditor_name.",
+        "Amount deviation is abs(payment.amount - expected amount) / expected "
+        "amount using decimal parsing, returned as a float. Beneficiary tokens "
+        "are constructed by deleting every comma, uppercasing, splitting on "
+        "whitespace, and collapsing duplicate tokens into sets. Overlap is exact "
+        "Jaccard len(intersection) / len(union), or 0.0 when either set is empty.",
         "Apply the first rule that matches.",
         "1. signal FRAUD_HOLD -> EXCEPTION, repair_safe false, repair hold_hitl.",
-        "2. payment.creditor or payment.creditor_name blank or missing -> HITL, "
+        "2. payment.creditor or payment.creditor_name is whitespace-only -> HITL, "
         "repair_safe false, repair hold_hitl.",
-        "3. signal AMOUNT_MISMATCH and the amount differs from "
-        "detail.source_amount by 2% or less -> REPAIR_SAFE, repair_safe true, "
-        "repair amend_amount.",
-        "4. the amount differs by more than 2% -> HITL, repair_safe false, repair hold_hitl.",
-        "5. signal BENEFICIARY_MISMATCH and creditor_name shares at least half "
-        "its word tokens with detail.source_creditor_name -> REPAIR_SAFE, "
-        "repair_safe true, repair amend_beneficiary.",
-        "6. that token overlap is below half -> HITL, repair_safe false, repair hold_hitl.",
+        "3. signal AMOUNT_MISMATCH and amount deviation <= 0.02 (2%) -> REPAIR_SAFE, "
+        "repair_safe true, repair amend_amount.",
+        "4. amount deviation > 0.02 (2%) -> HITL, repair_safe false, repair hold_hitl.",
+        "5. signal BENEFICIARY_MISMATCH and beneficiary token overlap >= 0.5 -> "
+        "REPAIR_SAFE, repair_safe true, repair amend_beneficiary.",
+        "6. beneficiary token overlap < 0.5 -> HITL, repair_safe false, repair hold_hitl.",
         "7. signal DUPLICATE_ALERT -> HITL, repair_safe false, repair hold_hitl.",
         "8. signal VALUE_DATE -> REPAIR_SAFE, repair_safe true, repair resubmit.",
         "9. otherwise -> REPAIR_SAFE, repair_safe true, repair approve.",
-        "exception_type is always the signal named in the input.",
+        "exception_type is always the validated signal named in the input.",
     ),
     "settlement": (
+        "Input validation contract: trade and settlement_signal must be objects; "
+        "detail, when present, must be an object; settlement_signal.signal must "
+        "be exactly ON_TIME, DELAYED, MISSING_CONFIRMATION, LIMIT_BREACH, "
+        "COUNTERPARTY_MISMATCH, or HERSTATT_EXPOSURE. For LIMIT_BREACH, "
+        "trade.counterparty_exposure and trade.counterparty_limit must be finite "
+        "decimal strings. For DELAYED, detail.delay_days must be exactly an "
+        "integer; for MISSING_CONFIRMATION, detail.days_missing must be exactly "
+        "an integer. Booleans, fractional numbers, numeric strings, nulls, "
+        "missing count keys, nonfinite decimals, wrong types, unknown signals, "
+        "and wrong containers raise a controlled input error rather than being "
+        "truncated, coerced, or given a verdict. Canonical generated inputs "
+        "satisfy this contract.",
         "First derive exposure_class:",
         "- signal HERSTATT_EXPOSURE -> CRITICAL.",
-        "- signal LIMIT_BREACH -> HIGH when trade.counterparty_exposure exceeds "
-        "trade.counterparty_limit, otherwise LOW.",
-        "- signal DELAYED -> HIGH when detail.delay_days is more than 2, otherwise LOW.",
-        "- signal MISSING_CONFIRMATION -> HIGH when detail.days_missing is more "
-        "than 2, otherwise LOW.",
+        "- signal LIMIT_BREACH -> HIGH when parsed finite decimal "
+        "trade.counterparty_exposure is greater than parsed finite decimal "
+        "trade.counterparty_limit, otherwise LOW. Zero and negative finite "
+        "values are compared by the same decimal ordering.",
+        "- signal DELAYED -> HIGH when exact integer detail.delay_days is more "
+        "than 2, otherwise LOW. Values of exactly 2, zero, or negative integers "
+        "are LOW.",
+        "- signal MISSING_CONFIRMATION -> HIGH when exact integer "
+        "detail.days_missing is more than 2, otherwise LOW. Values of exactly "
+        "2, zero, or negative integers are LOW.",
         "- anything else -> LOW.",
         "Then the verdict:",
         "- signal ON_TIME -> MATCH with exception_type null.",
         "- exposure_class HIGH or CRITICAL -> HITL.",
         "- otherwise -> ESCALATE.",
-        "exception_type is the signal named in the input, except for ON_TIME.",
+        "exception_type is the validated signal named in the input, except for ON_TIME.",
     ),
 }
 
@@ -254,11 +333,13 @@ _VALUE_HINTS: dict[str, str] = {
 def policy_rules(domain: str, version: int | None = None) -> tuple[str, ...]:
     """The rule lines printed for a domain under a prompt version."""
     version = prompt_version() if version is None else _require_prompt_version(version)
-    if domain == "reconciliation":
-        if version == 1:
-            return _RECONCILIATION_RULES_V1
-        if version == 2:
-            return _RECONCILIATION_RULES_V2
+    if version in (1, 2):
+        if domain == "reconciliation":
+            return _RECONCILIATION_RULES_V1 if version == 1 else _RECONCILIATION_RULES_V2
+        if domain == "payment_repair":
+            return _PAYMENT_RULES_HISTORICAL
+        if domain == "settlement":
+            return _SETTLEMENT_RULES_HISTORICAL
     return POLICY_RULES[domain]
 
 

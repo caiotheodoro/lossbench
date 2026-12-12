@@ -1191,8 +1191,9 @@ def _honest_limits(has_results: bool) -> str:
         "Ground truth is mechanical: the verifier recomputes the answer from "
         "`initial_state` alone and a task is only kept when it agrees, so "
         "verifier agreement is enforced at generation rather than measured.",
-        "Prompt version 3 states the exact mechanical decision rules for future "
-        "generated task inputs. The immutable canonical rows in this payload "
+        "Prompt version 3 states the exact mechanical decision rules and the "
+        "controlled valid-input domain for future generated task inputs. The "
+        "immutable canonical rows in this payload "
         "remain prompt-v2 historical provenance: they state the reconciliation "
         "ladder and numeric thresholds in verifier order, but not every exact "
         "surface convention restated in v3 (exact string comparison, Decimal "

@@ -44,6 +44,7 @@ import json
 import math
 import os
 from collections.abc import Sequence
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -52,8 +53,8 @@ from lossbench.costs.registry import (
     load_cost_profile,
     wholly_unsourced_cost_profile_refusal,
 )
-from lossbench.generate import DOMAINS
-from lossbench.generate.prompt import prompt_version
+from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version, prompt_version
 from lossbench.ledger import AuditLedger
 from lossbench.metrics.bootstrap import DEFAULT_RESAMPLES, DEFAULT_SEED
 from lossbench.metrics.contract import same_sample_metric_contract
@@ -110,6 +111,7 @@ from lossbench.runners.recording import (
     COMPLETIONS_FILE,
     CompletionLog,
     ReplaySource,
+    prompt_sha256,
 )
 from lossbench.util.strict_json import strict_json_loads
 
@@ -149,6 +151,64 @@ def _recorded_runconfig(completions_path: Path) -> dict | None:
     if not isinstance(value, dict) or not value:
         raise ValueError("runconfig beside completions is present but not a nonempty object")
     return value
+
+
+def _recorded_prompt_version(runconfig: dict) -> int:
+    """Exact prompt version recorded in a sibling runconfig.
+
+    A missing key is the governed historical encoding of version 1. A present
+    value must already be the strict JSON integer 1, 2, or 3: strings (including
+    whitespace/sign/leading-zero spellings), booleans, floats, nulls, and other
+    coercible values are malformed provenance, never versions to guess.
+    """
+    if "prompt_version" not in runconfig:
+        return 1
+    value = runconfig["prompt_version"]
+    if type(value) is not int or value not in (1, 2, 3):
+        raise ValueError(
+            "runconfig beside completions has invalid prompt_version; "
+            f"expected strict integer 1, 2, or 3, got {value!r}"
+        )
+    return value
+
+
+def _replay_prompt_provenance_errors(
+    replay: ReplaySource, seed: int, n_tasks: int
+) -> list[str]:
+    """Fail-closed preflight of initial-call prompt hashes under the pinned version.
+
+    This regeneration happens only after the sibling runconfig version has been
+    exactly validated and pinned. It runs before the replay output directory is
+    created so mixed or malformed prompt provenance cannot leave a misleading
+    partial runconfig that appears to belong to one prompt condition.
+    """
+    prompts: dict[str, str] = {}
+    for domain in DOMAINS:
+        for task in generate_suite(domain, seed=seed, n_tasks=n_tasks // len(DOMAINS)):
+            prompts[task.id] = task.prompt
+    errors: list[str] = []
+    ordered = sorted(
+        replay._records.items(), key=lambda item: tuple(map(str, item[0]))
+    )
+    for key, record in ordered:
+        arm, task_id, trial_seed, step = key
+        if step != 0:
+            continue
+        recorded_hash = record.get("prompt_sha256")
+        expected_prompt = prompts.get(task_id)
+        if expected_prompt is None:
+            errors.append(f"{key}: no regenerated task for recorded task_id")
+            continue
+        if not isinstance(recorded_hash, str):
+            errors.append(f"{key}: prompt_sha256 is missing or not a string")
+            continue
+        expected_hash = prompt_sha256(expected_prompt)
+        if recorded_hash != expected_hash:
+            errors.append(
+                f"{key}: recorded prompt hash does not match the runconfig-pinned "
+                f"prompt version (arm {arm}, seed {trial_seed})"
+            )
+    return errors
 
 
 def _recorded_harness_selection(completions_path: Path) -> HarnessSelection | None:
@@ -236,7 +296,9 @@ def _recorded_cost_reporting(completions_path: Path) -> dict | None:
     return {} if endpoint else None
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def _main_impl(
+    argv: Sequence[str] | None = None, *, provenance_stack: ExitStack | None = None
+) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("artifacts"))
     parser.add_argument("--seed", type=int, default=7)
@@ -386,6 +448,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     runner_slug = mode
     recorded_runconfig = None
     recorded_harness: HarnessSelection | None = None
+    recorded_prompt_version: int | None = None
     if mode == RUNNER_REPLAY:
         assert args.replay_completions is not None
         try:
@@ -503,6 +566,18 @@ def main(argv: Sequence[str] | None = None) -> None:
                     "completions rows carry regime provenance but the sibling "
                     "runconfig does not; refusing to guess a consistent regime"
                 )
+        if recorded_runconfig is None:
+            parser.error(
+                "--replay-completions requires a sibling runconfig.json; "
+                "bare completions have no exact prompt-version provenance"
+            )
+        try:
+            recorded_prompt_version = _recorded_prompt_version(recorded_runconfig)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if provenance_stack is None:
+            raise SystemExit("internal replay provenance stack is unavailable")
+        provenance_stack.enter_context(pinned_prompt_version(recorded_prompt_version))
         recorded_cost_reporting = _recorded_cost_reporting(args.replay_completions)
         if (
             isinstance(recorded_cost_reporting, dict)
@@ -531,6 +606,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             replay_trial_seed_base = _recorded_trial_seed_base(replay, args.trials)
         except ValueError as exc:
             parser.error(f"cannot replay {args.replay_completions}: {exc}")
+        prompt_errors = _replay_prompt_provenance_errors(replay, args.seed, args.n_tasks)
+        if prompt_errors:
+            parser.error(
+                "completions prompt provenance is malformed or mixed before replay: "
+                + "; ".join(prompt_errors[:3])
+            )
     model_class: str | None
     if mode == RUNNER_REAL:
         model_class = (
@@ -1022,3 +1103,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"  ledger verify:                {ledger.verify()}")
     if tracker is not None:
         print(f"  spend:                        ${tracker.spent:.4f}")
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the CLI with replay provenance pinned for the whole implementation.
+
+    The ExitStack is entered inside argument validation only after the sibling
+    runconfig's prompt version has been exactly validated. It is unwound even
+    when argparse or a later fail-closed check raises SystemExit, so a replay
+    cannot leak its historical prompt pin into the caller's process.
+    """
+    with ExitStack() as provenance_stack:
+        _main_impl(argv, provenance_stack=provenance_stack)

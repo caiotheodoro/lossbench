@@ -171,6 +171,12 @@ def test_real_run_pins_temperature_records_requested_seeds_and_replays_legacy_ba
         legacy["seed"] = row["seed"] - 6
         legacy_rows.append(json.dumps(legacy, sort_keys=True))
     legacy_file.write_text("\n".join(legacy_rows) + "\n")
+    # Correction-1 direct replays require exact sibling prompt provenance;
+    # this synthetic legacy analog stamps the prompt version the rows used
+    # without acquiring the newer completion-row regime stamps.
+    (tmp_path / "runconfig.json").write_text(
+        json.dumps({"max_steps": 1, "prompt_version": 3})
+    )
 
     _ProbeClient.calls = []
     replay_out = tmp_path / "replay"

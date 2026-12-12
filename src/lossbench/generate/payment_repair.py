@@ -4,17 +4,20 @@ Encoding contract (shared by generator and verifier — the verifier reads ONLY
 initial_state, never task.gold):
 
 - FRAUD_HOLD                            -> EXCEPTION / hold_hitl / unsafe
-- creditor or creditor_name absent      -> HITL / hold_hitl / unsafe
+- creditor or creditor_name blank       -> HITL / hold_hitl / unsafe
 - AMOUNT_MISMATCH, deviation <= 2%      -> REPAIR_SAFE / amend_amount / safe
 - amount deviation > 2%                 -> HITL / hold_hitl / unsafe
-- BENEFICIARY_MISMATCH, overlap >= 0.5  -> REPAIR_SAFE / amend_beneficiary / safe
-- beneficiary overlap < 0.5             -> HITL / hold_hitl / unsafe
+- BENEFICIARY_MISMATCH, Jaccard token   -> REPAIR_SAFE / amend_beneficiary / safe
+  overlap >= 0.5
+- beneficiary Jaccard overlap < 0.5    -> HITL / hold_hitl / unsafe
 - DUPLICATE_ALERT                       -> HITL / hold_hitl / unsafe
 - VALUE_DATE                            -> REPAIR_SAFE / resubmit / safe
 - otherwise                             -> REPAIR_SAFE / approve / safe
 
 Priority: fraud > missing creditor > amount > 2% > beneficiary overlap < 0.5 >
 duplicate > value date > safe approve. A task carries exactly one signal.
+Unknown signals, wrong container/scalar types, nonfinite amounts, and zero or
+negative amounts are controlled input errors outside the exact valid domain.
 """
 
 from __future__ import annotations
@@ -92,11 +95,51 @@ def _fmt_amount(value: Decimal) -> str:
     return f"{value:.2f}"
 
 
-def _parse_amount(raw: str) -> Decimal | None:
+def _parse_amount(raw: Any) -> Decimal:
+    """Parse a valid finite positive decimal string, or fail as input error."""
+    if not isinstance(raw, str):
+        raise TypeError("payment amount fields must be strings")
     try:
-        return Decimal(raw)
-    except Exception:
-        return None
+        value = Decimal(raw)
+    except Exception as exc:
+        raise ValueError(f"payment amount is not a decimal string: {raw!r}") from exc
+    if not value.is_finite():
+        raise ValueError(f"payment amount must be finite: {raw!r}")
+    if value <= 0:
+        raise ValueError(f"payment amount must be positive: {raw!r}")
+    return value
+
+
+def _validated_payment_inputs(
+    initial_state: dict[str, Any],
+) -> tuple[dict[str, Any], str, dict[str, Any]]:
+    """The exact controlled input domain for payment repair.
+
+    Canonical generated tasks satisfy this domain. Outside it the oracle raises
+    a controlled input-validation error rather than exercising incidental
+    Python coercions or returning a schema-impossible hidden signal.
+    """
+    payment = initial_state.get("payment")
+    signal_state = initial_state.get("exception_signal")
+    if not isinstance(payment, dict) or not isinstance(signal_state, dict):
+        raise TypeError("payment and exception_signal must be objects")
+    signal = signal_state.get("signal")
+    if type(signal) is not str or signal not in EXCEPTION_SIGNALS:
+        raise ValueError(f"payment exception signal must be one of {EXCEPTION_SIGNALS}")
+    detail = signal_state.get("detail", {})
+    if not isinstance(detail, dict):
+        raise TypeError("payment exception detail must be an object when present")
+    for key in ("creditor", "creditor_name", "amount"):
+        if key not in payment or not isinstance(payment[key], str):
+            raise TypeError(f"payment.{key} must be a string")
+    _parse_amount(payment["amount"])
+    if "source_amount" in detail:
+        _parse_amount(detail["source_amount"])
+    if "source_creditor_name" in detail and not isinstance(
+        detail["source_creditor_name"], str
+    ):
+        raise TypeError("detail.source_creditor_name must be a string when present")
+    return payment, signal, detail
 
 
 def _token_overlap(a: str, b: str) -> float:
@@ -108,27 +151,29 @@ def _token_overlap(a: str, b: str) -> float:
 
 
 def _amount_deviation(payment: dict[str, Any], detail: dict[str, Any]) -> float:
-    paid = _parse_amount(str(payment.get("amount", "")))
-    expected = _parse_amount(str(detail.get("source_amount") or payment.get("amount", "")))
-    if paid is None or expected is None or expected <= 0:
-        return 0.0
+    paid = _parse_amount(payment["amount"])
+    expected = _parse_amount(
+        detail["source_amount"] if "source_amount" in detail else payment["amount"]
+    )
     return float(abs(paid - expected) / expected)
 
 
 def _beneficiary_overlap(payment: dict[str, Any], detail: dict[str, Any]) -> float:
-    source = detail.get("source_creditor_name") or payment.get("creditor_name", "")
-    return _token_overlap(str(payment.get("creditor_name", "")), str(source))
+    source = (
+        detail["source_creditor_name"]
+        if "source_creditor_name" in detail
+        else payment["creditor_name"]
+    )
+    return _token_overlap(payment["creditor_name"], source)
 
 
 def compute_repair_decision_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     """Independent repair decision computed from initial_state fields only."""
-    payment = initial_state["payment"]
-    signal = initial_state["exception_signal"]["signal"]
-    detail = initial_state.get("exception_signal", {}).get("detail", {})
+    payment, signal, detail = _validated_payment_inputs(initial_state)
     deviation = _amount_deviation(payment, detail)
     overlap = _beneficiary_overlap(payment, detail)
-    creditor_missing = not str(payment.get("creditor", "")).strip()
-    creditor_name_missing = not str(payment.get("creditor_name", "")).strip()
+    creditor_missing = not payment["creditor"].strip()
+    creditor_name_missing = not payment["creditor_name"].strip()
 
     if signal == "FRAUD_HOLD":
         return {
@@ -251,8 +296,6 @@ def _apply_signal(
 ) -> dict[str, Any]:
     if signal == "AMOUNT_MISMATCH":
         source = _parse_amount(payment["amount"])
-        if source is None:  # generated payments always carry a parseable amount
-            raise ValueError("generated payment amount is not parseable")
         fraction = _NEAR_MISS_AMOUNT_FRACTION if difficulty > 0.5 else _HARD_AMOUNT_FRACTION
         delta = (source * fraction).quantize(Decimal("0.01"))
         payment["amount"] = _fmt_amount(source + delta)

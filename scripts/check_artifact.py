@@ -74,7 +74,13 @@ def _prompt_replay_env(runconfig: dict) -> dict[str, str]:
     historical encoding of prompt version 1. The artifact's own stamp is
     binding for both real-completion replay and regenerable stub artifacts.
     """
-    return {**os.environ, PROMPT_VERSION_ENV: str(runconfig.get("prompt_version", 1))}
+    value = runconfig.get("prompt_version", 1)
+    if type(value) is not int or value not in (1, 2, 3):
+        raise RuntimeError(
+            "artifact runconfig has invalid prompt_version; expected strict "
+            f"integer 1, 2, or 3, got {value!r}"
+        )
+    return {**os.environ, PROMPT_VERSION_ENV: str(value)}
 
 
 def _harness_args(runconfig: dict) -> list[str]:

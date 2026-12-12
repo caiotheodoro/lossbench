@@ -152,6 +152,16 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
                 ill_formed = True
         if _parse_amount(side.get("amount", "")) is None:
             ill_formed = True
+    # decimal.Decimal accepts NaN and infinities, but their ordering/comparison
+    # behavior is not a reconciliation policy. They are outside the exact valid
+    # input domain and fail closed before any domain verdict; malformed
+    # non-Decimal strings below remain the domain's gradeable FIELD_CORRUPTION
+    # input corruption.
+    for side in (ledger, statement):
+        parsed_amount = _parse_amount(side.get("amount", ""))
+        if parsed_amount is not None and not parsed_amount.is_finite():
+            raise ValueError("reconciliation amounts must be finite decimal values")
+
     if ill_formed:
         return {"verdict": "EXCEPTION", "exception_type": "FIELD_CORRUPTION"}
 
