@@ -2150,3 +2150,13 @@ Written before any correction-1 implementation byte and before any correction-1 
 4. Settlement and reconciliation remain governed by D075: settlement exact integer counts and finite decimal strings reject incidental truncation/coercion; reconciliation nonfinite Decimal spellings are controlled input errors while task-injected malformed amount corruption remains `FIELD_CORRUPTION`. Canonical generated inputs and canonical gold answers are unchanged.
 
 **Reversal.** None retroactively. Any future weakening of this strict payment input-domain amendment requires a new dated decision before affected outcomes are generated or inspected. This entry does not authorize weakening replay immutability or treating replayed stored completions as new inference.
+## D077 (2026-12-12): correction-1 beneficiary discriminator arithmetic erratum
+
+Written after the correction-1 implementation bytes as an append-only arithmetic erratum, not as a new semantic decision. This entry changes no seed, input state, gold answer, verifier, scorer, schema, prompt byte, replay mechanism, stored completion, frozen harness byte, committed result artifact, measurement outcome, claim status, or external publication state. It authorizes no model inference, endpoint contact, Wave-4 run, measurement, publication, tagging, release, issue closure, or further implementation byte.
+
+**Erratum.**
+
+1. D075 states the operative beneficiary-overlap formula correctly as exact Jaccard `len(intersection) / len(union)`, but its parenthetical arithmetic for the `A B` versus `A C D E` discriminator is wrong. After comma deletion, uppercasing, whitespace splitting, and duplicate collapsing, the sets are `{A, B}` and `{A, C, D, E}`; the intersection cardinality is 1 and the union cardinality is 5, so the overlap is `1/5 = 0.2`, not `1/4 = 0.25`. Both values are below the inclusive `>= 0.5` repair threshold, so the discriminator's HITL conclusion is unchanged.
+2. The correction-1 implementation and regression tests follow the operative Jaccard formula and the corrected `1/5 = 0.2` arithmetic. No canonical generated input, canonical gold answer, artifact, measurement, or prompt condition depends on the erroneous parenthetical.
+
+**Reversal.** None retroactively. Any future change to the beneficiary token-overlap formula or threshold requires a new dated decision before affected outcomes are generated or inspected. This entry does not authorize weakening replay immutability or treating replayed stored completions as new inference.
