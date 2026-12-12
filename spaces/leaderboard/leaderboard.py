@@ -7,11 +7,10 @@ and honest limits.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from lossbench.economic import finite_nonnegative
 from lossbench.metrics.contract import (
@@ -22,6 +21,13 @@ from lossbench.metrics.contract import (
 )
 from lossbench.report.templates import md_table
 from lossbench.run.pricing import TOKEN_COST_SCHEMA, price_source_fields_valid
+from lossbench.run.regimes import (
+    REGIME_STAMP_KEYS,
+    oracle_free_run_metadata,
+    regime_values_match,
+    reject_nested_regime_keys,
+)
+from lossbench.util.strict_json import strict_json_loads
 
 
 @dataclass(frozen=True)
@@ -36,17 +42,13 @@ class LeaderboardRow:
     mean_token_cost_usd_per_task: float | None = None
     loss_is_mean_per_trial: bool = False
     token_cost_status: str = "not_reported"
-
-
-def _reject_json_constant(value: str) -> NoReturn:
-    """Reject Python-json NaN/Infinity extensions as malformed JSON input."""
-    raise ValueError(f"non-finite JSON constant {value} is not valid JSON")
+    regime_label: str = "legacy under-stamped"
+    pass1_label: str = "not a newly stamped measurement"
 
 
 def _load_json_document(path: str | Path) -> Any:
     """Load one JSON document while rejecting non-standard numeric constants."""
-    with Path(path).open(encoding="utf-8") as fh:
-        return json.load(fh, parse_constant=_reject_json_constant)
+    return strict_json_loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _opt_number(value: Any, what: str) -> float | None:
@@ -60,6 +62,78 @@ def _opt_number(value: Any, what: str) -> float | None:
 
 def _fmt(value: float | None) -> str:
     return "-" if value is None else f"{value:.4f}"
+
+
+def _regime_labels(doc: dict) -> tuple[str, str]:
+    """Validate exact regime stamps shared by a document and every row.
+
+    Pre-regime artifacts have no stamp at all and load only under the explicit
+    legacy under-stamped label. A partially stamped, mismatched, boolean/float
+    typed, retry-assisted, oracle-feedback, or explicitly legacy regime fails
+    closed rather than entering a headline-facing consumer.
+    """
+
+    identity_keys = [key for key in REGIME_STAMP_KEYS if key != "max_steps"]
+    if not any(key in doc for key in identity_keys):
+        row_items = list(doc.get("models", []))
+        floor_items = doc.get("floors")
+        if isinstance(floor_items, list):
+            row_items.extend(floor_items)
+        if any(
+            isinstance(row, dict) and any(key in row for key in identity_keys)
+            for row in row_items
+        ):
+            raise ValueError(
+                "leaderboard rows carry regime provenance that the under-stamped "
+                "document does not"
+            )
+        return "legacy under-stamped", "not a newly stamped measurement"
+    missing = sorted(set(REGIME_STAMP_KEYS) - set(doc))
+    if missing:
+        raise ValueError(
+            "leaderboard has partial regime provenance; missing " + ", ".join(missing)
+        )
+    expected = oracle_free_run_metadata(1)
+    if not regime_values_match(doc, expected):
+        raise ValueError(
+            "leaderboard regime provenance is not exact oracle-free single-shot metadata"
+        )
+    if doc.get("metric_mode") not in (None, "single_shot"):
+        raise ValueError(
+            "leaderboard metric_mode does not match the stamped single_shot regime"
+        )
+    rows = list(doc.get("models", []))
+    floors = doc.get("floors")
+    if isinstance(floors, list):
+        rows.extend(floors)
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        row_missing = sorted(set(REGIME_STAMP_KEYS) - set(row))
+        if row_missing:
+            raise ValueError(
+                f"leaderboard row {index} has incomplete regime provenance; missing "
+                + ", ".join(row_missing)
+            )
+        if not regime_values_match(row, expected):
+            raise ValueError(
+                f"leaderboard row {index} regime provenance does not match the document"
+            )
+    return "oracle-free single-shot", "pass@1/headline eligible"
+
+
+def _reject_nested_regime_provenance(doc: dict) -> None:
+    """Reject ambiguous provenance-looking keys below the flat schema."""
+
+    shell = {key: value for key, value in doc.items() if key not in {"models", "floors"}}
+    reject_nested_regime_keys(shell, "leaderboard document")
+    rows = list(doc.get("models", []))
+    floors = doc.get("floors")
+    if isinstance(floors, list):
+        rows.extend(floors)
+    for index, row in enumerate(rows):
+        if isinstance(row, dict):
+            reject_nested_regime_keys(row, f"leaderboard row {index}")
 
 
 def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
@@ -86,6 +160,7 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
     doc = _load_json_document(path)
     if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
         raise ValueError("leaderboard JSON must contain a 'models' list")
+    _reject_nested_regime_provenance(doc)
     version = doc.get("metric_version", 1)
     if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2):
         raise ValueError(f"leaderboard metric_version={version!r} is not supported")
@@ -93,6 +168,7 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
         raise ValueError("metric-version-1 historical rows must not carry metric_contract")
     if version == 2 and "metric_contract" not in doc:
         raise ValueError("metric-version-2 leaderboard is missing metric_contract metadata")
+    regime_label, pass1_label = _regime_labels(doc)
     metric_v2 = version == 2
     if metric_v2:
         trials = doc.get("trials")
@@ -207,6 +283,8 @@ def load_leaderboard(path: str | Path) -> list[LeaderboardRow]:
                 ),
                 loss_is_mean_per_trial=metric_v2,
                 token_cost_status=token_cost_status,
+                regime_label=regime_label,
+                pass1_label=pass1_label,
             )
         )
     cost_key_presence = [
@@ -249,7 +327,10 @@ def render_table(rows: Sequence[LeaderboardRow]) -> str:
         else "Loss"
     )
     include_cost = any(row.mean_token_cost_usd_per_task is not None for row in rows)
-    header = ("Model", loss_header, "pass^k", "ECE", "Escalated")
+    header = (
+        "Model", loss_header, "pass^k", "ECE", "Escalated",
+        "Regime", "pass@1 status",
+    )
     if include_cost:
         header += ("Mean token cost/task",)
     body = tuple(
@@ -259,6 +340,8 @@ def render_table(rows: Sequence[LeaderboardRow]) -> str:
             _fmt(row.pass_k),
             _fmt(row.ece),
             f"{row.escalated:.0f}" if row.escalated is not None else "-",
+            row.regime_label,
+            row.pass1_label,
             *(
                 (_fmt(row.mean_token_cost_usd_per_task),)
                 if include_cost

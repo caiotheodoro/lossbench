@@ -24,6 +24,7 @@ from typing import Any
 import duckdb
 
 from lossbench.schema import DecisionEvent
+from lossbench.util.strict_json import strict_json_loads
 
 GENESIS = "GENESIS"
 
@@ -199,7 +200,7 @@ class AuditLedger:
                 fh.write(
                     json.dumps(
                         {
-                            "event": json.loads(event_json),
+                            "event": strict_json_loads(event_json),
                             "seq": seq,
                             "prev_hash": prev_hash,
                             "chain_hash": chain_hash,

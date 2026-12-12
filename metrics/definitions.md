@@ -54,6 +54,51 @@ meant the undivided sum when written. They may be replayed with version-1
 semantics, but they must not be relabelled or reinterpreted as version-2
 measurements.
 
+## Task regimes and pass@1 eligibility
+
+Run regime provenance uses `lossbench-run-regime-v1`. A stamped artifact
+carries exact-integer `max_steps`, `harness_id`, `harness_revision`,
+`harness_version`, `task_regime`, `feedback_scope`, `oracle_feedback`,
+`pass1_eligible`, `headline_eligible`, and `measurement_status` on the run
+configuration, leaderboard document, each leaderboard row, report/interval
+metadata, completion records, and (inside `observed_outcome` because the event
+schema is frozen) oracle-free ledger events.
+
+`lossbench.eval.oracle-free.v1` with exact integer `max_steps=1` and
+`task_regime: single_shot` is the only clean, pass@1-eligible, headline-eligible
+regime. Its raw completion contract is exactly one JSON object with no prose,
+Markdown fencing, additional JSON value, or non-whitespace surrounding text;
+the frozen legacy parser's extraction leniency is not part of the oracle-free
+contract. Duplicate keys inside that object are malformed.
+`task_regime: schema_recovery` is production-plausible recovery: only a
+published output-contract failure may be returned to the model, and every row is
+retry-assisted non-pass@1 evidence. Contract feedback may name malformed
+fields or shape classes only; it must never disclose `task.gold`, an answer
+key, a domain-verifier result, correct/incorrect outcome, pass/fail, or wrong
+answer information.
+
+Machine-read measurement/provenance JSON is duplicate-key-strict at every
+nesting level. Report metadata keys consumed as provenance must occur exactly
+once. The regime schema is flat: nested or container-contained occurrences of
+its keys are forbidden non-schema metadata and fail admission rather than
+corroborating, conflicting with, or supplementing the flat stamps. A fully
+blank pre-regime immutable evidence chain remains legacy under-stamped
+evidence; once a chain is presented as stamped current evidence, completion
+records must carry the same exact type-and-value regime facts as the run
+configuration, leaderboard, rows, and interval metadata.
+
+The frozen `lossbench.eval.harness` is `legacy-frozen`. Its one-step legacy
+artifacts are under-stamped historical evidence; even when a replay preserves
+their first-call score, their stamped regime carries `pass1_eligible: false`
+and `headline_eligible: false` because they predate the regime contract. Its
+multi-step corrective path is `legacy_oracle_contaminated_retry`, carries
+`oracle_feedback: true`, and is non-evidence for pass@1, H1, or headline
+claims. Replay re-scores are machinery validation, never new inference.
+Consumers must reject boolean or
+non-integer `max_steps`, partial/mismatched regime stamps, oracle-feedback or
+retry-assisted rows presented as pass@1, and any current single-shot claim
+whose exact stamped fields do not match the oracle-free single-shot regime.
+
 ## Token cost is not operational loss
 
 `mean_token_cost_usd_per_task` is an optional endpoint-accounting measurement:

@@ -28,9 +28,12 @@ Every run, stub or real, also scores three key-free arms on the same suite
 and a rule-oracle ceiling. They are the only non-degenerate numbers a stub
 run contains, and the reference points a real run is read against.
 
-The scored configuration is single-shot (--max-steps 1). Corrective retries
-leak the verifier's verdict; a run with --max-steps > 1 is labelled
-retry-assisted and carries no pass@1.
+The scored configuration is oracle-free single-shot (--max-steps 1, the
+default). --max-steps > 1 is schema-recovery only: model-visible feedback is
+restricted to the published output contract and carries no pass@1. The frozen
+corrective harness is reachable only through the explicitly labelled
+legacy/replay machinery and is oracle-contaminated retry-assisted non-evidence
+for pass@1 or H1 when it uses verifier feedback.
 
 Usage:
     uv run python -m scripts.full_run --out artifacts --seed 7 --n-tasks 300
@@ -79,6 +82,15 @@ from lossbench.run.pricing import (
     validate_token_cost_rows,
 )
 from lossbench.run.provenance import _certificate, _provenance, _public_url
+from lossbench.run.regimes import (
+    HARNESS_LEGACY_FROZEN,
+    HARNESS_ORACLE_FREE,
+    REGIME_STAMP_KEYS,
+    HarnessSelection,
+    regime_values_match,
+    run_metadata_for_selection,
+    selection_for_harness_id,
+)
 from lossbench.run.report import (
     _fmt_ci,
     _fmt_separated,
@@ -99,6 +111,7 @@ from lossbench.runners.recording import (
     CompletionLog,
     ReplaySource,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 
 def _recorded_trial_seed_base(replay: ReplaySource, trials: int) -> int:
@@ -123,6 +136,76 @@ def _recorded_trial_seed_base(replay: ReplaySource, trials: int) -> int:
     return seeds[0]
 
 
+def _recorded_runconfig(completions_path: Path) -> dict | None:
+    runconfig_path = completions_path.parent / "runconfig.json"
+    if not runconfig_path.exists():
+        return None
+    try:
+        value = strict_json_loads(runconfig_path.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "runconfig beside completions is present but unreadable or malformed"
+        ) from exc
+    if not isinstance(value, dict) or not value:
+        raise ValueError("runconfig beside completions is present but not a nonempty object")
+    return value
+
+
+def _recorded_harness_selection(completions_path: Path) -> HarnessSelection | None:
+    """Harness recorded beside a completions file, or None for legacy bytes."""
+
+    runconfig = _recorded_runconfig(completions_path)
+    if not runconfig:
+        return None
+    harness_id = runconfig.get("harness_id")
+    if harness_id is None:
+        identity_keys = [key for key in REGIME_STAMP_KEYS if key != "max_steps"]
+        present = [key for key in identity_keys if key in runconfig]
+        if present:
+            raise ValueError(
+                "runconfig beside completions has partial regime provenance "
+                "without harness_id: " + ", ".join(present)
+            )
+        return None
+    selection = selection_for_harness_id(harness_id)
+    if selection is None:
+        raise ValueError(
+            "runconfig beside completions has no recognized harness_id; "
+            "refusing to guess the evaluation regime"
+        )
+    recorded_steps = runconfig.get("max_steps")
+    if (
+        isinstance(recorded_steps, bool)
+        or not isinstance(recorded_steps, int)
+        or recorded_steps < 1
+    ):
+        raise ValueError("runconfig beside completions has invalid max_steps")
+    expected = run_metadata_for_selection(selection, recorded_steps)
+    mismatched = [
+        key
+        for key in REGIME_STAMP_KEYS
+        if key not in runconfig
+        or type(runconfig[key]) is not type(expected[key])
+        or runconfig[key] != expected[key]
+    ]
+    if mismatched:
+        raise ValueError(
+            "runconfig beside completions has missing/mismatched regime "
+            "provenance: " + ", ".join(mismatched)
+        )
+    return selection
+
+
+def _completion_regime_mismatches(replay: ReplaySource, expected: dict) -> list[tuple]:
+    """Recorded calls whose regime stamps are absent or not type-exact."""
+
+    return sorted(
+        key
+        for key, record in replay._records.items()
+        if not regime_values_match(record, expected)
+    )
+
+
 def _recorded_cost_reporting(completions_path: Path) -> dict | None:
     """Cost reporting declared by the runconfig beside a completions file.
 
@@ -135,8 +218,8 @@ def _recorded_cost_reporting(completions_path: Path) -> dict | None:
     if not runconfig_path.exists():
         return None
     try:
-        runconfig = json.loads(runconfig_path.read_text())
-    except (OSError, json.JSONDecodeError):
+        runconfig = strict_json_loads(runconfig_path.read_text())
+    except (OSError, ValueError):
         return None
     raw_endpoint = runconfig.get("endpoint")
     endpoint = raw_endpoint if isinstance(raw_endpoint, dict) else {}
@@ -170,9 +253,28 @@ def main(argv: Sequence[str] | None = None) -> None:
         type=int,
         default=1,
         help=(
-            "1 (default) is the scored single-shot configuration. >1 enables "
-            "corrective retries, which leak the verifier's verdict; such a run "
-            "is labelled retry-assisted and reports no pass@1"
+            "1 (default) is the scored clean single-shot configuration. >1 under "
+            "the oracle-free harness is schema-recovery only: retries may carry "
+            "published contract failures, never verifier/gold information, and "
+            "are not pass@1"
+        ),
+    )
+    parser.add_argument(
+        "--harness",
+        choices=(HARNESS_ORACLE_FREE, HARNESS_LEGACY_FROZEN),
+        default=None,
+        help=(
+            "evaluation harness. New runs default to oracle-free; "
+            "legacy-frozen is only for explicitly labelled immutable-evidence "
+            "replays or byte-reproduction gates"
+        ),
+    )
+    parser.add_argument(
+        "--legacy-byte-reproduction",
+        action="store_true",
+        help=(
+            "machinery gate only: reproduce an under-stamped legacy artifact's "
+            "byte shape with the frozen harness; never a new measurement"
         ),
     )
     parser.add_argument(
@@ -282,6 +384,68 @@ def main(argv: Sequence[str] | None = None) -> None:
         mode = RUNNER_STUB
     use_stub = mode == RUNNER_STUB
     runner_slug = mode
+    recorded_runconfig = None
+    recorded_harness: HarnessSelection | None = None
+    if mode == RUNNER_REPLAY:
+        assert args.replay_completions is not None
+        try:
+            recorded_runconfig = _recorded_runconfig(args.replay_completions)
+            recorded_harness = _recorded_harness_selection(args.replay_completions)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if recorded_runconfig is not None:
+            recorded_steps = recorded_runconfig.get("max_steps")
+            if (
+                isinstance(recorded_steps, bool)
+                or not isinstance(recorded_steps, int)
+                or recorded_steps != args.max_steps
+            ):
+                parser.error(
+                    "--max-steps must exactly match the integer max_steps in the "
+                    f"runconfig beside completions ({recorded_steps!r}), "
+                    f"got {args.max_steps!r}"
+                )
+        if args.harness is None:
+            if recorded_harness is None:
+                parser.error(
+                    "under-stamped completions require an explicit "
+                    "--harness legacy-frozen replay selection"
+                )
+            harness_selection = recorded_harness
+        else:
+            harness_selection = args.harness
+            if recorded_harness is None and harness_selection != HARNESS_LEGACY_FROZEN:
+                parser.error(
+                    "under-stamped completions may be replayed only as "
+                    "--harness legacy-frozen; oracle-free provenance cannot be assumed"
+                )
+            if (
+                recorded_harness is not None
+                and harness_selection != recorded_harness
+            ):
+                parser.error(
+                    f"--harness {harness_selection} does not match the recorded "
+                    f"harness {recorded_harness}"
+                )
+    else:
+        harness_selection = args.harness or HARNESS_ORACLE_FREE
+    if args.legacy_byte_reproduction:
+        if harness_selection != HARNESS_LEGACY_FROZEN:
+            parser.error("--legacy-byte-reproduction requires --harness legacy-frozen")
+        if mode == RUNNER_REAL:
+            parser.error("--legacy-byte-reproduction cannot be used for a new real run")
+    elif harness_selection == HARNESS_LEGACY_FROZEN and mode != RUNNER_REPLAY:
+        parser.error(
+            "--harness legacy-frozen is restricted to --replay-completions or "
+            "--legacy-byte-reproduction machinery validation"
+        )
+    regime_metadata = (
+        None
+        if args.legacy_byte_reproduction
+        else run_metadata_for_selection(harness_selection, args.max_steps)
+    )
+    if regime_metadata is not None and tuple(regime_metadata) != REGIME_STAMP_KEYS:
+        raise SystemExit("internal regime metadata does not match the stamped schema")
     try:
         prices = parse_prices(args.price)
         price_sources = parse_price_sources(args.price_source)
@@ -315,6 +479,30 @@ def main(argv: Sequence[str] | None = None) -> None:
         if not args.models:
             parser.error("--replay-completions needs --models (the arms to re-score)")
         replay = ReplaySource(args.replay_completions)
+        if recorded_harness is not None:
+            expected_completion_regime = run_metadata_for_selection(
+                recorded_harness, args.max_steps
+            )
+            mismatched_calls = _completion_regime_mismatches(
+                replay, expected_completion_regime
+            )
+            if mismatched_calls:
+                parser.error(
+                    "completions rows have missing/mismatched regime provenance "
+                    f"for the recorded harness; first keys {mismatched_calls[:3]}"
+                )
+        else:
+            row_identity_keys = [
+                key for key in REGIME_STAMP_KEYS if key != "max_steps"
+            ]
+            if any(
+                any(key in record for key in row_identity_keys)
+                for record in replay._records.values()
+            ):
+                parser.error(
+                    "completions rows carry regime provenance but the sibling "
+                    "runconfig does not; refusing to guess a consistent regime"
+                )
         recorded_cost_reporting = _recorded_cost_reporting(args.replay_completions)
         if (
             isinstance(recorded_cost_reporting, dict)
@@ -345,7 +533,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error(f"cannot replay {args.replay_completions}: {exc}")
     model_class: str | None
     if mode == RUNNER_REAL:
-        model_class = CLASS_LLM if args.max_steps == 1 else CLASS_LLM_RETRY
+        model_class = (
+            CLASS_LLM
+            if regime_metadata is not None
+            and regime_metadata["headline_eligible"] is True
+            else CLASS_LLM_RETRY
+        )
     else:
         model_class = CLASS_REPLAY if mode == RUNNER_REPLAY else None
     sampling: dict = {"max_tokens": args.max_tokens, "temperature": args.temperature}
@@ -353,7 +546,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     # same seed/max_steps on the same day must not collide on run_dir and
     # silently share (and re-append to) one workload.duckdb.
     run_stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H%M%S")
-    run_id = f"{run_stamp}-{runner_slug}-seed{args.seed}-steps{args.max_steps}"
+    harness_slug = (
+        ""
+        if args.legacy_byte_reproduction
+        else "-of" if harness_selection == HARNESS_ORACLE_FREE else "-legacy"
+    )
+    run_id = (
+        f"{run_stamp}-{runner_slug}-seed{args.seed}-steps{args.max_steps}"
+        f"{harness_slug}"
+    )
     run_dir = args.out / run_id
     try:
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -365,6 +566,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         ) from None
     (run_dir / "model_cards").mkdir(exist_ok=True)
 
+    # metric_mode remains the coarse historical pass-metric shape; the exact
+    # harness/regime semantics live in the stamped task_regime/feedback fields.
     metric_mode = "single_shot" if args.max_steps == 1 else "retry_assisted"
     runconfig = {
         "run_id": run_id,
@@ -376,6 +579,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "trials": args.trials,
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
+        **(regime_metadata or {}),
         **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
         **(
             {"metric_contract": same_sample_metric_contract()}
@@ -449,6 +653,19 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "lookup uses the seed values stored in the completions file; "
                 "no endpoint seed is requested by a replay"
             ),
+            **(
+                {
+                    "harness_selection": harness_selection,
+                    "regime_note": (
+                        "under-stamped frozen-harness evidence replayed in "
+                        "explicit legacy mode"
+                        if harness_selection == HARNESS_LEGACY_FROZEN
+                        else "oracle-free recorded harness replay"
+                    ),
+                }
+                if regime_metadata is not None
+                else {}
+            ),
             "note": (
                 "re-score of stored completions; no endpoint was called and "
                 "this directory is not a real-inference artifact"
@@ -481,6 +698,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.n_tasks,
             args.trials,
             args.max_steps,
+            harness=harness_selection,
         )
         loss, raw_loss = _severity_weighted_loss_with_raw(
             tasks, results, args.trials, args.cost_model, args.metric_version
@@ -497,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 args.max_steps,
                 metric_version=args.metric_version,
                 raw_loss=raw_loss,
+                regime=regime_metadata,
             )
         )
         print(f"  [floor] {arm}: pass={summary['pass_at_1']:.4f} loss={loss:.4f}")
@@ -518,6 +737,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 replay=replay,
                 trial_seed_base=replay_trial_seed_base,
                 unmetered=args.unmetered,
+                harness=harness_selection,
+                record_provenance=regime_metadata,
             )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
@@ -543,6 +764,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.max_steps,
             metric_version=args.metric_version,
             raw_loss=raw_loss,
+            regime=regime_metadata,
         )
         if use_token_cost_schema:
             assert cost_reporting is not None
@@ -563,6 +785,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             real_sampling=card_sampling,
             n_tasks=len(tasks),
             metric_version=args.metric_version,
+            regime_metadata=regime_metadata,
         )
         print(f"  {model_id}: pass={summary['pass_at_1']:.3f} "
               f"pass^k={summary['pass_k']:.3f} parse={summary['parse_rate']:.3f} "
@@ -619,8 +842,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         arms, args.trials, FLOOR_ARMS, use_stub,
         model_class=model_class, runner_label=runner_slug,
         metric_version=args.metric_version,
+        regime_metadata=regime_metadata,
     )
-    pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
+    if regime_metadata is None:
+        pass_header = "pass@1" if args.max_steps == 1 else "retry-assisted pass"
+    else:
+        pass_header = {
+            "single_shot": "pass@1",
+            "legacy_single_shot": "legacy first-call pass (not current pass@1 evidence)",
+            "schema_recovery": "schema-recovery pass (not pass@1)",
+            "legacy_oracle_contaminated_retry": (
+                "oracle-contaminated retry pass (not pass@1)"
+            ),
+        }[regime_metadata["task_regime"]]
     loss_header = "Mean loss/trial" if args.metric_version >= 2 else "Loss"
     loss_diff_header = "mean-loss A-B" if args.metric_version >= 2 else "loss A-B"
     floor_section = {
@@ -636,7 +870,17 @@ def main(argv: Sequence[str] | None = None) -> None:
             )
             for row in floor_rows
             for shown_pass in [
-                row["pass_at_1"] if args.max_steps == 1 else row["retry_assisted_pass"]
+                row["pass_at_1"]
+                if (
+                    regime_metadata is None
+                    and args.max_steps == 1
+                )
+                or (
+                    regime_metadata is not None
+                    and regime_metadata["task_regime"]
+                    in {"single_shot", "legacy_single_shot"}
+                )
+                else row["retry_assisted_pass"]
             ]
         ],
     }
@@ -672,7 +916,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         severities=[],
         model_error_patterns=patterns,
         ece_results=ece_results,
-        honest_limits=_honest_limits(use_stub, args.max_steps, prompt_version())
+        honest_limits=_honest_limits(
+            use_stub, args.max_steps, prompt_version(), regime_metadata
+        )
         + _interval_notes(intervals),
         suite="finance-v1",
         cost_model=args.cost_model,
@@ -680,6 +926,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         include_ranking_stability=args.metric_version >= 2,
         metric_version=args.metric_version,
         loss_denominator=args.trials if args.metric_version >= 2 else 1,
+        regime_metadata=regime_metadata,
     )
 
     if use_token_cost_schema:
@@ -699,7 +946,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         except ValueError as exc:
             raise SystemExit(str(exc)) from None
 
-    certificate = _certificate(args, use_stub, runner_slug)
+    certificate = _certificate(
+        args, use_stub, runner_slug, regime_metadata=regime_metadata
+    )
     # partial is true for a stub run (always) OR a real run that a BudgetExceeded
     # abort cut short (model_rows has fewer entries than model_ids) -- either
     # way this is not a complete, final result and must not render as one.
@@ -715,6 +964,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "trials": args.trials,
         "max_steps": args.max_steps,
         "metric_mode": metric_mode,
+        **(regime_metadata or {}),
         **({"metric_version": args.metric_version} if args.metric_version >= 2 else {}),
         **(
             {"metric_contract": same_sample_metric_contract()}

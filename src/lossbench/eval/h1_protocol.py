@@ -31,7 +31,6 @@ and ``completions.jsonl`` are what the reviewer reads.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import subprocess
@@ -39,7 +38,14 @@ from pathlib import Path
 
 from lossbench.eval.harness import is_answer, is_blank_completion, parse_outcome
 from lossbench.metrics.h1 import MAX_NO_ANSWER_RATE, MAX_RUNNER_ERROR_RATE
+from lossbench.run.regimes import (
+    REGIME_STAMP_KEYS,
+    nested_regime_key_paths,
+    oracle_free_run_metadata,
+    regime_values_match,
+)
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
+from lossbench.util.strict_json import strict_json_loads
 
 DECISIONS_PATH = "docs/DECISIONS.md"
 
@@ -101,12 +107,31 @@ def declared_models_at_revision(
     return declared_models(shown.stdout), None
 
 
-def _row_outcome(row: dict) -> tuple[bool, bool, bool]:
-    """(provider failure, parsed, no answer) for one completions row, by the
-    harness's own definitions (D008). Reads the text; scores nothing."""
+def _exact_json_object(text: str) -> dict | None:
+    """Strict oracle-free completion parse; unlike legacy, no extraction."""
+
+    try:
+        value = strict_json_loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _row_outcome(row: dict, *, exact_json: bool = False) -> tuple[bool, bool, bool]:
+    """(provider failure, parsed, no answer) for one completions row.
+
+    Stamped-current oracle-free evidence uses the strict raw-object contract;
+    fully blank pre-regime evidence keeps the frozen legacy extraction parser.
+    Reads the text; scores nothing.
+    """
     text = row.get("text") if row.get("text_was_string", True) else None
     failed = row.get("error") is not None or is_blank_completion(text)
-    parsed = None if failed or not isinstance(text, str) else parse_outcome(text)
+    if failed or not isinstance(text, str):
+        parsed = None
+    elif exact_json:
+        parsed = _exact_json_object(text)
+    else:
+        parsed = parse_outcome(text)
     return failed, parsed is not None, failed or not is_answer(parsed)
 
 
@@ -120,7 +145,12 @@ def _is_rate(value: object) -> bool:
 
 
 def _completion_violations(
-    path: Path, model_ids: list[str], expected_per_arm: int, h1_arms: dict, recorded: dict
+    path: Path,
+    model_ids: list[str],
+    expected_per_arm: int,
+    h1_arms: dict,
+    recorded: dict,
+    documented_current_regime: bool = False,
 ) -> list[str]:
     """Row-level checks on completions.jsonl (D007, D008). Reads, never scores."""
     out: list[str] = []
@@ -130,14 +160,27 @@ def _completion_violations(
     unanswered: dict[str, int] = {}
     seen: set[tuple] = set()
     duplicates = 0
+    regime_identity = tuple(key for key in REGIME_STAMP_KEYS if key != "max_steps")
     try:
         lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-        rows = [json.loads(ln) for ln in lines]
+        rows = [strict_json_loads(ln) for ln in lines]
     except (OSError, ValueError):
         return [f"{COMPLETIONS_FILE} is not readable JSON lines"]
-    for row in rows:
+    row_has_regime_stamp = any(
+        isinstance(row, dict) and any(key in row for key in regime_identity)
+        for row in rows
+    )
+    require_current_rows = documented_current_regime or row_has_regime_stamp
+    bad_regime_rows: list[int] = []
+    nested_regime_rows: list[int] = []
+    expected_regime = oracle_free_run_metadata(D005_MAX_STEPS)
+    for row_index, row in enumerate(rows):
         if not isinstance(row, dict):
             return [f"{COMPLETIONS_FILE} holds a row that is not an object"]
+        if nested_regime_key_paths(row):
+            nested_regime_rows.append(row_index)
+        if require_current_rows and not regime_values_match(row, expected_regime):
+            bad_regime_rows.append(row_index)
         arm = row.get("arm")
         if not isinstance(arm, str):
             out.append(f"{COMPLETIONS_FILE} holds a row with a missing or non-string arm")
@@ -146,10 +189,21 @@ def _completion_violations(
         duplicates += key in seen
         seen.add(key)
         per_arm[arm] = per_arm.get(arm, 0) + 1
-        failed, parse_ok, no_answer = _row_outcome(row)
+        failed, parse_ok, no_answer = _row_outcome(row, exact_json=require_current_rows)
         errors[arm] = errors.get(arm, 0) + failed
         parsed[arm] = parsed.get(arm, 0) + parse_ok
         unanswered[arm] = unanswered.get(arm, 0) + no_answer
+    if nested_regime_rows:
+        out.append(
+            f"{COMPLETIONS_FILE} holds nested regime provenance keys in "
+            f"{len(nested_regime_rows)} rows (first row {nested_regime_rows[0]})"
+        )
+    if bad_regime_rows:
+        out.append(
+            f"{COMPLETIONS_FILE} holds {len(bad_regime_rows)} rows whose regime "
+            "provenance is missing, partial, or not exact oracle-free single-shot "
+            f"metadata (first row {bad_regime_rows[0]})"
+        )
     if duplicates:
         out.append(f"{COMPLETIONS_FILE} holds {duplicates} duplicate (arm, task, seed, step) rows")
     stray = sorted(str(a) for a in per_arm if a not in model_ids)
@@ -198,10 +252,94 @@ def _completion_violations(
 
 def _load(path: Path) -> dict | None:
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc = strict_json_loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return doc if isinstance(doc, dict) else None
+
+
+def _regime_surfaces_stamped(runconfig: dict, leaderboard: dict, intervals: dict) -> bool:
+    """Whether any flat provenance surface presents this as a stamped run."""
+
+    identity = [key for key in REGIME_STAMP_KEYS if key != "max_steps"]
+    docs = (runconfig, leaderboard, intervals)
+    rows_value = leaderboard.get("models", [])
+    rows = list(rows_value) if isinstance(rows_value, list) else []
+    floors_value = leaderboard.get("floors", [])
+    if isinstance(floors_value, list):
+        rows.extend(floors_value)
+    return any(key in doc for doc in docs for key in identity) or any(
+        isinstance(row, dict) and any(key in row for key in identity)
+        for row in rows
+    )
+
+
+def _nested_regime_provenance_violations(
+    runconfig: dict, leaderboard: dict, intervals: dict
+) -> list[str]:
+    """Reject nested provenance-looking keys on H1 admission surfaces."""
+
+    out: list[str] = []
+    for name, doc in (("runconfig", runconfig), ("intervals", intervals)):
+        paths = nested_regime_key_paths(doc)
+        if paths:
+            out.append(f"{name}.json carries nested regime provenance keys: {paths[:3]}")
+    leaderboard_shell = {
+        key: value for key, value in leaderboard.items() if key not in {"models", "floors"}
+    }
+    paths = nested_regime_key_paths(leaderboard_shell)
+    if paths:
+        out.append(f"leaderboard.json carries nested regime provenance keys: {paths[:3]}")
+    rows_value = leaderboard.get("models", [])
+    rows = list(rows_value) if isinstance(rows_value, list) else []
+    floors_value = leaderboard.get("floors", [])
+    if isinstance(floors_value, list):
+        rows.extend(floors_value)
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        paths = nested_regime_key_paths(row)
+        if paths:
+            out.append(
+                f"leaderboard row {index} carries nested regime provenance keys: {paths[:3]}"
+            )
+    return out
+
+
+def _regime_provenance_violations(runconfig: dict, leaderboard: dict, intervals: dict) -> list[str]:
+    """Fail closed on stamped regime mismatch; immutable legacy may be blank.
+
+    D005's historical artifact predates the stamp schema, so complete absence is
+    the legacy case. Any partial or present stamp must be the exact oracle-free
+    single-shot metadata, matching across the three H1 admission surfaces.
+    """
+
+    docs = {"runconfig": runconfig, "leaderboard": leaderboard, "intervals": intervals}
+    rows_value = leaderboard.get("models", [])
+    rows = list(rows_value) if isinstance(rows_value, list) else []
+    floors_value = leaderboard.get("floors", [])
+    if isinstance(floors_value, list):
+        rows.extend(floors_value)
+    if not _regime_surfaces_stamped(runconfig, leaderboard, intervals):
+        return _nested_regime_provenance_violations(runconfig, leaderboard, intervals)
+    try:
+        expected = oracle_free_run_metadata(D005_MAX_STEPS)
+    except (TypeError, ValueError) as exc:  # defensive; D005_MAX_STEPS is constant
+        return [f"internal H1 regime expectation is invalid: {exc}"]
+    out: list[str] = _nested_regime_provenance_violations(runconfig, leaderboard, intervals)
+    for name, doc in docs.items():
+        missing = sorted(set(REGIME_STAMP_KEYS) - set(doc))
+        if missing:
+            out.append(f"{name}.json has partial regime provenance: missing {missing}")
+            continue
+        if not regime_values_match(doc, expected):
+            out.append(f"{name}.json is not exact oracle-free single-shot provenance")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        if not regime_values_match(row, expected):
+            out.append(f"leaderboard model row {index} regime provenance is absent or mismatched")
+    return out
 
 
 def protocol_violations(
@@ -240,10 +378,12 @@ def protocol_violations(
     }
     for key, want in expected.items():
         for name, doc in (("runconfig", runconfig), ("leaderboard", leaderboard)):
-            if doc.get(key) != want:
+            if type(doc.get(key)) is not type(want) or doc.get(key) != want:
                 out.append(f"{name}.{key} is {doc.get(key)!r}; D005 fixes it at {want}")
     if runconfig.get("metric_mode") != "single_shot":
         out.append("the run is retry-assisted; H1 is read from single-shot runs only")
+    stamped_regime_evidence = _regime_surfaces_stamped(runconfig, leaderboard, intervals)
+    out.extend(_regime_provenance_violations(runconfig, leaderboard, intervals))
 
     model_ids = runconfig.get("model_ids") or []
     scored = [row.get("model_id") for row in leaderboard.get("models", [])]
@@ -388,6 +528,7 @@ def protocol_violations(
                 D005_N_TASKS * D005_TRIALS * D005_MAX_STEPS,
                 h1.get("arms") or {},
                 endpoint.get("completions") or {},
+                stamped_regime_evidence,
             )
         )
     return out

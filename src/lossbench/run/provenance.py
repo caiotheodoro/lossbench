@@ -24,7 +24,12 @@ from lossbench.run.common import (
 )
 
 
-def _certificate(args, use_stub: bool, runner_label: str | None = None) -> dict:
+def _certificate(
+    args,
+    use_stub: bool,
+    runner_label: str | None = None,
+    regime_metadata: dict | None = None,
+) -> dict:
     """Train/eval certificate for the suite THIS run scored.
 
     Train is the seed the floor arms are fitted on (and the seed
@@ -48,6 +53,7 @@ def _certificate(args, use_stub: bool, runner_label: str | None = None) -> dict:
         # shape a real run produces, silently undermining the "every artifact
         # carries an unmissable stub marker" guarantee.
         "runner": runner_label or (RUNNER_STUB if use_stub else RUNNER_REAL),
+        **(regime_metadata or {}),
         "train_seed": TRAIN_SEED,
         "eval_seed": args.seed,
         "train_tasks_per_domain": CERT_TRAIN_TASKS_PER_DOMAIN,

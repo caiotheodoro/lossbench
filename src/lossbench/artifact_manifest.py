@@ -15,6 +15,8 @@ import json
 import subprocess
 from pathlib import Path, PurePosixPath
 
+from lossbench.util.strict_json import strict_json_loads
+
 MANIFEST_FILE = "artifact_manifest.json"
 MANIFEST_SCHEMA = "lossbench.artifact-manifest.v1"
 RUNTIME_LEDGER_FILES = frozenset({"workload.duckdb", "workload.duckdb.wal"})
@@ -225,8 +227,8 @@ def verify_manifest(run_dir: Path, git_repo: Path | None = None) -> tuple[list[s
     if manifest_path.is_symlink() or not manifest_path.is_file():
         return [f"{MANIFEST_FILE} is not a regular file"], warnings
     try:
-        doc = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        doc = strict_json_loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         return [f"{MANIFEST_FILE} is not parseable UTF-8 JSON: {exc}"], warnings
 
     entries = _validate_document(doc, errors)

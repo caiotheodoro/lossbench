@@ -32,6 +32,7 @@ from lossbench.contamination.minhash import (
     MINHASH_SHINGLE_WIDTH,
     MINHASH_THRESHOLD,
 )
+from lossbench.util.strict_json import strict_json_loads
 
 GATE_REPORT_SCHEMA_ID = "lossbench.finance-v2-contamination-prefreeze-gate-report.v1"
 EVIDENCE_INPUTS_SCHEMA_ID = "lossbench.finance-v2-contamination-evidence-inputs.v1"
@@ -76,8 +77,8 @@ def _resolve_path(raw: object, *, repo_root: Path) -> Path | None:
 
 def _load_json_object(path: Path, label: str, errors: list[str]) -> dict[str, Any] | None:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        value = strict_json_loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
         errors.append(f"{label}: unreadable or malformed JSON: {exc}")
         return None
     if not isinstance(value, dict):

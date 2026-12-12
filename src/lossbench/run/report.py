@@ -16,8 +16,24 @@ def _write_model_card(
     real_sampling: dict | None = None,
     n_tasks: int | None = None,
     metric_version: int = 1,
+    regime_metadata: dict | None = None,
 ) -> None:
-    pass_label = "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
+    task_regime = (regime_metadata or {}).get("task_regime")
+    if task_regime == "schema_recovery":
+        pass_label = f"schema-recovery pass ({max_steps} steps; not pass@1)"
+    elif task_regime == "legacy_oracle_contaminated_retry":
+        pass_label = (
+            f"oracle-contaminated retry-assisted pass ({max_steps} steps; not pass@1)"
+        )
+    elif task_regime == "legacy_single_shot":
+        pass_label = (
+            "legacy first-call pass (under-stamped frozen-harness evidence; "
+            "not current pass@1 evidence)"
+        )
+    else:
+        pass_label = (
+            "pass@1" if max_steps == 1 else f"retry-assisted pass ({max_steps} steps)"
+        )
     banner = _STUB_CARD_BANNER if use_stub else ""
     cost_reporting = (real_sampling or {}).get("cost_reporting") or {}
     model_cost_report = (cost_reporting.get("models") or {}).get(model_id, {})
@@ -79,6 +95,56 @@ with trial t requesting base + t
 some gateways ignore it, so this is a requested-deterministic configuration, not a
 guarantee of reproducible endpoint output.
 """
+    regime_block = ""
+    evaluation_text = (
+        "Evaluation: LossBench finance-v1 (reconciliation / payment_repair /\n"
+        "settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle."
+    )
+    if regime_metadata is not None:
+        regime_lines = "\n".join(
+            f"- `{key}`: `{regime_metadata[key]}`"
+            for key in (
+                "regime_schema",
+                "harness_id",
+                "harness_revision",
+                "harness_version",
+                "max_steps",
+                "task_regime",
+                "feedback_scope",
+                "oracle_feedback",
+                "pass1_eligible",
+                "headline_eligible",
+                "measurement_status",
+            )
+            if key in regime_metadata
+        )
+        regime_block = f"\nEvaluation regime:\n{regime_lines}\n"
+        if task_regime == "single_shot":
+            evaluation_text = (
+                "Evaluation: LossBench finance-v1 (reconciliation / payment_repair /\n"
+                "settlement), seed {seed}, max_steps {max_steps}, oracle-free "
+                "single-shot harness; the domain verifier scores but returns no "
+                "model-visible feedback."
+            )
+        elif task_regime == "schema_recovery":
+            evaluation_text = (
+                "Evaluation: LossBench finance-v1 (reconciliation / payment_repair /\n"
+                "settlement), seed {seed}, max_steps {max_steps}, schema-recovery "
+                "regime; only output-contract failures may be returned to the model."
+            )
+        elif task_regime == "legacy_single_shot":
+            evaluation_text = (
+                "Evaluation: LossBench finance-v1 (reconciliation / payment_repair /\n"
+                "settlement), seed {seed}, max_steps {max_steps}, explicit legacy "
+                "frozen-harness replay; under-stamped historical evidence."
+            )
+        else:
+            evaluation_text = (
+                "Evaluation: LossBench finance-v1 (reconciliation / payment_repair /\n"
+                "settlement), seed {seed}, max_steps {max_steps}, explicit legacy "
+                "frozen-harness replay; corrective feedback was verifier-derived "
+                "and oracle-contaminated."
+            )
     path.write_text(
         banner
         + f"""# {model_id} — LossBench finance-v1
@@ -91,15 +157,19 @@ guarantee of reproducible endpoint output.
 | {loss_label} | {loss:.4f} |
 | {cost_label} | {cost_value} |
 
-Evaluation: LossBench finance-v1 (reconciliation / payment_repair /
-settlement), seed {seed}, max_steps {max_steps}, verifier-as-oracle. Severity costs are
+{evaluation_text.format(seed=seed, max_steps=max_steps)} Severity costs are
 pluggable inputs; see the severity-cost registry.
-{sampling_block}
+{sampling_block}{regime_block}
 {pass_note_block}Run: `uv run python -m scripts.full_run`
 """
     )
 
-def _honest_limits(use_stub: bool, max_steps: int, prompt_ver: int) -> list[str]:
+def _honest_limits(
+    use_stub: bool,
+    max_steps: int,
+    prompt_ver: int,
+    regime_metadata: dict | None = None,
+) -> list[str]:
     """Limits that match the run that actually happened."""
     limits = [
         "synthetic data only; severity costs are contested, sourced inputs",
@@ -132,7 +202,37 @@ def _honest_limits(use_stub: bool, max_steps: int, prompt_ver: int) -> list[str]
             "no content among them (per-arm runner_error_rate, parse_rate and "
             "no_answer_rate are in the H1 block of intervals.json)",
         )
-    if max_steps > 1:
+    if regime_metadata is not None:
+        task_regime = regime_metadata.get("task_regime")
+        if task_regime == "single_shot":
+            limits.insert(
+                1,
+                "oracle-free single-shot regime (max_steps=1): the domain "
+                "verifier scores after the call and sends no model-visible "
+                "feedback; this is the only clean/pass@1/headline regime.",
+            )
+        elif task_regime == "schema_recovery":
+            limits.insert(
+                1,
+                f"SCHEMA-RECOVERY RETRY-ASSISTED RUN (max_steps={max_steps}): "
+                "a retry may report only a published output-contract failure; "
+                "it is not clean single-shot, pass@1, H1, or headline evidence.",
+            )
+        elif task_regime == "legacy_single_shot":
+            limits.insert(
+                1,
+                "LEGACY UNDER-STAMPED REPLAY (max_steps=1): frozen-harness "
+                "stored completions are re-scored for machinery validation only; "
+                "the evidence predates the regime-stamp contract.",
+            )
+        elif task_regime == "legacy_oracle_contaminated_retry":
+            limits.insert(
+                1,
+                f"LEGACY ORACLE-CONTAMINATED RETRY-ASSISTED RUN (max_steps={max_steps}): "
+                "the frozen corrective path disclosed verifier failure; it is "
+                "non-evidence for pass@1, H1, or any headline claim.",
+            )
+    elif max_steps > 1:
         limits.insert(
             1,
             f"RETRY-ASSISTED RUN (max_steps={max_steps}): each corrective retry "

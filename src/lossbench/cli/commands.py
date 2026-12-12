@@ -35,6 +35,7 @@ from lossbench.schema import (
     PolicyBundle,
     Severity,
 )
+from lossbench.util.strict_json import strict_json_loads
 from lossbench.util.yaml_config import YamlConfigError, load_yaml_model
 
 
@@ -100,8 +101,8 @@ def _read_metrics_lines() -> list[dict[str, Any]]:
         if not raw.strip():
             continue
         try:
-            records.append(json.loads(raw))
-        except json.JSONDecodeError as exc:
+            records.append(strict_json_loads(raw))
+        except ValueError as exc:
             raise click.BadParameter(f"invalid JSON on metrics line {line_no}: {exc}") from exc
     return records
 
@@ -152,9 +153,9 @@ def decide(
 
 def _load_request(path: Path) -> DecisionRequest:
     try:
-        raw = json.loads(path.read_text())
+        raw = strict_json_loads(path.read_text())
         return DecisionRequest.model_validate(raw)
-    except (json.JSONDecodeError, OSError, ValidationError) as exc:
+    except (ValueError, OSError, ValidationError) as exc:
         raise click.BadParameter(f"invalid request JSON in {path}: {exc}") from exc
 
 
@@ -295,8 +296,8 @@ def _read_trace(path: Path) -> list[dict[str, Any]]:
         if not raw.strip():
             continue
         try:
-            records.append(json.loads(raw))
-        except json.JSONDecodeError as exc:
+            records.append(strict_json_loads(raw))
+        except ValueError as exc:
             raise click.BadParameter(f"invalid trace line {line_no} in {path}: {exc}") from exc
     return records
 

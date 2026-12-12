@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import subprocess
 import sys
@@ -40,7 +39,9 @@ from pathlib import Path
 
 from lossbench.artifact_manifest import verify_manifest
 from lossbench.generate.prompt import PROMPT_VERSION_ENV
+from lossbench.run.regimes import selection_for_harness_id
 from lossbench.runners.recording import COMPLETIONS_FILE, file_sha256
+from lossbench.util.strict_json import strict_json_loads
 from scripts.check_determinism import _run_dir, _run_dirs, compare
 
 REPO = Path(__file__).resolve().parent.parent
@@ -59,11 +60,26 @@ def committed_run_dir() -> Path:
     stubs = [
         d
         for d in committed_run_dirs()
-        if json.loads((d / "runconfig.json").read_text()).get("runner") == "stub"
+        if strict_json_loads((d / "runconfig.json").read_text()).get("runner") == "stub"
     ]
     if len(stubs) != 1:
         raise RuntimeError(f"expected exactly one committed stub run, found {len(stubs)}")
     return stubs[0]
+
+
+def _harness_args(runconfig: dict) -> list[str]:
+    """CLI selection needed to reproduce this artifact, never to relabel it."""
+
+    harness_id = runconfig.get("harness_id")
+    if harness_id is None:
+        # Under-stamped historical bytes can be reproduced only through the
+        # explicitly separated legacy machinery gate; this does not stamp or
+        # rewrite the committed artifact.
+        return ["--harness", "legacy-frozen", "--legacy-byte-reproduction"]
+    selection = selection_for_harness_id(harness_id)
+    if selection is None:
+        raise RuntimeError(f"artifact records unknown harness_id {harness_id!r}")
+    return ["--harness", selection]
 
 
 def _git(*argv: str) -> subprocess.CompletedProcess:
@@ -109,10 +125,10 @@ def compare_replay(original: Path, replayed: Path) -> bool:
     evidence differ by design: a replay is not a run.
     """
     ok = True
-    lead_a = json.loads((original / "leaderboard.json").read_text())
-    lead_b = json.loads((replayed / "leaderboard.json").read_text())
-    int_a = json.loads((original / "intervals.json").read_text())
-    int_b = json.loads((replayed / "intervals.json").read_text())
+    lead_a = strict_json_loads((original / "leaderboard.json").read_text())
+    lead_b = strict_json_loads((replayed / "leaderboard.json").read_text())
+    int_a = strict_json_loads((original / "intervals.json").read_text())
+    int_b = strict_json_loads((replayed / "intervals.json").read_text())
 
     def arm_rows(doc: dict) -> dict:
         return {
@@ -168,6 +184,7 @@ def check_real_artifact(committed: Path, runconfig: dict, into: Path) -> bool:
             "--models", ",".join(runconfig["model_ids"]),
             "--metric-version", str(runconfig.get("metric_version", 1)),
             "--replay-completions", str(completions),
+            *_harness_args(runconfig),
         ],
         check=True,
         cwd=REPO,
@@ -192,7 +209,7 @@ def main() -> int:
 
 def check_one(committed: Path, into: Path) -> int:
     """Check one committed run directory; 0 when it holds, 1 otherwise."""
-    runconfig = json.loads((committed / "runconfig.json").read_text())
+    runconfig = strict_json_loads((committed / "runconfig.json").read_text())
     status, message = revision_status(runconfig)
     print(message)
     if status == "bad":
@@ -226,6 +243,7 @@ def check_one(committed: Path, into: Path) -> int:
             "--cost-model", runconfig["cost_model"],
             "--models", ",".join(runconfig["model_ids"]),
             "--metric-version", str(runconfig.get("metric_version", 1)),
+            *_harness_args(runconfig),
         ],
         check=True,
         cwd=REPO,

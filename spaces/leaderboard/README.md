@@ -88,6 +88,15 @@ condition is now met, and no live publication is claimed here.
   for already validated rows; directly constructed rows are unvalidated
   renderer-test input, not schema-valid evidence. The synthetic fixture omits
   the field rather than inventing a price.
+- Regime provenance uses `lossbench-run-regime-v1`. A stamped current
+  measurement must exactly match oracle-free single-shot metadata on the
+  document and every model/floor row: exact integer `max_steps=1`, harness
+  id/revision/version, `task_regime`, `feedback_scope`, `oracle_feedback`,
+  and pass@1/headline eligibility. Partial, mismatched, boolean/float-typed,
+  retry-assisted, schema-recovery, oracle-feedback, or explicit legacy stamps
+  fail closed. Completely under-stamped pre-regime artifacts remain loadable
+  only as explicitly labelled legacy under-stamped rows, not newly stamped
+  measurements; the rendered table carries Regime and pass@1-status columns.
 - `banner` is optional; when present the UI renders it as a loud warning that
   the data is not a real result.
 - `sensitivities` and `honest_limits` are optional and come straight from the

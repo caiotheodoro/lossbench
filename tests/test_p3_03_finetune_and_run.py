@@ -125,7 +125,7 @@ def test_full_run_produces_artifacts(tmp_path):
     run_dir = run_dirs[0]
     assert run_dir.name.startswith("2")
     # single-shot is the scored default; the run id says so
-    assert run_dir.name.endswith("-stub-seed7-steps1")
+    assert run_dir.name.endswith("-stub-seed7-steps1-of")
 
     leaderboard = json.loads((run_dir / "leaderboard.json").read_text())
     assert leaderboard["runner"] == "stub"
@@ -262,22 +262,27 @@ def test_full_run_retry_mode_and_train_seed_are_flagged(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     (run_dir,) = [p for p in (tmp_path / "artifacts").iterdir() if p.is_dir()]
-    assert run_dir.name.endswith("-stub-seed101-steps4")
+    assert run_dir.name.endswith("-stub-seed101-steps4-of")
 
     leaderboard = json.loads((run_dir / "leaderboard.json").read_text())
     assert leaderboard["metric_mode"] == "retry_assisted"
+    assert leaderboard["task_regime"] == "schema_recovery"
+    assert leaderboard["pass1_eligible"] is False
+    assert leaderboard["oracle_feedback"] is False
     assert leaderboard["max_steps"] == 4
     for row in leaderboard["models"] + leaderboard["floors"]:
         assert row["pass_at_1"] is None
         assert row["retry_assisted_pass"] is not None
     floors = {row["model_id"]: row for row in leaderboard["floors"]}
+    # Oracle-free recovery stops after a contract-valid semantic miss, so the
+    # input-blind enumerator cannot convert retries into answer-key search.
     assert (
         floors["blind_enumerator"]["retry_assisted_pass"]
-        > floors["modal_constant"]["retry_assisted_pass"] + 0.2
+        == floors["modal_constant"]["retry_assisted_pass"]
     )
     report = (run_dir / "report.md").read_text()
-    assert "RETRY-ASSISTED RUN (max_steps=4)" in report
-    assert "retry-assisted pass" in report
+    assert "SCHEMA-RECOVERY RETRY-ASSISTED RUN (max_steps=4)" in report
+    assert "schema-recovery pass" in report
     card = (run_dir / "model_cards" / "only-model.md").read_text()
     assert "| pass@1 |" not in card
     assert "seed 101" in card

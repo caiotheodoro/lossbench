@@ -18,6 +18,7 @@ from lossbench.metrics.dataset_composition import (
 )
 from lossbench.publish.hf import EVAL_PER_DOMAIN, EVAL_SEED, TRAIN_PER_DOMAIN, TRAIN_SEED
 from lossbench.schema import Task
+from lossbench.util.strict_json import strict_json_loads
 
 
 def _suite(seed: int, per_domain: int) -> list[Task]:
@@ -30,7 +31,7 @@ def _suite(seed: int, per_domain: int) -> list[Task]:
 
 def build_document(repo_root: Path) -> dict:
     cost_risk_path = repo_root / "derived-artifacts/cost-risk-replay-seed7/cost_risk_replay.json"
-    critical_outcome = critical_outcome_evidence(json.loads(cost_risk_path.read_text()))
+    critical_outcome = critical_outcome_evidence(strict_json_loads(cost_risk_path.read_text()))
     return dataset_composition_document(
         {
             "eval": (EVAL_SEED, _suite(EVAL_SEED, EVAL_PER_DOMAIN)),

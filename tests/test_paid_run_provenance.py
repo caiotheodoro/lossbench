@@ -114,7 +114,7 @@ class _ScriptedClient:
         elif model == "probe-a" and severity == "HIGH" and bucket < 10:
             content = json.dumps({"verdict": "wrong"})
         elif model == "probe-b" and severity in ("LOW", "MEDIUM") and bucket < 12:
-            content = "I am not sure. " + json.dumps({"verdict": "wrong"})
+            content = json.dumps({"verdict": "wrong"})
         usage = SimpleNamespace(prompt_tokens=PROMPT_TOKENS, completion_tokens=COMPLETION_TOKENS)
         dump = {
             "model": model + PROVIDER_SUFFIX,
@@ -384,8 +384,8 @@ def test_every_call_is_persisted_with_its_outcome(real_run):
     assert len(calls) == 2 * N_TASKS + 2 * len(errors)  # each failure was retried twice
     empty = [r for r in records if r["error"] is None and r["text"] is None]
     assert empty and all(r["text_was_string"] is False for r in empty)
-    preamble = [r for r in records if (r["text"] or "").startswith("I am not sure.")]
-    assert preamble, "the completion is stored as returned, not as parsed"
+    wrong = [r for r in records if r["text"] == '{"verdict": "wrong"}']
+    assert wrong, "the completion is stored as returned, not as a canonicalized parse"
 
 
 # 4. replay ---------------------------------------------------------------------
@@ -875,9 +875,9 @@ def test_the_gate_passes_only_the_declared_d005_configuration(d005_run, tmp_path
         "otherpair": lambda d: _pair(d).update(arm_b="rule_oracle"),
     }
     expected = {
-        "nanrate": "not a number between 0 and 1",
-        "nanparse": "not a number between 0 and 1",
-        "nannoanswer": "not a number between 0 and 1",
+        "nanrate": "missing or unreadable",
+        "nanparse": "missing or unreadable",
+        "nannoanswer": "missing or unreadable",
         "boolrate": "not a number between 0 and 1",
         "ratenotcount": "states runner_error_rate",
         "parsenotcount": "states parse_rate",

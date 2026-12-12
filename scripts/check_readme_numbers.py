@@ -9,12 +9,13 @@ covered by docs/readme-number-bindings.json.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import sys
 from pathlib import Path
 from typing import Any
+
+from lossbench.util.strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -79,7 +80,7 @@ def prose_occurrences(readme: Path = README) -> list[dict[str, Any]]:
 
 
 def load_bindings(path: Path = BINDINGS) -> dict[str, Any]:
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc = strict_json_loads(path.read_text(encoding="utf-8"))
     if doc.get("schema") != "readme-number-bindings-v1":
         raise AssertionError("readme-number bindings schema must be readme-number-bindings-v1")
     required_exclusions = {
@@ -154,7 +155,7 @@ def check() -> list[str]:
         if not path.exists():
             continue
         try:
-            artifact = json.loads(path.read_text(encoding="utf-8"))
+            artifact = strict_json_loads(path.read_text(encoding="utf-8"))
             if "json_key_count_pointer" in entry:
                 observed = len(pointer_get(artifact, entry["json_key_count_pointer"]))
             else:

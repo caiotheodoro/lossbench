@@ -100,6 +100,7 @@ def _paired_intervals(
     model_class: str | None = None,
     runner_label: str | None = None,
     metric_version: int = METRIC_VERSION,
+    regime_metadata: dict | None = None,
 ) -> dict:
     """Paired task-bootstrap for every pair of arms under every cost profile.
 
@@ -258,6 +259,7 @@ def _paired_intervals(
         "p_value_floor": p_value_floor(n_resamples),
         "bootstrap_seed": DEFAULT_SEED,
         **({"metric_version": metric_version} if metric_version >= 2 else {}),
+        **(regime_metadata or {}),
         "n_comparisons": len(comparisons),
         "n_measurements": sum(c["measurement"] for c in comparisons),
         "reference_arms": [a for a in arm_ids if a in references],

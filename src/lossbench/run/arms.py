@@ -4,9 +4,11 @@ import json
 from collections.abc import Sequence
 from typing import cast
 
-from lossbench.eval import EvalHarness, summarize_suite
+from lossbench.eval import EvalHarness, TrialResult, summarize_suite
+from lossbench.eval.oracle_free_harness import OracleFreeEvalHarness
 from lossbench.generate import DOMAINS, generate_suite
 from lossbench.run.common import CLASS_LLM, RUNNER_REPLAY, RUNNER_STUB
+from lossbench.run.regimes import HARNESS_LEGACY_FROZEN, HARNESS_ORACLE_FREE
 from lossbench.runners import make_runner, make_stub_runner
 from lossbench.runners.base import ModelRunner
 from lossbench.runners.budget import BudgetedRunner
@@ -25,6 +27,7 @@ def _runner_for(
     log=None,
     replay=None,
     unmetered: bool = False,
+    record_provenance: dict | None = None,
 ):
     """Build the runner for one model.
 
@@ -63,7 +66,10 @@ def _runner_for(
     )
     runner = cast(ModelRunner, RetryingRunner(runner))
     if log is not None:
-        runner = cast(ModelRunner, RecordingRunner(runner, log))
+        runner = cast(
+            ModelRunner,
+            RecordingRunner(runner, log, record_provenance=record_provenance),
+        )
     return runner if tracker is None else BudgetedRunner(runner, tracker)
 
 def _evaluate_arm(
@@ -73,6 +79,7 @@ def _evaluate_arm(
     trials: int,
     max_steps: int,
     trial_seed_base: int | None = None,
+    harness: str = HARNESS_ORACLE_FREE,
 ):
     """Evaluate one arm across all domains; returns (tasks, results, summary).
 
@@ -85,12 +92,19 @@ def _evaluate_arm(
     """
     base = seed if trial_seed_base is None else trial_seed_base
     tasks = []
-    results = []
+    results: list[TrialResult] = []
     for domain in DOMAINS:
         domain_tasks = generate_suite(domain, seed=seed, n_tasks=n_tasks // len(DOMAINS))
-        harness = EvalHarness(runner_for_domain(domain, domain_tasks), max_steps=max_steps)
+        runner = runner_for_domain(domain, domain_tasks)
+        eval_harness: EvalHarness | OracleFreeEvalHarness
+        if harness == HARNESS_ORACLE_FREE:
+            eval_harness = OracleFreeEvalHarness(runner, max_steps=max_steps)
+        elif harness == HARNESS_LEGACY_FROZEN:
+            eval_harness = EvalHarness(runner, max_steps=max_steps)
+        else:
+            raise ValueError(f"unknown evaluation harness {harness!r}")
         tasks.extend(domain_tasks)
-        results.extend(harness.run_suite(domain_tasks, trials=trials, seed=base))
+        results.extend(eval_harness.run_suite(domain_tasks, trials=trials, seed=base))
     return tasks, results, summarize_suite(results)
 
 def _evaluate_model(
@@ -108,18 +122,22 @@ def _evaluate_model(
     replay=None,
     trial_seed_base: int | None = None,
     unmetered: bool = False,
+    harness: str = HARNESS_ORACLE_FREE,
+    record_provenance: dict | None = None,
 ):
     """Evaluate one model across all domains; returns (tasks, results, summary)."""
     return _evaluate_arm(
         lambda _domain, domain_tasks: _runner_for(
             model_id, domain_tasks, mode, tracker, base_url, prices, sampling, log, replay,
             unmetered=unmetered,
+            record_provenance=record_provenance,
         ),
         seed,
         n_tasks,
         trials,
         max_steps,
         trial_seed_base=trial_seed_base,
+        harness=harness,
     )
 
 def _arm_classes(

@@ -27,13 +27,14 @@ from lossbench.cache.store import ResponseCache
 from lossbench.eval.harness import (
     TrialResult,
     domain_verifier,
+    is_answer,
     is_blank_completion,
-    parse_outcome,
 )
 from lossbench.generate.prompt import OUTPUT_SCHEMAS
 from lossbench.runners.base import ModelRunner, RunnerResult
 from lossbench.runners.budget import BudgetExceeded
 from lossbench.schema import DecisionEvent, DecisionKind, Task
+from lossbench.util.strict_json import strict_json_loads
 
 HARNESS_ID = "lossbench.eval.oracle-free"
 HARNESS_REVISION = "v1"
@@ -60,7 +61,15 @@ _FORBIDDEN_FEEDBACK_MARKERS = (
     "answer key",
     "correct outcome",
     "expected outcome",
+    "correct answer",
+    "correctness",
+    "expected answer",
     "did not pass",
+    "failed verification",
+    "pass/fail",
+    "pass or fail",
+    "wrong answer",
+    "incorrect answer",
     "answer was wrong",
     "answer was incorrect",
 )
@@ -234,6 +243,22 @@ def feedback_prompt(task: Task, violation: ContractViolation) -> str:
     return notice + task.prompt
 
 
+def parse_exact_contract_object(text: str) -> dict[str, Any] | None:
+    """Parse the strict published raw-output contract, or return None.
+
+    Unlike the frozen legacy extraction parser, this admits no prose, Markdown
+    fencing, trailing text, or additional JSON values. Duplicate object keys
+    are malformed as well: silently retaining the last key would make the
+    measured object depend on a parser differential.
+    """
+
+    try:
+        value = strict_json_loads(text)
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 class OracleFreeEvalHarness:
     """Run tasks with optional output-contract recovery and no oracle feedback.
 
@@ -288,8 +313,16 @@ class OracleFreeEvalHarness:
             params = {
                 "task_id": task.id,
                 "step": step,
+                "regime_schema": "lossbench-run-regime-v1",
                 "harness_id": HARNESS_ID,
                 "harness_revision": HARNESS_REVISION,
+                "harness_version": HARNESS_VERSION,
+                "max_steps": self.max_steps,
+                "task_regime": self.regime,
+                "feedback_scope": "published_output_contract_only",
+                "oracle_feedback": False,
+                "pass1_eligible": self.regime == REGIME_SINGLE_SHOT,
+                "headline_eligible": self.regime == REGIME_SINGLE_SHOT,
             }
             try:
                 result = self._decide(task, prompt, prompt_hash, params, seed, input_hash)
@@ -300,7 +333,7 @@ class OracleFreeEvalHarness:
                 break
             steps_executed = step + 1
             blank = is_blank_completion(result.text)
-            parsed = None if blank else parse_outcome(result.text or "")
+            parsed = None if blank else parse_exact_contract_object(result.text or "")
             parse_ok = parsed is not None
             outcome = parsed if parsed is not None else {}
             violation: ContractViolation | None
@@ -314,7 +347,7 @@ class OracleFreeEvalHarness:
                 violation = ContractViolation(
                     "unparseable_json",
                     None,
-                    "the response did not contain one parseable JSON object",
+                    "the response was not exactly one parseable JSON object",
                 )
             else:
                 violation = validate_output_contract(
@@ -324,9 +357,13 @@ class OracleFreeEvalHarness:
                     required_fields=self._required_fields,
                 )
 
+            answered = is_answer(parsed)
             if violation is not None:
                 matched = False
-                can_retry = step + 1 < self.max_steps
+                # Blank/null content is a provider no-answer failure (D008), not
+                # a repairable answer shape. It ends this trial without feedback
+                # even when the configured episode has recovery steps left.
+                can_retry = step + 1 < self.max_steps and not blank
                 if can_retry:
                     feedback_codes.append(violation.code)
                 events.append(
@@ -339,10 +376,13 @@ class OracleFreeEvalHarness:
                         step,
                         outcome,
                         matched=False,
-                        is_final=not can_retry,
+                        is_final=blank or not can_retry,
                         violation=violation,
                     )
                 )
+                if blank:
+                    errored = True
+                    break
                 if not can_retry:
                     break
                 prompt = feedback_prompt(task, violation)
@@ -453,6 +493,17 @@ class OracleFreeEvalHarness:
         enriched["confidence_source"] = "model" if confidence is not None else "fallback"
         enriched["harness_feedback_code"] = None if violation is None else violation.code
         enriched["harness_feedback_field"] = None if violation is None else violation.field
+        enriched["regime_schema"] = "lossbench-run-regime-v1"
+        enriched["harness_id"] = HARNESS_ID
+        enriched["harness_revision"] = HARNESS_REVISION
+        enriched["harness_version"] = HARNESS_VERSION
+        enriched["max_steps"] = self.max_steps
+        enriched["task_regime"] = self.regime
+        enriched["feedback_scope"] = "published_output_contract_only"
+        enriched["oracle_feedback"] = False
+        enriched["pass1_eligible"] = self.regime == REGIME_SINGLE_SHOT
+        enriched["headline_eligible"] = self.regime == REGIME_SINGLE_SHOT
+        enriched["measurement_status"] = "current"
         if is_final:
             enriched["error"] = not matched
         return DecisionEvent(
@@ -506,6 +557,7 @@ __all__ = [
     "REGIME_SCHEMA_RECOVERY",
     "REGIME_SINGLE_SHOT",
     "ContractViolation",
+    "parse_exact_contract_object",
     "OracleFreeEvalHarness",
     "OracleFreeTrialResult",
     "feedback_prompt",

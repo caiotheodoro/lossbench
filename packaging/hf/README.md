@@ -83,7 +83,14 @@ uv run python packaging/hf/artifact_governance.py /tmp/lossbench-hf
    `pass_at_k` is present, and `parse_rate >= pass_at_1 / trials +
    ((trials - 1) * pass_k) / trials` when it is absent. An absent leaderboard
    `trials` key is rendered and analyzed as exactly one trial; `max_steps`
-   must be the integer 1, not a boolean, float, string, null or omission. Numeric
+   must be the integer 1, not a boolean, float, string, null or omission. A
+   board carrying any regime provenance must carry the complete exact
+   `lossbench-run-regime-v1` oracle-free single-shot stamp on the document
+   and every row, with matching runconfig and report fields; partial,
+   mismatched, schema-recovery, oracle-feedback, retry-assisted, or explicit
+   legacy stamps fail closed. Completely under-stamped immutable legacy boards
+   are labelled as under-stamped legacy evidence rather than newly stamped
+   measurements. Numeric
    `retry_assisted_pass` is impossible at `max_steps=1`; `null` is the
    explicit non-measurement. On a board marked complete (`partial: false`),
    pass rates must be representable as counts over `n_tasks` and parse/error

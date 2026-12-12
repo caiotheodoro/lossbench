@@ -10,9 +10,10 @@ compare each other's runs.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
+
+from lossbench.util.strict_json import strict_json_loads
 
 
 def _run_dir(root: Path) -> Path:
@@ -67,7 +68,7 @@ def _files(run_dir: Path) -> set[str]:
 
 
 def _runconfig(run_dir: Path) -> dict:
-    doc = json.loads((run_dir / "runconfig.json").read_text())
+    doc = strict_json_loads((run_dir / "runconfig.json").read_text())
     return {k: v for k, v in doc.items() if k not in RUNCONFIG_RUNTIME_KEYS}
 
 
@@ -122,8 +123,8 @@ def compare(a_dir: Path, b_dir: Path) -> bool:
             ok = False
         else:
             print(f"{name}: byte-identical (modulo generated_at)")
-    la = _strip_runtime(json.loads((a_dir / "leaderboard.json").read_text()))
-    lb = _strip_runtime(json.loads((b_dir / "leaderboard.json").read_text()))
+    la = _strip_runtime(strict_json_loads((a_dir / "leaderboard.json").read_text()))
+    lb = _strip_runtime(strict_json_loads((b_dir / "leaderboard.json").read_text()))
     if la != lb:
         print("leaderboard differs beyond generated_at")
         ok = False
