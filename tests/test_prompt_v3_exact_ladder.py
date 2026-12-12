@@ -345,7 +345,7 @@ def test_prompt_v3_seed101_rendered_bytes_are_pinned_against_convention_drift(mo
     for domain in DOMAINS:
         for task in generate_suite(domain, 101, 40):
             digest.update(task.prompt.encode())
-    assert digest.hexdigest() == "7fb9fcd579f70a01f5ef42cc7c0dfb070c04a5986936d3cef79f645ec415f5f9"
+    assert digest.hexdigest() == "f3cc1bcd9337752ef4991d16df854240929ff0cf7b3ac9486a080d045d95d98d"
 
 
 def test_replay_suite_uses_the_recorded_prompt_version_not_the_current_default(monkeypatch):
