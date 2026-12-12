@@ -258,7 +258,8 @@ POLICY_RULES: dict[str, tuple[str, ...]] = {
     "payment_repair": (
         "Input validation contract: payment and exception_signal must be objects; "
         "detail, when present, must be an object; exception_signal.signal must be "
-        "exactly one of the eight payment exception strings offered below; "
+        "exactly one of RETURNED, REJECTED, DUPLICATE_ALERT, AMOUNT_MISMATCH, "
+        "MISSING_FIELD, BENEFICIARY_MISMATCH, VALUE_DATE, or FRAUD_HOLD; "
         "payment.creditor, payment.creditor_name, and payment.amount must be "
         "strings; payment.amount must be a string accepted by Python's "
         "decimal.Decimal constructor and must be finite and positive; "
