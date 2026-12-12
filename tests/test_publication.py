@@ -230,6 +230,11 @@ def test_payload_against_committed_real_artifact(tmp_path, per_domain):
     assert sum(row["count"] for row in minhash["nearest_similarity_histogram"]) == 3000
     assert "231 of 3000 eval rows" in card
     assert "not semantic decontamination" in card
+    assert "exact/whitespace-normalised structural checks" in card
+    assert "universal paraphrase detection" in card
+    assert "paraphrase perturbations can evade" in card
+    assert "at every leak fraction" not in card
+    assert "detects injected leaks" not in card
     # the shipped result files are the committed artifact's, byte-for-byte
     for name in ("leaderboard.json", "runconfig.json", "report.md"):
         assert (out / "results" / name).read_bytes() == (discovered / name).read_bytes()

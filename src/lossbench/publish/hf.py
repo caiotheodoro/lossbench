@@ -1064,6 +1064,10 @@ def _honest_limits(has_results: bool) -> str:
         "The decision rules are stated in each prompt. This benchmark measures "
         "whether a model applies a published policy to structured data, not "
         "whether it can guess an unpublished convention.",
+        "Contamination controls are exact/whitespace-normalised signatures plus "
+        "a bounded input-state MinHash audit. They do not establish semantic "
+        "decontamination, universal paraphrase detection, or evidence about "
+        "base-model pretraining data.",
     ]
     if has_results:
         limits.append(
@@ -1444,7 +1448,8 @@ def _build_payload_into(
             f"overlap is {check['overlap']}, answer-inclusive overlap is "
             f"{check['content_overlap']}, and gold-independent input overlap is "
             f"{check['input_overlap']}; publishing is refused when exact overlap "
-            "is non-zero.\n\n"
+            "is non-zero. These signature overlaps are exact/whitespace-normalised "
+            "structural checks, not semantic paraphrase detection.\n\n"
             "Near-duplication is measured, not assumed absent: the certificate "
             "carries a stdlib MinHash audit of canonical input state (5-character "
             "shingles, 128 permutations, coefficient seed 11, threshold 0.8). For "
