@@ -7,6 +7,7 @@ machinery only. They perform no model inference and no measurement rerun.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -249,13 +250,21 @@ def test_environment_prompt_version_rejects_whitespace_sign_leading_zero_and_coe
         prompt_version()
 
 
-def _write_replay_source(source: Path, *, prompt_version_value=2, mixed_hash=False):
+def _write_replay_source(
+    source: Path,
+    *,
+    prompt_version_value=2,
+    mixed_hash=False,
+    completion_version=2,
+    omit_prompt_version=False,
+):
     source.mkdir()
-    (source / "runconfig.json").write_text(
-        json.dumps({"max_steps": 1, "prompt_version": prompt_version_value})
-    )
+    runconfig = {"max_steps": 1}
+    if not omit_prompt_version:
+        runconfig["prompt_version"] = prompt_version_value
+    (source / "runconfig.json").write_text(json.dumps(runconfig))
     rows = []
-    with pinned_prompt_version(2):
+    with pinned_prompt_version(completion_version):
         tasks = [task for domain in DOMAINS for task in generate_suite(domain, 7, 1)]
     for task in tasks:
         prompt = task.prompt
@@ -295,6 +304,33 @@ def _replay_args(source_file: Path, out: Path):
         "--unmetered",
     ]
 
+
+
+def test_prompt_v1_and_v2_bytes_remain_immutable_for_all_domains():
+    expected = {
+        1: "3cf34db47908ef725a69657319a6f4f2fd60912eed7b71b63e7796a57371634b",
+        2: "fae70486d0b2c2edcf5cc97faff40ff9e48fc69e6994cc8866e5d286e088b1c5",
+    }
+    from lossbench.generate.prompt import render_prompt
+
+    for version, expected_digest in expected.items():
+        digest = hashlib.sha256()
+        for domain in ("reconciliation", "payment_repair", "settlement"):
+            digest.update(render_prompt("i", {"x": "y"}, domain, version=version).encode())
+        assert digest.hexdigest() == expected_digest
+
+
+def test_direct_replay_missing_prompt_version_key_means_valid_v1_positive_control(tmp_path):
+    from lossbench.run.cli import main as full_run_main
+
+    completions = _write_replay_source(
+        tmp_path / "source-v1", completion_version=1, omit_prompt_version=True
+    )
+    out = tmp_path / "out-v1"
+    full_run_main(_replay_args(completions, out))
+    (run_dir,) = [path for path in out.iterdir() if path.is_dir()]
+    config = json.loads((run_dir / "runconfig.json").read_text())
+    assert config["prompt_version"] == 1
 
 def test_direct_replay_pins_valid_v2_positive_control_and_restores_environment(
     tmp_path, monkeypatch
