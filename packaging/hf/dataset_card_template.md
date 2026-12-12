@@ -61,6 +61,11 @@ python -m pip install "git+https://github.com/caiotheodoro/lossbench.git@$source
 python -m pip install datasets
 ```
 
+The `datasets` client is a consumer dependency, not a locked LossBench runtime
+dependency. Repository HF-client regression coverage is conditional on that
+optional client being installed; this card does not claim universal
+fresh-clone HF regression coverage in environments where those tests skip.
+
 Then load the canonical dataset and score one already constructed prediction
 with the domain verifier:
 
@@ -69,15 +74,18 @@ from datasets import load_dataset
 
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate.reconciliation import verifier_reconciliation
-from lossbench.hf_rows import normalize_hf_row
+from lossbench.hf_rows import validate_hf_rows
 from lossbench.schema import Task
 
 rows = load_dataset("caiotheodoro/lossbench-finance-v1")
-row = rows["eval"][0]
 
 # load_dataset returns Arrow-normalized rows, not exact raw JSONL objects.
-# Strip schema-unification nulls and restore date strings before validation.
-row = normalize_hf_row(row)
+# Validate the complete ordered eval split against canonical finance-v1 row
+# provenance, normalize only documented Arrow artifacts, then take the first
+# admitted row. Arbitrary, mutated, reduced, reordered, duplicated, or
+# provenance-less rows are outside this consumer contract and fail closed.
+eval_rows = validate_hf_rows(rows["eval"], split="eval")
+row = eval_rows[0]
 
 # Normalized rows already contain nested objects. Do not decode them a second time.
 assert isinstance(row["initial_state"], dict)
@@ -131,14 +139,30 @@ There are two related but distinct consumer row forms:
    inferred as timestamp/date objects. These are loader artifacts of the row
    representation, not additional exported task semantics.
 
-For HF/Arrow rows, call `lossbench.hf_rows.normalize_hf_row` before `Task`
-validation or verifier use, as the Quick Start does. The adapter removes
-schema-unification nulls recursively and converts date/timestamp values back
-to ISO date strings. It preserves genuine exported null semantics for
-reconciliation `initial_state.statement` and nullable `gold.exception_type`.
-It is an input-shape adapter only: it does not weaken validation, repair
-malformed non-null fields, or change verifier outcome rules for canonical task
-states. Raw JSONL rows may be parsed once and validated directly without this adapter.
+For HF/Arrow rows, use `lossbench.hf_rows.validate_hf_rows(rows, split=...)`
+for a complete split, or `lossbench.hf_rows.normalize_hf_row(row, split=...)`
+for row-level canonical admission, before `Task` validation or verifier use.
+The adapter is canonical-only publication machinery for the full-size eval and
+train splits, not a general repair path for arbitrary provenance-less rows or
+reduced debug payloads. It removes only domain-, variant-, and path-aware
+schema-unification nulls and converts date/midnight timestamp objects only at
+documented calendar-date paths. It does not recursively delete unknown nulls,
+accept tuples, or use generic string coercion for wrong scalar date types.
+After shape normalization it regenerates canonical raw JSONL provenance from
+the pinned publication seed/domain-order/count contract and admits only exact
+canonical rows by deterministic object digest linked to the canonical raw-row
+byte digest. Complete-split validation also requires the exact ordered digest
+sequence, so missing, duplicated, reordered, or extra rows fail closed.
+
+Arrow schema unification cannot distinguish an optional key absent in raw JSON
+from an explicit raw JSON null after both become null. The adapter does not
+pretend that lossy representation preserves that distinction. Canonical rows
+never use those ambiguous optional explicit nulls, and exact canonical
+admission is the safety boundary; mutations invisible after Arrow unification
+are outside what any Arrow-only consumer can detect. Direct raw JSONL use does
+not go through this adapter: explicit `prior_bookings:null` and wrong scalar
+date types remain malformed fail-closed input. Raw JSONL rows may be parsed
+once and validated directly without this adapter.
 
 Each line of `data/eval.jsonl` and `data/train.jsonl` is one serialized JSON
 object. After parsing the line once, `initial_state` and `gold` are already nested
@@ -179,10 +203,10 @@ hygiene; its absence is not a malformed row.
 ### Nested `initial_state` shapes
 
 Type names below are raw JSON/Python types produced after one JSON decode, or
-equivalently HF/Arrow rows after `normalize_hf_row`. They are not a claim that
-un-normalized `load_dataset` rows have exactly these key-presence and scalar
-types. Monetary and exposure quantities are serialized as decimal strings, not
-floats.
+equivalently HF/Arrow rows after canonical admission through `normalize_hf_row`.
+They are not a claim that un-normalized or unvalidated `load_dataset` rows have
+exactly these key-presence and scalar types. Monetary and exposure quantities
+are serialized as decimal strings, not floats.
 
 | Domain/path | Exported type and shape |
 |---|---|
@@ -191,7 +215,7 @@ floats.
 | reconciliation `initial_state.prior_bookings` | optional list of strings; absent on most rows |
 | payment_repair `initial_state.payment` | object; string fields `reference`, `amount`, `currency`, `debtor`, `debtor_name`, `creditor`, `creditor_name`, `instruction_type`, `value_date` |
 | payment_repair `initial_state.exception_signal` | object with string field `signal` and object field `detail` |
-| payment_repair `initial_state.exception_signal.detail` | variant object keyed by the signal: `reason` string; or `watchlist_hit` string plus integer `risk_score`; or `source_value_date` string; or `source_amount` string; or `missing_field` string and/or `source_creditor_name` string; or `prior_reference` string plus float `match_score` |
+| payment_repair `initial_state.exception_signal.detail` | variant object keyed by the signal: `reason` string; or `watchlist_hit` string plus integer `risk_score`; or `source_value_date` string; or `source_amount` string; or `missing_field` string plus `source_creditor_name` string when the missing field is `creditor_name` (otherwise `missing_field` alone); or `prior_reference` string plus float `match_score` |
 | settlement `initial_state.trade` | object; string fields `trade_id`, `currency_pair`, `notional`, `counterparty`, `counterparty_exposure`, `counterparty_limit`, `nostro`, `value_date`, `booking_date` |
 | settlement `initial_state.settlement_signal` | object with string field `signal` and object field `detail` |
 | settlement `initial_state.settlement_signal.detail` | variant object keyed by the signal: integer `principal_legs`, boolean `pvp`, string `window`; or string `breach_amount`, `exposure`, `limit`; or integer `delay_days`, string `expected_settlement`; or string `confirmation_sender`, integer `days_missing`; or string `instruction_counterparty`, string `trade_counterparty`; or boolean `confirmation_received`, string `expected_settlement`, string `status` |

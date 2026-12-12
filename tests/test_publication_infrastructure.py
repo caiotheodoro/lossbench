@@ -15,13 +15,12 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
 from lossbench.generate import generate_suite
 from lossbench.generate.payment_repair import verifier_payment_repair
 from lossbench.generate.reconciliation import compute_verdict_from_state, verifier_reconciliation
 from lossbench.generate.settlement import verifier_settlement
-from lossbench.hf_rows import normalize_hf_row
+from lossbench.hf_rows import canonical_hf_manifest, normalize_hf_row, validate_hf_rows
 from lossbench.schema import Task
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +94,30 @@ def hf_arrow_roundtrip(tmp_path_factory):
     return raw, dataset
 
 
+@pytest.fixture(scope="module")
+def hf_canonical_eval_dataset(tmp_path_factory):
+    """The complete canonical eval split through the real offline Arrow loader."""
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
+    datasets_module = pytest.importorskip(
+        "datasets", reason="HF client regression requires the optional datasets package"
+    )
+    pytest.importorskip("pyarrow", reason="HF client regression requires pyarrow")
+    raw = []
+    for domain in ("reconciliation", "payment_repair", "settlement"):
+        raw.extend(
+            json.loads(task.model_dump_json(exclude={"signature"}))
+            for task in generate_suite(domain, seed=7, n_tasks=1000)
+        )
+    path = tmp_path_factory.mktemp("hf-canonical-eval") / "eval.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(row, separators=(",", ":")) for row in raw) + "\n",
+        encoding="utf-8",
+    )
+    dataset = datasets_module.load_dataset("json", data_files=str(path), split="train")
+    return raw, dataset
+
+
 def test_hf_arrow_roundtrip_preserves_raw_rows_for_all_domains(hf_arrow_roundtrip):
     raw, dataset = hf_arrow_roundtrip
     indices = {
@@ -103,7 +126,7 @@ def test_hf_arrow_roundtrip_preserves_raw_rows_for_all_domains(hf_arrow_roundtri
         "settlement": next(i for i, row in enumerate(raw) if row["domain"] == "settlement"),
     }
     for index, raw_row in enumerate(raw):
-        assert normalize_hf_row(dataset[index]) == raw_row
+        assert normalize_hf_row(dataset[index], split="eval") == raw_row
 
     verifiers = {
         "reconciliation": verifier_reconciliation,
@@ -113,8 +136,8 @@ def test_hf_arrow_roundtrip_preserves_raw_rows_for_all_domains(hf_arrow_roundtri
     for domain, index in indices.items():
         hf_row = dataset[index]
         assert hf_row != raw[index]
-        assert normalize_hf_row(hf_row) == raw[index]
-        task = Task.model_validate(normalize_hf_row(hf_row))
+        assert normalize_hf_row(hf_row, split="eval") == raw[index]
+        task = Task.model_validate(normalize_hf_row(hf_row, split="eval"))
         assert verifiers[domain](task, task.gold) is True
 
 
@@ -135,8 +158,10 @@ def test_hf_arrow_null_unions_and_timestamp_inference_are_normalized(hf_arrow_ro
     assert hf_missing["prior_bookings"] is None
     assert hf_missing["payment"] is None
     assert hf_missing["trade"] is None
-    assert "prior_bookings" not in normalize_hf_row(dataset[missing_prior])["initial_state"]
-    assert normalize_hf_row(dataset[with_prior]) == raw[with_prior]
+    assert "prior_bookings" not in normalize_hf_row(dataset[missing_prior], split="eval")[
+        "initial_state"
+    ]
+    assert normalize_hf_row(dataset[with_prior], split="eval") == raw[with_prior]
 
     payment_index = next(i for i, row in enumerate(raw) if row["domain"] == "payment_repair")
     hf_payment = dataset[payment_index]
@@ -147,20 +172,22 @@ def test_hf_arrow_null_unions_and_timestamp_inference_are_normalized(hf_arrow_ro
         "datetime",
         "Timestamp",
     }
-    assert normalize_hf_row(hf_payment) == raw[payment_index]
+    assert normalize_hf_row(hf_payment, split="eval") == raw[payment_index]
 
     assert type(dataset[0]["initial_state"]["ledger"]["value_date"]).__name__ in {
         "datetime",
         "Timestamp",
     }
-    normalized_first = normalize_hf_row(dataset[0])
+    normalized_first = normalize_hf_row(dataset[0], split="eval")
     assert (
         normalized_first["initial_state"]["ledger"]["value_date"]
         == raw[0]["initial_state"]["ledger"]["value_date"]
     )
 
 
-def test_unnormalized_hf_rows_remain_verifier_robust_for_all_domains(hf_arrow_roundtrip):
+def test_normalized_hf_rows_pass_verifiers_and_unnormalized_rows_are_not_the_contract(
+    hf_arrow_roundtrip,
+):
     raw, dataset = hf_arrow_roundtrip
     verifiers = {
         "reconciliation": verifier_reconciliation,
@@ -173,23 +200,37 @@ def test_unnormalized_hf_rows_remain_verifier_robust_for_all_domains(hf_arrow_ro
             for i, row in enumerate(raw)
             if row["domain"] == domain and verifier(Task.model_validate(row), row["gold"]) is True
         )
-        task = Task.model_validate(dataset[index])
+        normalized = normalize_hf_row(dataset[index], split="eval")
+        task = Task.model_validate(normalized)
         assert verifier(task, task.gold) is True
+
+    # The supported HF path is explicit canonical admission. In particular the
+    # raw reconciliation oracle no longer treats Arrow's prior_bookings=None
+    # union artifact as an absent list by itself.
+    with pytest.raises(TypeError):
+        compute_verdict_from_state(dataset[0]["initial_state"])
 
 
 def test_hf_normalization_and_malformed_input_fail_closed(hf_arrow_roundtrip):
     raw, _dataset = hf_arrow_roundtrip
     for bad in (None, [], (), "not-a-row", 0):
         with pytest.raises(TypeError):
-            normalize_hf_row(bad)  # type: ignore[arg-type]
+            normalize_hf_row(bad, split="eval")  # type: ignore[arg-type]
 
-    with pytest.raises(ValidationError):
-        Task.model_validate(normalize_hf_row({"domain": "reconciliation"}))
-
-    malformed = copy.deepcopy(raw[0]["initial_state"])
-    malformed["prior_bookings"] = 7
+    # Missing provenance is not a valid call shape.
     with pytest.raises(TypeError):
-        compute_verdict_from_state(malformed)
+        normalize_hf_row(raw[0])  # type: ignore[call-arg]
+    with pytest.raises(ValueError):
+        normalize_hf_row(raw[0], split="typoed")
+
+    with pytest.raises(ValueError):
+        normalize_hf_row({"domain": "reconciliation"}, split="eval")
+
+    for bad_prior in (None, 7, ("A", "B"), ["A", 7]):
+        malformed = copy.deepcopy(raw[0]["initial_state"])
+        malformed["prior_bookings"] = bad_prior
+        with pytest.raises(TypeError):
+            compute_verdict_from_state(malformed)
 
 
 def test_raw_jsonl_compatibility_remains_unchanged(hf_arrow_roundtrip):
@@ -217,21 +258,378 @@ def _date_values(value):
             yield from _date_values(child)
 
 
-def test_exact_quick_start_executes_against_hf_arrow_row(hf_arrow_roundtrip, monkeypatch):
-    _raw, dataset = hf_arrow_roundtrip
+def _find_generated(domain: str, predicate, count: int = 200):
+    return next(
+        json.loads(task.model_dump_json(exclude={"signature"}))
+        for task in generate_suite(domain, seed=7, n_tasks=count)
+        if predicate(json.loads(task.model_dump_json(exclude={"signature"})))
+    )
+
+
+def test_raw_explicit_null_and_wrong_scalar_dates_fail_closed(hf_arrow_roundtrip):
+    raw, _dataset = hf_arrow_roundtrip
+    state = copy.deepcopy(raw[0]["initial_state"])
+
+    explicit_null = copy.deepcopy(state)
+    explicit_null["prior_bookings"] = None
+    with pytest.raises(TypeError):
+        compute_verdict_from_state(explicit_null)
+
+    date_locations = (
+        ("ledger", "value_date"),
+        ("ledger", "booking_date"),
+        ("statement", "value_date"),
+        ("statement", "booking_date"),
+    )
+    for container, key in date_locations:
+        for bad_date in (20260806, 20260806.0, True, None):
+            malformed = copy.deepcopy(state)
+            malformed[container][key] = bad_date
+            with pytest.raises(TypeError):
+                compute_verdict_from_state(malformed)
+
+    for bad_date in (20260806, 20260806.0, True, None):
+        malformed = copy.deepcopy(state)
+        malformed["ledger"]["value_date"] = bad_date
+        malformed["statement"]["value_date"] = bad_date
+        with pytest.raises(TypeError):
+            compute_verdict_from_state(malformed)
+
+    malformed_string = copy.deepcopy(state)
+    malformed_string["ledger"]["value_date"] = "not-a-date"
+    malformed_string["statement"]["value_date"] = "also-not-a-date"
+    with pytest.raises(ValueError):
+        compute_verdict_from_state(malformed_string)
+
+
+def test_adapter_rejects_wrong_scalar_dates_tuples_keys_and_nonfinite_values(
+    hf_arrow_roundtrip,
+):
+    raw, _dataset = hf_arrow_roundtrip
+    base = copy.deepcopy(raw[0])
+
+    date_locations = (
+        ("ledger", "value_date"),
+        ("ledger", "booking_date"),
+        ("statement", "value_date"),
+        ("statement", "booking_date"),
+    )
+    for container, key in date_locations:
+        for bad_date in (20260806, 20260806.0, True, None):
+            mutated = copy.deepcopy(base)
+            mutated["initial_state"][container][key] = bad_date
+            with pytest.raises((TypeError, ValueError)):
+                normalize_hf_row(mutated, split="eval")
+
+    tuple_row = copy.deepcopy(base)
+    tuple_row["initial_state"]["prior_bookings"] = tuple(
+        tuple_row["initial_state"].get("prior_bookings", [])
+    )
+    with pytest.raises(TypeError):
+        normalize_hf_row(tuple_row, split="eval")
+
+    tuple_tools = copy.deepcopy(base)
+    tuple_tools["available_tools"] = tuple(tuple_tools["available_tools"])
+    with pytest.raises(TypeError):
+        normalize_hf_row(tuple_tools, split="eval")
+
+    non_string_root = copy.deepcopy(base)
+    non_string_root[7] = "malformed"
+    with pytest.raises(TypeError):
+        normalize_hf_row(non_string_root, split="eval")
+
+    non_string_nested = copy.deepcopy(base)
+    non_string_nested["initial_state"][7] = None
+    with pytest.raises(TypeError):
+        normalize_hf_row(non_string_nested, split="eval")
+
+    for bad_number in (float("nan"), float("inf"), float("-inf"), True):
+        mutated = copy.deepcopy(base)
+        mutated["difficulty"] = bad_number
+        with pytest.raises(TypeError):
+            normalize_hf_row(mutated, split="eval")
+
+    bool_seed = copy.deepcopy(base)
+    bool_seed["seed"] = True
+    with pytest.raises(TypeError):
+        normalize_hf_row(bool_seed, split="eval")
+
+
+def test_required_nested_null_cross_domain_and_stale_gold_mutations_fail_closed():
+    settlement = _find_generated(
+        "settlement",
+        lambda row: row["initial_state"]["settlement_signal"]["signal"] == "DELAYED",
+    )
+    detail = settlement["initial_state"]["settlement_signal"]["detail"]
+    original_delay = detail["delay_days"]
+
+    raw_corrupt = copy.deepcopy(settlement["initial_state"])
+    raw_corrupt["settlement_signal"]["detail"]["delay_days"] = None
+    with pytest.raises(TypeError):
+        from lossbench.generate.settlement import compute_verdict_from_state as settlement_verdict
+
+        settlement_verdict(raw_corrupt)
+
+    hf_like = copy.deepcopy(settlement)
+    hf_detail = hf_like["initial_state"]["settlement_signal"]["detail"]
+    for key in (
+        "status",
+        "confirmation_received",
+        "days_missing",
+        "confirmation_sender",
+        "breach_amount",
+        "limit",
+        "exposure",
+        "instruction_counterparty",
+        "trade_counterparty",
+        "pvp",
+        "principal_legs",
+        "window",
+    ):
+        hf_detail[key] = None
+    hf_detail["delay_days"] = None
+    with pytest.raises(TypeError, match="delay_days"):
+        normalize_hf_row(hf_like, split="eval")
+
+    # A scalar mutation that remains type-valid but leaves the embedded gold
+    # stale is still not a canonical row and fails digest admission.
+    stale_gold = copy.deepcopy(settlement)
+    stale_gold["initial_state"]["settlement_signal"]["detail"]["delay_days"] = (
+        original_delay + 1
+    )
+    with pytest.raises(ValueError, match="not an exact canonical"):
+        normalize_hf_row(stale_gold, split="eval")
+
+    cross_label = copy.deepcopy(settlement)
+    cross_label["domain"] = "payment_repair"
+    with pytest.raises(ValueError):
+        normalize_hf_row(cross_label, split="eval")
+
+    injected = copy.deepcopy(settlement)
+    injected["initial_state"]["payment"] = {"unexpected": "object"}
+    with pytest.raises(ValueError):
+        normalize_hf_row(injected, split="eval")
+
+    unknown_null = copy.deepcopy(settlement)
+    unknown_null["initial_state"]["unknown_null"] = None
+    with pytest.raises(ValueError):
+        normalize_hf_row(unknown_null, split="eval")
+
+
+def test_real_arrow_loader_corrupted_required_nested_null_fails_closed(tmp_path):
+    datasets_module = pytest.importorskip("datasets")
+    rows = [
+        json.loads(task.model_dump_json(exclude={"signature"}))
+        for task in generate_suite("settlement", seed=7, n_tasks=100)
+    ]
+    delayed_indices = [
+        index
+        for index, row in enumerate(rows)
+        if row["initial_state"]["settlement_signal"]["signal"] == "DELAYED"
+    ][:2]
+    assert len(delayed_indices) == 2
+    mutated_index = delayed_indices[0]
+    mutated = copy.deepcopy(rows[mutated_index])
+    mutated["initial_state"]["settlement_signal"]["detail"]["delay_days"] = None
+    rows[mutated_index] = mutated
+
+    path = tmp_path / "corrupted-settlement.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(row, separators=(",", ":")) for row in rows) + "\n",
+        encoding="utf-8",
+    )
+    dataset = datasets_module.load_dataset("json", data_files=str(path), split="train")
+    loaded_detail = dataset[mutated_index]["initial_state"]["settlement_signal"]["detail"]
+    assert loaded_detail["delay_days"] is None
+    with pytest.raises(TypeError, match="delay_days"):
+        normalize_hf_row(dataset[mutated_index], split="eval")
+
+
+def test_real_arrow_loader_wrong_scalar_dates_fail_before_or_at_admission(tmp_path):
+    datasets_module = pytest.importorskip("datasets")
+    rows = [
+        json.loads(task.model_dump_json(exclude={"signature"}))
+        for task in generate_suite("reconciliation", seed=7, n_tasks=20)
+    ]
+    for bad_date in (20260806, 20260806.0, True, None):
+        mutated_rows = copy.deepcopy(rows)
+        mutated_rows[0]["initial_state"]["ledger"]["value_date"] = bad_date
+        mutated_rows[0]["initial_state"]["statement"]["value_date"] = bad_date
+        path = tmp_path / f"bad-date-{type(bad_date).__name__}.jsonl"
+        path.write_text(
+            "\n".join(json.dumps(row, separators=(",", ":")) for row in mutated_rows) + "\n",
+            encoding="utf-8",
+        )
+        try:
+            dataset = datasets_module.load_dataset("json", data_files=str(path), split="train")
+        except Exception:
+            # Type-inconsistent JSON is already fail-closed at the real loader
+            # boundary for several scalar families in the pinned probe client.
+            continue
+        with pytest.raises((TypeError, ValueError)):
+            normalize_hf_row(dataset[0], split="eval")
+
+
+def test_payment_required_gold_null_and_unknown_nulls_are_not_domain_laundered():
+    payment = _find_generated("payment_repair", lambda row: True)
+    mutated = copy.deepcopy(payment)
+    mutated["gold"]["exception_type"] = None
+    with pytest.raises(TypeError, match="payment gold.exception_type"):
+        normalize_hf_row(mutated, split="eval")
+
+
+def test_payment_conditional_required_null_is_not_treated_as_union_noise():
+    payment = _find_generated(
+        "payment_repair",
+        lambda row: row["initial_state"]["exception_signal"]["signal"] == "MISSING_FIELD"
+        and row["initial_state"]["exception_signal"]["detail"].get("missing_field")
+        == "creditor_name",
+    )
+    detail = payment["initial_state"]["exception_signal"]["detail"]
+    assert "source_creditor_name" in detail
+    mutated = copy.deepcopy(payment)
+    mutated["initial_state"]["exception_signal"]["detail"]["source_creditor_name"] = None
+    with pytest.raises(TypeError, match="source_creditor_name"):
+        normalize_hf_row(mutated, split="eval")
+
+
+def test_semantic_null_variant_invariants_fail_before_digest(hf_arrow_roundtrip):
+    raw, _dataset = hf_arrow_roundtrip
+    statementful = copy.deepcopy(raw[0])
+    assert statementful["initial_state"]["statement"] is not None
+    statementful["initial_state"]["statement"] = None
+    with pytest.raises(ValueError, match="statement nullness"):
+        normalize_hf_row(statementful, split="eval")
+
+    missing_message = _find_generated(
+        "reconciliation",
+        lambda row: row["initial_state"]["statement"] is None,
+    )
+    assert missing_message["gold"]["exception_type"] == "MISSING_MESSAGE"
+    assert normalize_hf_row(missing_message, split="eval") == missing_message
+
+    settlement = _find_generated(
+        "settlement",
+        lambda row: row["gold"]["verdict"] != "MATCH",
+    )
+    settlement["gold"]["exception_type"] = None
+    with pytest.raises(ValueError, match="exception_type nullness"):
+        normalize_hf_row(settlement, split="eval")
+
+
+def test_canonical_manifest_links_object_and_raw_jsonl_digests():
+    manifest = canonical_hf_manifest("eval")
+    assert manifest["schema_version"] == "lossbench-canonical-hf-row-manifest-v1"
+    assert manifest["seed"] == 7
+    assert manifest["tasks_per_domain"] == 1000
+    assert manifest["row_count"] == 3000
+    assert len(manifest["rows"]) == 3000
+    assert len({row["canonical_object_sha256"] for row in manifest["rows"]}) == 3000
+    assert all(len(row["raw_jsonl_sha256"]) == 64 for row in manifest["rows"])
+    train = canonical_hf_manifest("train")
+    assert train["seed"] == 101
+    assert train["row_count"] == 1500
+
+
+def test_canonical_train_rows_admit_under_train_provenance():
+    for domain in ("reconciliation", "payment_repair", "settlement"):
+        for task in generate_suite(domain, seed=101, n_tasks=500):
+            row = json.loads(task.model_dump_json(exclude={"signature"}))
+            assert normalize_hf_row(row, split="train") == row
+
+
+def test_complete_split_sequence_rejects_missing_extra_duplicate_and_reordered_rows(
+    hf_canonical_eval_dataset,
+):
+    raw, dataset = hf_canonical_eval_dataset
+    assert validate_hf_rows(dataset, split="eval") == raw
+
+    with pytest.raises(ValueError, match="received 2999"):
+        validate_hf_rows(raw[:-1], split="eval")
+    with pytest.raises(ValueError, match="received 3001"):
+        validate_hf_rows([*raw, raw[-1]], split="eval")
+
+    duplicated = copy.deepcopy(raw)
+    duplicated[1] = duplicated[0]
+    with pytest.raises(ValueError, match="row order mismatch"):
+        validate_hf_rows(duplicated, split="eval")
+
+    reordered = copy.deepcopy(raw)
+    reordered[0], reordered[1] = reordered[1], reordered[0]
+    with pytest.raises(ValueError, match="row order mismatch"):
+        validate_hf_rows(reordered, split="eval")
+
+
+def test_duplicate_json_key_digest_visible_mutation_fails_closed(hf_arrow_roundtrip):
+    raw, _dataset = hf_arrow_roundtrip
+    row = raw[0]
+    encoded = json.dumps(row, separators=(",", ":"))
+    marker = f'"difficulty":{row["difficulty"]}'
+    assert marker in encoded
+    duplicated = encoded.replace(
+        marker,
+        f'{marker},"difficulty":{row["difficulty"] + 0.001}',
+        1,
+    )
+    parsed = json.loads(duplicated)
+    assert parsed["difficulty"] != row["difficulty"]
+    with pytest.raises(ValueError, match="not an exact canonical"):
+        normalize_hf_row(parsed, split="eval")
+
+
+def test_optional_null_arrow_ambiguity_is_explicitly_bounded(hf_arrow_roundtrip, tmp_path):
+    raw, _dataset = hf_arrow_roundtrip
+    missing_index = next(
+        i
+        for i, row in enumerate(raw[:100])
+        if row["domain"] == "reconciliation" and "prior_bookings" not in row["initial_state"]
+    )
+    missing = copy.deepcopy(raw[missing_index])
+    explicit = copy.deepcopy(missing)
+    explicit["initial_state"]["prior_bookings"] = None
+    with_prior = next(
+        row
+        for row in raw[:100]
+        if row["domain"] == "reconciliation" and "prior_bookings" in row["initial_state"]
+    )
+    path = tmp_path / "ambiguous.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(row, separators=(",", ":")) for row in (missing, explicit, with_prior))
+        + "\n",
+        encoding="utf-8",
+    )
+    datasets_module = pytest.importorskip("datasets")
+    loaded = datasets_module.load_dataset("json", data_files=str(path), split="train")
+    assert loaded[0]["initial_state"]["prior_bookings"] is None
+    assert loaded[1]["initial_state"]["prior_bookings"] is None
+    # This is the governed representational limitation, not a detection claim:
+    # Arrow has collapsed absent and explicit-null optional keys before the
+    # adapter runs. The card must say so rather than pretend schema awareness
+    # can recover lost provenance.
+    card = _card()
+    assert "cannot distinguish an optional key absent" in card
+    assert "mutations invisible after Arrow unification" in card
+
+
+def test_exact_quick_start_executes_against_hf_arrow_row(
+    hf_canonical_eval_dataset, monkeypatch
+):
+    raw, dataset = hf_canonical_eval_dataset
     code = _python_block(_card())
     import datasets
 
     monkeypatch.setattr(
         datasets,
         "load_dataset",
-        lambda *args, **kwargs: {"eval": [dataset[0]]},
+        lambda *args, **kwargs: {"eval": dataset},
     )
     namespace = {"__name__": "lossbench_quick_start_regression"}
     exec(compile(code, "dataset-card-quick-start", "exec"), namespace)
     assert namespace["passed"] is True
     assert namespace["loss"] == 0.0
+    assert namespace["row"] == raw[0]
     assert namespace["row"]["initial_state"]["ledger"]["value_date"] == "2026-08-06"
+    assert len(namespace["eval_rows"]) == 3000
 
 
 def test_package_metadata_is_complete_and_consistent():
@@ -330,7 +728,8 @@ def test_quick_start_python_parses_and_uses_serialized_row_contract():
     ):
         assert expected in code
     assert "json.loads" not in code
-    assert "row = normalize_hf_row(row)" in code
+    assert 'eval_rows = validate_hf_rows(rows["eval"], split="eval")' in code
+    assert "row = eval_rows[0]" in code
 
     # The type claims are the exporter's real types, not merely prose: validate
     # a canonical serialized row against every isinstance assertion above.
@@ -345,7 +744,7 @@ def test_quick_start_python_parses_and_uses_serialized_row_contract():
 
 
 def test_hf_arrow_row_contract_is_documented():
-    card = _card()
+    card = " ".join(_card().split())
     for fragment in (
         "**Raw JSONL serialization.**",
         "**HF/Arrow-normalized rows.**",
@@ -354,9 +753,14 @@ def test_hf_arrow_row_contract_is_documented():
         "variant-detail keys can be null-filled",
         "date-looking strings can be",
         "normalize_hf_row",
-        "preserves genuine exported null semantics",
-        "does not weaken validation",
+        "validate_hf_rows",
+        "does not recursively delete unknown nulls",
+        "exact canonical rows",
+        "exact ordered digest",
+        "cannot distinguish an optional key absent",
+        "explicit `prior_bookings:null` and wrong scalar",
         "Raw JSONL rows may be parsed once and validated directly",
+        "does not claim universal fresh-clone HF regression coverage",
         "not a claim that",
     ):
         assert fragment in card

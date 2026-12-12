@@ -38,6 +38,12 @@ from lossbench.contamination.minhash import audit_summary_only, audit_task_input
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.hf_rows import (
+    CANONICAL_EVAL_PER_DOMAIN,
+    CANONICAL_EVAL_SEED,
+    CANONICAL_TRAIN_PER_DOMAIN,
+    CANONICAL_TRAIN_SEED,
+)
 from lossbench.metrics.contract import (
     validate_metric_contract_metadata,
     validate_same_sample_row,
@@ -69,10 +75,10 @@ _HERE = _REPO_ROOT / "packaging" / "hf"
 # revision shipped eval seed 777 at 400 per domain, which no run was ever
 # scored on; the coverage note then described a prefix of a suite the scores
 # did not come from.)
-TRAIN_SEED = 101
-EVAL_SEED = 7
-TRAIN_PER_DOMAIN = 500
-EVAL_PER_DOMAIN = 1000
+TRAIN_SEED = CANONICAL_TRAIN_SEED
+EVAL_SEED = CANONICAL_EVAL_SEED
+TRAIN_PER_DOMAIN = CANONICAL_TRAIN_PER_DOMAIN
+EVAL_PER_DOMAIN = CANONICAL_EVAL_PER_DOMAIN
 DEFAULT_REPO = "caiotheodoro/lossbench-finance-v1"
 LICENSE = "cc-by-4.0"
 COST_MODELS = ["flat", "reconciliation", "principal_risk", "review_heavy"]
