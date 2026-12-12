@@ -20,6 +20,7 @@ from experiments.local_llm.prefetch import request_body, suite_prompts
 from experiments.local_llm.repeat_check import SAMPLE_SEED, sample_positions
 from experiments.local_llm.serve import cache_key, load_cache
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version
 from lossbench.scoring.h1_validity import strict_pass
 
 
@@ -33,8 +34,12 @@ def summarise(run_dir: Path, repeat_dir: Path) -> dict:
     seed, n_tasks = config["seed"], config["n_tasks"]
     max_tokens = config["endpoint"]["max_tokens"]
     per_domain = n_tasks // len(DOMAINS)
-    tasks = {t.id: t for d in DOMAINS for t in generate_suite(d, seed=seed, n_tasks=per_domain)}
-    prompts = suite_prompts(seed, n_tasks)
+    recorded_version = config.get("prompt_version", 1)
+    with pinned_prompt_version(recorded_version):
+        tasks = {
+            t.id: t for d in DOMAINS for t in generate_suite(d, seed=seed, n_tasks=per_domain)
+        }
+        prompts = suite_prompts(seed, n_tasks)
     stored = {(r["arm"], r["task_id"]): r for r in _rows(run_dir / "completions.jsonl")}
     regenerated = load_cache(repeat_dir / "regenerated.jsonl")
     weights = {r["model"]: r["weights_sha256"] for r in _rows(repeat_dir / "regenerated.jsonl")}

@@ -25,13 +25,15 @@ import yaml
 from lossbench.canonical_hf_artifact import (
     ARTIFACT_RESOURCE,
     ARTIFACT_SCHEMA_VERSION,
+    CANONICAL_HF_PROMPT_VERSION,
     canonical_object_sha256,
     immutable_artifact_bytes,
     parse_canonical_artifact_bytes,
 )
 from lossbench.extensions import domain_spec, register_domain
-from lossbench.generate import generate_suite
+from lossbench.generate import generate_suite as _generate_suite_unpinned
 from lossbench.generate.payment_repair import verifier_payment_repair
+from lossbench.generate.prompt import PROMPT_VERSION_ENV, pinned_prompt_version
 from lossbench.generate.reconciliation import compute_verdict_from_state, verifier_reconciliation
 from lossbench.generate.settlement import verifier_settlement
 from lossbench.hf_rows import canonical_hf_manifest, normalize_hf_row, validate_hf_rows
@@ -53,6 +55,16 @@ def _load_module(path: Path, name: str):
 
 exporter = _load_module(_EXPORTER_PATH, "lossbench_pubinfra_exporter")
 publish = _load_module(_PUBLISH_PATH, "lossbench_pubinfra_publish")
+
+
+def generate_suite(domain: str, seed: int, n_tasks: int):
+    """Generate rows in the immutable canonical artifact's prompt condition.
+
+    This module tests exact admission/replay of canonical v2 rows. Prompt v3 is
+    for future runs and must not silently rewrite those historical rows.
+    """
+    with pinned_prompt_version(CANONICAL_HF_PROMPT_VERSION):
+        return _generate_suite_unpinned(domain, seed=seed, n_tasks=n_tasks)
 
 
 def _card() -> str:
@@ -791,6 +803,7 @@ assert normalize_hf_row(canonical, split="eval") == canonical
 '''
     env = dict(os.environ)
     env["PYTHONPATH"] = str(_REPO_ROOT / "src")
+    env[PROMPT_VERSION_ENV] = str(CANONICAL_HF_PROMPT_VERSION)
     return subprocess.run(
         [sys.executable, "-c", code],
         cwd=_REPO_ROOT,

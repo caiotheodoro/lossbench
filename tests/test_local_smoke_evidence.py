@@ -136,7 +136,7 @@ def test_no_seed_7_call_is_in_the_server_log():
     smoke_keys = {
         cache_key(digests[arm], request_body(arm, prompt, 96))
         for arm in ARMS_V2
-        for _, prompt in suite_prompts(101, 120)
+        for _, prompt in suite_prompts(101, 120, version=2)
     }
     calls = [
         json.loads(line)
@@ -175,7 +175,7 @@ def test_every_repeat_call_is_a_generated_seed_101_smoke_request():
     from experiments.local_llm.repeat_check import sample_positions
     from experiments.local_llm.serve import cache_key
 
-    prompts = suite_prompts(101, 120)
+    prompts = suite_prompts(101, 120, version=2)
     regenerated = [
         json.loads(line) for line in (REPEAT_V2 / "regenerated.jsonl").read_text().splitlines()
     ]
@@ -320,7 +320,7 @@ def test_every_attempt_2_generated_call_answers_a_seed_101_smoke_prompt():
     smoke_keys = {
         arm: {
             cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompt, 96))
-            for _, prompt in suite_prompts(101, 120)
+            for _, prompt in suite_prompts(101, 120, version=2)
         }
         for arm in ARMS_ATTEMPT_2
     }
@@ -401,7 +401,7 @@ def test_every_seed_7_generated_call_and_scoring_hit_is_the_fixed_request_set():
     from experiments.local_llm.prefetch import request_body, suite_prompts
     from experiments.local_llm.serve import cache_key
 
-    prompts = suite_prompts(7, 3000)
+    prompts = suite_prompts(7, 3000, version=2)
     expected = {
         arm: {
             cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompt, 96))
@@ -431,7 +431,7 @@ def test_the_committed_generation_caches_are_the_scored_completion_provenance():
         "qwen2.5-7b-instruct-q4_k_m": H1_LOCAL / "q7.cache.jsonl",
         "phi-4-mini-instruct-q4_k_m": H1_LOCAL / "phi.cache.jsonl",
     }
-    prompts = suite_prompts(7, 3000)
+    prompts = suite_prompts(7, 3000, version=2)
     key_for = {}
     caches = {}
     for arm, path in cache_files.items():
@@ -509,7 +509,7 @@ def test_every_seed_7_repeat_call_is_a_fixed_sample_request_and_a_miss():
     from experiments.local_llm.repeat_check import sample_positions
     from experiments.local_llm.serve import cache_key
 
-    prompts = suite_prompts(7, 3000)
+    prompts = suite_prompts(7, 3000, version=2)
     wanted = {
         cache_key(DIGESTS_ATTEMPT_2[arm], request_body(arm, prompts[position][1], 96))
         for arm in ARMS_ATTEMPT_2

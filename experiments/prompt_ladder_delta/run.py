@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +29,7 @@ from scipy.stats import binomtest
 
 from lossbench.eval.harness import is_answer, is_blank_completion, parse_outcome
 from lossbench.generate import DOMAINS, generate_suite
-from lossbench.generate.prompt import PROMPT_VERSION_ENV
+from lossbench.generate.prompt import pinned_prompt_version
 from lossbench.schema import Task
 from lossbench.scoring.h1_validity import lenient_pass, strict_pass
 
@@ -79,15 +78,12 @@ TASK_SIGNATURE_DISCLOSURE = (
 
 def generate_suite_at_version(version: int) -> list[Task]:
     """Regenerate the seed-101 suite exactly as a run under one prompt version saw it."""
-    os.environ[PROMPT_VERSION_ENV] = str(version)
-    try:
+    with pinned_prompt_version(version):
         return [
             task
             for domain in DOMAINS
             for task in generate_suite(domain, seed=SUITE_SEED, n_tasks=TASKS_PER_DOMAIN)
         ]
-    finally:
-        del os.environ[PROMPT_VERSION_ENV]
 
 
 def prompt_sha256(prompt: str) -> str:

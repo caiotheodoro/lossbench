@@ -10,7 +10,9 @@ import argparse
 import json
 from pathlib import Path
 
+from lossbench.canonical_hf_artifact import CANONICAL_HF_PROMPT_VERSION
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version
 from lossbench.metrics.dataset_composition import (
     critical_outcome_evidence,
     dataset_composition_document,
@@ -22,11 +24,14 @@ from lossbench.util.strict_json import strict_json_loads
 
 
 def _suite(seed: int, per_domain: int) -> list[Task]:
-    return [
-        task
-        for domain in DOMAINS
-        for task in generate_suite(domain, seed=seed, n_tasks=per_domain)
-    ]
+    # The composition artifact describes the immutable canonical public rows,
+    # whose prompt condition remains v2 even when future runs default to v3.
+    with pinned_prompt_version(CANONICAL_HF_PROMPT_VERSION):
+        return [
+            task
+            for domain in DOMAINS
+            for task in generate_suite(domain, seed=seed, n_tasks=per_domain)
+        ]
 
 
 def build_document(repo_root: Path) -> dict:

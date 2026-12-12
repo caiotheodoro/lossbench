@@ -1,4 +1,4 @@
-"""Prompt version 2 states what the reconciliation verifier checks (D011)."""
+"""Historical prompt v2 remains replayable; current v3 sharpens it (D011/D074)."""
 
 from __future__ import annotations
 
@@ -21,10 +21,18 @@ from lossbench.generate.reconciliation import compute_verdict_from_state
 # sha256 over the 120 seed-101 prompts (40 per domain) as every run before
 # D011 saw them; computed at commit 8e273db.
 V1_SMOKE_PROMPTS_SHA256 = "ddf2b79913b26c7797b8bdc3e731a014394bca72ec96488907fa8502caf991a3"
+# sha256 over the same 120 seed-101 prompts under historical prompt version 2,
+# computed before D074. Version 2 must remain byte-renderable for replay.
+V2_SMOKE_PROMPTS_SHA256 = "86a3a3a3bc891e03379e53cadd3c8c8f35a0ed7c285d68853a103a8bdde6ef05"
 
 LEDGER = {
-    "reference": "REF1", "amount": "100.00", "currency": "USD", "counterparty": "DEUTDEFF",
-    "beneficiary": "ACME INDUSTRIES GMBH", "value_date": "2026-08-04", "booking_date": "2026-08-03",
+    "reference": "REF1",
+    "amount": "100.00",
+    "currency": "USD",
+    "counterparty": "DEUTDEFF",
+    "beneficiary": "ACME INDUSTRIES GMBH",
+    "value_date": "2026-08-04",
+    "booking_date": "2026-08-03",
 }
 
 
@@ -33,21 +41,26 @@ def _state(**statement_changes):
 
 
 def _printed_order() -> list[str]:
-    """Exception types in the order the version 2 rules print them."""
-    text = "\n".join(policy_rules("reconciliation", 2))
+    """Exception types in the order the current rules print them."""
+    text = "\n".join(policy_rules("reconciliation", 3))
     types = OUTPUT_SCHEMAS["reconciliation"]["exception_type"]
     return sorted(types, key=text.index)
 
 
-def test_default_is_version_2_and_version_1_is_byte_identical(monkeypatch):
-    assert DEFAULT_PROMPT_VERSION == 2
-    monkeypatch.setenv(PROMPT_VERSION_ENV, "1")
+def _seed101_prompt_digest(version: str, monkeypatch) -> str:
+    monkeypatch.setenv(PROMPT_VERSION_ENV, version)
     digest = hashlib.sha256()
     for domain in DOMAINS:
         for task in generate_suite(domain, 101, 40):
             digest.update(task.prompt.encode())
-    assert digest.hexdigest() == V1_SMOKE_PROMPTS_SHA256
-    monkeypatch.setenv(PROMPT_VERSION_ENV, "3")
+    return digest.hexdigest()
+
+
+def test_default_is_version_3_and_historical_versions_are_byte_identical(monkeypatch):
+    assert DEFAULT_PROMPT_VERSION == 3
+    assert _seed101_prompt_digest("1", monkeypatch) == V1_SMOKE_PROMPTS_SHA256
+    assert _seed101_prompt_digest("2", monkeypatch) == V2_SMOKE_PROMPTS_SHA256
+    monkeypatch.setenv(PROMPT_VERSION_ENV, "4")
     with pytest.raises(ValueError):
         render_prompt("i", {}, "reconciliation")
 
@@ -63,8 +76,9 @@ def test_versions_differ_only_in_rules_and_template_never_in_input_or_gold(monke
         assert (a.id, a.gold, a.severity) == (b.id, b.gold, b.severity)
         assert a.initial_state == b.initial_state
         assert a.prompt != b.prompt
-        assert a.prompt.split("INPUT:")[1].split("Answer with")[0] == (
-            b.prompt.split("INPUT:")[1].split("Answer with")[0]
+        assert (
+            a.prompt.split("INPUT:")[1].split("Answer with")[0]
+            == (b.prompt.split("INPUT:")[1].split("Answer with")[0])
         )
 
 
@@ -93,8 +107,9 @@ def test_version_2_changes_the_task_signature_and_not_the_content_signatures(mon
 
 
 @pytest.mark.parametrize("domain", DOMAINS)
-def test_every_enum_value_is_shown_quoted(domain):
-    block = schema_block(domain, 2)
+@pytest.mark.parametrize("version", (2, 3))
+def test_every_enum_value_is_shown_quoted(domain, version):
+    block = schema_block(domain, version)
     for values in OUTPUT_SCHEMAS[domain].values():
         for value in values or ():
             assert f'"{value}"' in block
@@ -104,7 +119,7 @@ def test_every_enum_value_is_shown_quoted(domain):
 
 
 def test_the_rules_name_the_tolerance_and_every_exception_type():
-    text = "\n".join(policy_rules("reconciliation", 2))
+    text = "\n".join(policy_rules("reconciliation", 3))
     assert "more than 0.01" in text and "more than 2 days" in text
     assert "Saturday or Sunday" in text and "prior_bookings" in text
     for value in OUTPUT_SCHEMAS["reconciliation"]["exception_type"]:
@@ -137,7 +152,8 @@ def test_the_rules_are_printed_in_the_order_the_verifier_applies_them():
     order = _printed_order()
     assert order[0] == "MISSING_MESSAGE"
     assert compute_verdict_from_state({"ledger": dict(LEDGER), "statement": None}) == {
-        "verdict": "EXCEPTION", "exception_type": "MISSING_MESSAGE",
+        "verdict": "EXCEPTION",
+        "exception_type": "MISSING_MESSAGE",
     }
     for first in triggers:
         for second in triggers:

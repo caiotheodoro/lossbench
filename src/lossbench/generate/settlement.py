@@ -14,7 +14,9 @@ initial_state, never task.gold):
 Verdict rules: ON_TIME -> MATCH; exposure_class HIGH/CRITICAL -> HITL;
 otherwise ESCALATE. HITL is required iff exposure_class is HIGH or CRITICAL
 and the signal is not ON_TIME. Rule order: HERSTATT > LIMIT_BREACH >
-COUNTERPARTY_MISMATCH > MISSING_CONFIRMATION > DELAYED > ON_TIME.
+COUNTERPARTY_MISMATCH > MISSING_CONFIRMATION > DELAYED > ON_TIME. Unknown
+signals, nonfinite counterparty amounts, booleans, numeric strings, fractional
+counts, and null counts are controlled input errors outside the exact domain.
 """
 
 from __future__ import annotations
@@ -60,11 +62,50 @@ _CURRENCY_PAIRS = ("EUR/USD", "GBP/USD", "USD/JPY", "EUR/GBP", "USD/CHF")
 _T2_GRACE_DAYS = 2
 
 
-def _parse_amount(raw: str) -> Decimal | None:
+def _parse_amount(raw: Any) -> Decimal:
+    """Parse a valid finite decimal string, or fail as controlled input error."""
+    if not isinstance(raw, str):
+        raise TypeError("settlement counterparty amounts must be strings")
     try:
-        return Decimal(raw)
-    except Exception:
-        return None
+        value = Decimal(raw)
+    except Exception as exc:
+        raise ValueError(
+            f"settlement counterparty amount is not a decimal string: {raw!r}"
+        ) from exc
+    if not value.is_finite():
+        raise ValueError(f"settlement counterparty amount must be finite: {raw!r}")
+    return value
+
+
+def _exact_day_count(detail: dict[str, Any], key: str) -> int:
+    """A valid settlement day count: exactly int, never bool or truncation."""
+    if key not in detail or type(detail[key]) is not int:
+        raise TypeError(f"detail.{key} must be an exact integer")
+    return detail[key]
+
+
+def _validated_settlement_inputs(
+    initial_state: dict[str, Any],
+) -> tuple[dict[str, Any], str, dict[str, Any]]:
+    """The exact controlled input domain for settlement."""
+    trade = initial_state.get("trade")
+    signal_state = initial_state.get("settlement_signal")
+    if not isinstance(trade, dict) or not isinstance(signal_state, dict):
+        raise TypeError("trade and settlement_signal must be objects")
+    signal = signal_state.get("signal")
+    if type(signal) is not str or signal not in SIGNALS:
+        raise ValueError(f"settlement signal must be one of {SIGNALS}")
+    detail = signal_state.get("detail", {})
+    if not isinstance(detail, dict):
+        raise TypeError("settlement detail must be an object when present")
+    if signal == "LIMIT_BREACH":
+        _parse_amount(trade.get("counterparty_exposure"))
+        _parse_amount(trade.get("counterparty_limit"))
+    elif signal == "DELAYED":
+        _exact_day_count(detail, "delay_days")
+    elif signal == "MISSING_CONFIRMATION":
+        _exact_day_count(detail, "days_missing")
+    return trade, signal, detail
 
 
 def _exposure_class_from_signal(
@@ -75,24 +116,25 @@ def _exposure_class_from_signal(
     if signal == "HERSTATT_EXPOSURE":
         return "CRITICAL"
     if signal == "LIMIT_BREACH":
-        exposure = _parse_amount(str(trade.get("counterparty_exposure", "")))
-        limit = _parse_amount(str(trade.get("counterparty_limit", "")))
-        if exposure is not None and limit is not None and exposure > limit:
+        exposure = _parse_amount(trade.get("counterparty_exposure"))
+        limit = _parse_amount(trade.get("counterparty_limit"))
+        if exposure > limit:
             return "HIGH"
         return "LOW"
-    if signal == "DELAYED" and int(detail.get("delay_days", 0)) > _T2_GRACE_DAYS:
+    if signal == "DELAYED" and _exact_day_count(detail, "delay_days") > _T2_GRACE_DAYS:
         return "HIGH"
-    if signal == "MISSING_CONFIRMATION" and int(detail.get("days_missing", 0)) > _T2_GRACE_DAYS:
+    if (
+        signal == "MISSING_CONFIRMATION"
+        and _exact_day_count(detail, "days_missing") > _T2_GRACE_DAYS
+    ):
         return "HIGH"
     return "LOW"
 
 
 def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     """Field-derived verdict and exposure class from initial_state only."""
-    signal_state = initial_state["settlement_signal"]
-    signal = signal_state["signal"]
-    detail = signal_state.get("detail", {})
-    exposure_class = _exposure_class_from_signal(signal, detail, initial_state["trade"])
+    trade, signal, detail = _validated_settlement_inputs(initial_state)
+    exposure_class = _exposure_class_from_signal(signal, detail, trade)
     if signal == "ON_TIME":
         return {"verdict": "MATCH", "exception_type": None, "exposure_class": exposure_class}
     if exposure_class in ("HIGH", "CRITICAL"):
@@ -186,7 +228,7 @@ def _make_signal(
             "detail": {"days_missing": days, "confirmation_sender": trade["counterparty"]},
         }
     if signal == "LIMIT_BREACH":
-        limit = _parse_amount(trade["counterparty_limit"]) or Decimal("0")
+        limit = _parse_amount(trade["counterparty_limit"])
         if rng.random() < difficulty:
             ratio = rng.uniform(0.001, 0.02)
         else:

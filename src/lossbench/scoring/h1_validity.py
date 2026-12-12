@@ -39,6 +39,7 @@ from lossbench.costs.registry import load_cost_profile
 from lossbench.eval import EvalHarness
 from lossbench.eval.harness import domain_verifier, is_answer, is_blank_completion, parse_outcome
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version
 from lossbench.metrics.h1 import H1_PROFILES, MODEL_CLASSES, h1_report
 from lossbench.metrics.loss import severity_weighted_loss
 from lossbench.runners.comparators import CheapLookupRunner
@@ -181,13 +182,22 @@ def _verdict(
 
 
 def load_suite_tasks(config: Mapping[str, Any]) -> list[Task]:
-    """Regenerate the suite in the exact domain-concatenated order a run scored."""
+    """Regenerate the suite under the prompt version its runconfig recorded.
 
+    A missing key is the pre-D011 historical encoding of prompt version 1.
+    The pin is mandatory replay provenance: the current default version must
+    never rewrite the prompt condition of a stored-completion artifact.
+    """
+
+    recorded = config.get("prompt_version", 1)
+    if type(recorded) is not int:
+        raise ValueError(f"runconfig prompt_version must be an integer, got {recorded!r}")
     tasks: list[Task] = []
-    for domain in DOMAINS:
-        tasks += generate_suite(
-            domain, seed=int(config["seed"]), n_tasks=int(config["n_tasks"]) // len(DOMAINS)
-        )
+    with pinned_prompt_version(recorded):
+        for domain in DOMAINS:
+            tasks += generate_suite(
+                domain, seed=int(config["seed"]), n_tasks=int(config["n_tasks"]) // len(DOMAINS)
+            )
     return tasks
 
 

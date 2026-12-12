@@ -34,10 +34,12 @@ from pathlib import Path
 
 import yaml
 
+from lossbench.canonical_hf_artifact import CANONICAL_HF_PROMPT_VERSION
 from lossbench.contamination.minhash import audit_summary_only, audit_task_inputs
 from lossbench.contamination.monitor import monitor_report
 from lossbench.costs.registry import load_cost_profile
 from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import PROMPT_VERSIONS, pinned_prompt_version
 from lossbench.hf_rows import (
     CANONICAL_EVAL_PER_DOMAIN,
     CANONICAL_EVAL_SEED,
@@ -213,9 +215,7 @@ def _stage_publication_documents(out: Path) -> None:
 
 def _load_exporter():
     """Load the sibling exporter by path; packaging/ is not an importable package."""
-    spec = importlib.util.spec_from_file_location(
-        "lossbench_hf_exporter", _HERE / "exporter.py"
-    )
+    spec = importlib.util.spec_from_file_location("lossbench_hf_exporter", _HERE / "exporter.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -236,10 +236,18 @@ def _load_artifact_governance():
 
 
 def _suite(seed: int, per_domain: int):
-    tasks = []
-    for domain in DOMAINS:
-        tasks.extend(generate_suite(domain, seed=seed, n_tasks=per_domain))
-    return tasks
+    """Generate rows for the immutable canonical HF artifact's prompt condition.
+
+    The committed canonical digest artifact is prompt-v2 provenance. A newer
+    default prompt version governs future runs, not this immutable consumer
+    artifact, so publication-row generation pins the canonical version
+    explicitly rather than inheriting process state.
+    """
+    with pinned_prompt_version(CANONICAL_HF_PROMPT_VERSION):
+        tasks = []
+        for domain in DOMAINS:
+            tasks.extend(generate_suite(domain, seed=seed, n_tasks=per_domain))
+        return tasks
 
 
 _REGIME_IDENTITY_KEYS = tuple(key for key in REGIME_STAMP_KEYS if key != "max_steps")
@@ -264,20 +272,15 @@ def _validate_regime_stamps(data: dict) -> None:
     if not present:
         if data.get("metric_mode", "single_shot") != "single_shot":
             raise ValueError(
-                "under-stamped leaderboard metric_mode does not match its "
-                "one-call legacy shape"
+                "under-stamped leaderboard metric_mode does not match its one-call legacy shape"
             )
         return
     missing = sorted(set(REGIME_STAMP_KEYS) - set(data))
     if missing:
-        raise ValueError(
-            "leaderboard has partial regime provenance; missing "
-            + ", ".join(missing)
-        )
+        raise ValueError("leaderboard has partial regime provenance; missing " + ", ".join(missing))
     if data["regime_schema"] != RUN_REGIME_SCHEMA:
         raise ValueError(
-            f"leaderboard regime_schema={data['regime_schema']!r} is not "
-            f"{RUN_REGIME_SCHEMA}"
+            f"leaderboard regime_schema={data['regime_schema']!r} is not {RUN_REGIME_SCHEMA}"
         )
     if data["harness_id"] == LEGACY_HARNESS_ID:
         raise ValueError(
@@ -298,9 +301,7 @@ def _validate_regime_stamps(data: dict) -> None:
             "clean single-shot regime: " + "; ".join(mismatched)
         )
     if data.get("metric_mode") not in (None, "single_shot"):
-        raise ValueError(
-            "leaderboard metric_mode does not match the stamped single_shot regime"
-        )
+        raise ValueError("leaderboard metric_mode does not match the stamped single_shot regime")
 
 
 def _require_single_shot(data: dict) -> None:
@@ -376,9 +377,7 @@ def _validate_rate(row: dict, index: int, key: str, *, allow_none: bool = False)
         )
 
 
-def _validate_nonnegative(
-    row: dict, index: int, key: str, *, allow_none: bool = False
-) -> None:
+def _validate_nonnegative(row: dict, index: int, key: str, *, allow_none: bool = False) -> None:
     """Require a present nonnegative measurement to be finite."""
     if key not in row:
         return
@@ -529,9 +528,7 @@ def _validate_metric_version_contract(data: dict) -> None:
     validate_metric_contract_metadata(data)
 
 
-def _validate_row_regime(
-    data: dict, row: dict, index: int, row_kind: str = "model"
-) -> None:
+def _validate_row_regime(data: dict, row: dict, index: int, row_kind: str = "model") -> None:
     """Require row provenance to match the leaderboard's stamped regime."""
 
     stamped_doc = not _legacy_understamped_regime(data)
@@ -552,9 +549,7 @@ def _validate_row_regime(
     mismatched = [
         key
         for key in REGIME_STAMP_KEYS
-        if key not in row
-        or type(row[key]) is not type(data.get(key))
-        or row[key] != data.get(key)
+        if key not in row or type(row[key]) is not type(data.get(key)) or row[key] != data.get(key)
     ]
     if mismatched:
         raise ValueError(
@@ -602,9 +597,7 @@ def _validate_results_rows(data: dict) -> None:
     for index, row in enumerate(data["models"]):
         if not isinstance(row, dict) or not required <= set(row):
             missing = sorted(required - set(row)) if isinstance(row, dict) else sorted(required)
-            raise ValueError(
-                f"leaderboard model row {index} is missing required fields: {missing}"
-            )
+            raise ValueError(f"leaderboard model row {index} is missing required fields: {missing}")
         if not isinstance(row["model_id"], str) or not row["model_id"]:
             raise ValueError(f"leaderboard model row {index} has an invalid model_id")
         _validate_row_regime(data, row, index)
@@ -651,9 +644,7 @@ def _validate_results_rows(data: dict) -> None:
                 raw_models.get(row["model_id"], {}) if isinstance(raw_models, dict) else {}
             )
             if not isinstance(model_report, dict) or not model_report:
-                raise ValueError(
-                    f"leaderboard model row {index} has no cost-rate provenance entry"
-                )
+                raise ValueError(f"leaderboard model row {index} has no cost-rate provenance entry")
             token_cost = row["mean_token_cost_usd_per_task"]
             unmetered_status = "not_applicable_unmetered_endpoint_no_token_rate"
             priced_status = "priced_from_user_supplied_rate_attestation"
@@ -745,9 +736,7 @@ def _validate_results_rows(data: dict) -> None:
     for key in optional_schema_keys:
         present = [key in row for row in data["models"]]
         if any(present) and not all(present):
-            raise ValueError(
-                f"leaderboard model rows inconsistently record optional field {key}"
-            )
+            raise ValueError(f"leaderboard model rows inconsistently record optional field {key}")
 
     fs_flags = [row.get("false_success_applicable") for row in data["models"]]
     if any(flag is True for flag in fs_flags) and not all(flag is True for flag in fs_flags):
@@ -891,27 +880,36 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
     except ValueError as exc:
         mismatches.append(str(exc))
     missing_token = object()
-    if "prompt_version" in runconfig and not _is_int(runconfig["prompt_version"], minimum=1):
+    if "prompt_version" in runconfig and (
+        not _is_int(runconfig["prompt_version"], minimum=1)
+        or runconfig["prompt_version"] not in PROMPT_VERSIONS
+    ):
         mismatches.append(
             f"prompt_version: runconfig has {runconfig['prompt_version']!r}, "
-            "expected a positive integer"
+            f"expected an integer in {PROMPT_VERSIONS}"
         )
     if not isinstance(runconfig.get("model_ids"), list) or not all(
         isinstance(model_id, str) and model_id for model_id in runconfig.get("model_ids", [])
     ):
         mismatches.append("model_ids: runconfig value is not a list of non-empty strings")
     for key in (
-        "run_id", "seed", "runner", "n_tasks", "trials", "max_steps", "cost_model",
-        "metric_version", "metric_contract", *REGIME_STAMP_KEYS,
+        "run_id",
+        "seed",
+        "runner",
+        "n_tasks",
+        "trials",
+        "max_steps",
+        "cost_model",
+        "metric_version",
+        "metric_contract",
+        *REGIME_STAMP_KEYS,
     ):
         expected = leaderboard.parent.name if key == "run_id" else board.get(key, missing_token)
         actual = runconfig.get(key, missing_token)
         if key in {"seed", "n_tasks", "trials", "max_steps"} and actual is not missing_token:
             minimum = 1 if key in {"n_tasks", "trials", "max_steps"} else 0
             if not _is_int(actual, minimum=minimum):
-                mismatches.append(
-                    f"{key}: runconfig has {actual!r}, expected an integer scalar"
-                )
+                mismatches.append(f"{key}: runconfig has {actual!r}, expected an integer scalar")
                 continue
         presence_differs = (actual is missing_token) != (expected is missing_token)
         values_differ = (
@@ -922,9 +920,7 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         if presence_differs or values_differ:
             shown_expected = "<absent>" if expected is missing_token else repr(expected)
             shown_actual = "<absent>" if actual is missing_token else repr(actual)
-            mismatches.append(
-                f"{key}: runconfig has {shown_actual}, expected {shown_expected}"
-            )
+            mismatches.append(f"{key}: runconfig has {shown_actual}, expected {shown_expected}")
     config_model_ids = sorted(runconfig.get("model_ids", []))
     board_model_ids = sorted(row["model_id"] for row in board["models"])
     if board.get("partial") is True:
@@ -967,9 +963,7 @@ def _require_matching_provenance(leaderboard: Path, board: dict) -> dict:
         if not found_values:
             mismatches.append(f"report.md does not record regime field {key}")
         elif len(found_values) == 1 and found_values[0] != expected_text:
-            mismatches.append(
-                f"report.md {key} is {found_values[0]!r}, expected {expected_text!r}"
-            )
+            mismatches.append(f"report.md {key} is {found_values[0]!r}, expected {expected_text!r}")
     if mismatches:
         raise ValueError(
             "result provenance does not match leaderboard.json: " + "; ".join(mismatches)
@@ -1048,7 +1042,8 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             )
 
     header = (
-        "| Model | " + " | ".join(metric_header)
+        "| Model | "
+        + " | ".join(metric_header)
         + fs_col
         + "".join(f" | {label}" for _, label in extra)
         + " |\n|---|---:|---:|---:"
@@ -1057,7 +1052,8 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
         + "|\n"
     )
     body = "".join(
-        f"| `{r['model_id']}` | " + " | ".join(metric_values(r))
+        f"| `{r['model_id']}` | "
+        + " | ".join(metric_values(r))
         + (f" | {r['false_success_rate']:.3f}" if fs_applicable else "")
         + "".join(f" | {_format_optional_metric(r[key])}" for key, _ in extra)
         + " |\n"
@@ -1078,9 +1074,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             + "."
         )
     partial = f"\n\n**{data['partial_note']}**" if data.get("partial") else ""
-    ranking_phrase = (
-        "mean severity-weighted loss per trial" if metric_v2 else "expected loss"
-    )
+    ranking_phrase = "mean severity-weighted loss per trial" if metric_v2 else "expected loss"
     note = (
         f"\nRanked by {ranking_phrase} under the `{data['cost_model']}` cost model, "
         f"lower is better. Seed {data.get('seed', 'not recorded')}, "
@@ -1129,7 +1123,7 @@ def _results_table(leaderboard: Path) -> tuple[str, str]:
             "- **False-success** is not reported: these runs use the "
             "self-verifying eval harness, where every decision is checked "
             "against gold by construction, so the "
-            "\"claimed done, nothing verified it\" rate is a structural 0.0 "
+            '"claimed done, nothing verified it" rate is a structural 0.0 '
             "rather than a measurement (issue #10). It is a real metric for "
             "the dsh / langgraph adapters.\n"
         )
@@ -1197,9 +1191,15 @@ def _honest_limits(has_results: bool) -> str:
         "Ground truth is mechanical: the verifier recomputes the answer from "
         "`initial_state` alone and a task is only kept when it agrees, so "
         "verifier agreement is enforced at generation rather than measured.",
-        "The decision rules are stated in each prompt. This benchmark measures "
-        "whether a model applies a published policy to structured data, not "
-        "whether it can guess an unpublished convention.",
+        "Prompt version 3 states the exact mechanical decision rules and the "
+        "controlled valid-input domain for future generated task inputs. The "
+        "immutable canonical rows in this payload "
+        "remain prompt-v2 historical provenance: they state the reconciliation "
+        "ladder and numeric thresholds in verifier order, but not every exact "
+        "surface convention restated in v3 (exact string comparison, Decimal "
+        "parsing, and beneficiary token construction). They are preserved "
+        "byte-for-byte rather than rewritten, and prompt-v1/v2 outcomes are "
+        "distinct prompt conditions, not like-for-like prompt-v3 measurements.",
         "Contamination controls are exact/whitespace-normalised signatures plus "
         "a bounded input-state MinHash audit. They do not establish semantic "
         "decontamination, universal paraphrase detection, or evidence about "
@@ -1382,9 +1382,12 @@ def discover_run_dir(artifacts: Path) -> Path | None:
             board, leaderboard_path
         )
         rank = (
-            0 if publishable and board.get("partial") is False
-            else 1 if publishable
-            else 2 if runner == "openai_compat"
+            0
+            if publishable and board.get("partial") is False
+            else 1
+            if publishable
+            else 2
+            if runner == "openai_compat"
             else 3
         )
         candidates.append((rank, child))
@@ -1511,8 +1514,7 @@ def _build_payload_into(
     }
     if not certificate["valid"]:
         raise SystemExit(
-            f"refusing to publish: train/eval signature overlap is "
-            f"{check['overlap']}, expected 0.0"
+            f"refusing to publish: train/eval signature overlap is {check['overlap']}, expected 0.0"
         )
     (out / "contamination_certificate.json").write_text(
         json.dumps(certificate, indent=2) + "\n", encoding="utf-8"
@@ -1527,10 +1529,10 @@ def _build_payload_into(
         # rather than let the archived line stand as a current limitation.
         results_table += (
             "\n*Erratum: the archived `results/report.md` below lists "
-            "\"the reconciliation prompt does not state every rule its verifier "
-            "applies\" among its honest limits. That line was true of prompt "
+            '"the reconciliation prompt does not state every rule its verifier '
+            'applies" among its honest limits. That line was true of prompt '
             f"version 1; this run used prompt version {runconfig['prompt_version']}, "
-            "which states the reconciliation rules in the verifier's own order "
+            "which broadly states the reconciliation rules in the verifier's own order "
             "(docs/DECISIONS.md D011). Later report templates only emit the line "
             "for version-1 runs.*\n"
         )
@@ -1650,9 +1652,7 @@ def _build_payload_into(
     governance.validate_governance_manifest(serialized_manifest)
     findings = governance.scan_payload_tree(out)
     if findings:
-        raise ValueError(
-            "artifact governance scan failed: " + governance.format_findings(findings)
-        )
+        raise ValueError("artifact governance scan failed: " + governance.format_findings(findings))
 
     # eval.yaml is intentionally NOT emitted. The only manifest shape this repo
     # can currently produce (id/dataset/task_types/metric/license/paper) is the
@@ -1716,9 +1716,7 @@ def build_payload(
     # artifact tree changed underneath the caller.
     validate_size_override(per_domain, artifacts, run_dir)
     out.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(
-        tempfile.mkdtemp(prefix=f".{out.name}.build-{os.getpid()}-", dir=out.parent)
-    )
+    staging = Path(tempfile.mkdtemp(prefix=f".{out.name}.build-{os.getpid()}-", dir=out.parent))
     # mkdtemp is private-by-default; the payload root keeps ordinary directory
     # permissions once moved into place.
     staging.chmod(0o755)

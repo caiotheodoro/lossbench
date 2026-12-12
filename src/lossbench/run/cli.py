@@ -21,7 +21,10 @@ for real inference. A real run must name its models (--models), and must
 either set --max-cost with a sourced --price for every model or say
 --unmetered: a spend ceiling over an unpriced model never fires. Every completion
 is written to completions.jsonl, and --replay-completions re-scores a run from
-that file with zero calls (labelled `replay`, never H1 evidence).
+that file with zero calls (labelled `replay`, never H1 evidence). Replay
+requires the sibling runconfig.json, exactly validates and pins its recorded
+prompt version internally, and preflights stored prompt/call provenance before
+writing replay output state.
 
 Every run, stub or real, also scores three key-free arms on the same suite
 (lossbench.runners.floors): a modal-constant floor, an input-blind enumerator
@@ -44,6 +47,7 @@ import json
 import math
 import os
 from collections.abc import Sequence
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -52,8 +56,8 @@ from lossbench.costs.registry import (
     load_cost_profile,
     wholly_unsourced_cost_profile_refusal,
 )
-from lossbench.generate import DOMAINS
-from lossbench.generate.prompt import prompt_version
+from lossbench.generate import DOMAINS, generate_suite
+from lossbench.generate.prompt import pinned_prompt_version, prompt_version
 from lossbench.ledger import AuditLedger
 from lossbench.metrics.bootstrap import DEFAULT_RESAMPLES, DEFAULT_SEED
 from lossbench.metrics.contract import same_sample_metric_contract
@@ -110,6 +114,7 @@ from lossbench.runners.recording import (
     COMPLETIONS_FILE,
     CompletionLog,
     ReplaySource,
+    prompt_sha256,
 )
 from lossbench.util.strict_json import strict_json_loads
 
@@ -149,6 +154,64 @@ def _recorded_runconfig(completions_path: Path) -> dict | None:
     if not isinstance(value, dict) or not value:
         raise ValueError("runconfig beside completions is present but not a nonempty object")
     return value
+
+
+def _recorded_prompt_version(runconfig: dict) -> int:
+    """Exact prompt version recorded in a sibling runconfig.
+
+    A missing key is the governed historical encoding of version 1. A present
+    value must already be the strict JSON integer 1, 2, or 3: strings (including
+    whitespace/sign/leading-zero spellings), booleans, floats, nulls, and other
+    coercible values are malformed provenance, never versions to guess.
+    """
+    if "prompt_version" not in runconfig:
+        return 1
+    value = runconfig["prompt_version"]
+    if type(value) is not int or value not in (1, 2, 3):
+        raise ValueError(
+            "runconfig beside completions has invalid prompt_version; "
+            f"expected strict integer 1, 2, or 3, got {value!r}"
+        )
+    return value
+
+
+def _replay_prompt_provenance_errors(
+    replay: ReplaySource, seed: int, n_tasks: int
+) -> list[str]:
+    """Fail-closed preflight of initial-call prompt hashes under the pinned version.
+
+    This regeneration happens only after the sibling runconfig version has been
+    exactly validated and pinned. It runs before the replay output directory is
+    created so mixed or malformed prompt provenance cannot leave a misleading
+    partial runconfig that appears to belong to one prompt condition.
+    """
+    prompts: dict[str, str] = {}
+    for domain in DOMAINS:
+        for task in generate_suite(domain, seed=seed, n_tasks=n_tasks // len(DOMAINS)):
+            prompts[task.id] = task.prompt
+    errors: list[str] = []
+    ordered = sorted(
+        replay._records.items(), key=lambda item: tuple(map(str, item[0]))
+    )
+    for key, record in ordered:
+        arm, task_id, trial_seed, step = key
+        if step != 0:
+            continue
+        recorded_hash = record.get("prompt_sha256")
+        expected_prompt = prompts.get(task_id)
+        if expected_prompt is None:
+            errors.append(f"{key}: no regenerated task for recorded task_id")
+            continue
+        if not isinstance(recorded_hash, str):
+            errors.append(f"{key}: prompt_sha256 is missing or not a string")
+            continue
+        expected_hash = prompt_sha256(expected_prompt)
+        if recorded_hash != expected_hash:
+            errors.append(
+                f"{key}: recorded prompt hash does not match the runconfig-pinned "
+                f"prompt version (arm {arm}, seed {trial_seed})"
+            )
+    return errors
 
 
 def _recorded_harness_selection(completions_path: Path) -> HarnessSelection | None:
@@ -236,7 +299,9 @@ def _recorded_cost_reporting(completions_path: Path) -> dict | None:
     return {} if endpoint else None
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def _main_impl(
+    argv: Sequence[str] | None = None, *, provenance_stack: ExitStack | None = None
+) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("artifacts"))
     parser.add_argument("--seed", type=int, default=7)
@@ -386,6 +451,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     runner_slug = mode
     recorded_runconfig = None
     recorded_harness: HarnessSelection | None = None
+    recorded_prompt_version: int | None = None
     if mode == RUNNER_REPLAY:
         assert args.replay_completions is not None
         try:
@@ -521,6 +587,18 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "the artifact directory, or pass --unmetered to attest that the "
                 "recorded endpoint had zero direct token spend"
             )
+        if recorded_runconfig is None:
+            parser.error(
+                "--replay-completions requires a sibling runconfig.json; "
+                "bare completions have no exact prompt-version provenance"
+            )
+        try:
+            recorded_prompt_version = _recorded_prompt_version(recorded_runconfig)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if provenance_stack is None:
+            raise SystemExit("internal replay provenance stack is unavailable")
+        provenance_stack.enter_context(pinned_prompt_version(recorded_prompt_version))
         absent = [m for m in model_ids if m not in replay.arms()]
         if absent or replay.problems:
             parser.error(
@@ -531,6 +609,44 @@ def main(argv: Sequence[str] | None = None) -> None:
             replay_trial_seed_base = _recorded_trial_seed_base(replay, args.trials)
         except ValueError as exc:
             parser.error(f"cannot replay {args.replay_completions}: {exc}")
+        prompt_errors = _replay_prompt_provenance_errors(replay, args.seed, args.n_tasks)
+        if prompt_errors:
+            raise SystemExit(
+                "completions prompt provenance is malformed or mixed before replay; "
+                "replay does not reproduce the recorded run: "
+                + "; ".join(prompt_errors[:3])
+            )
+    preplayed_models: dict[str, tuple] = {}
+    if mode == RUNNER_REPLAY:
+        # Execute the replay once before the output directory exists. This is
+        # not a second measurement and not inference: it is the same stored-
+        # completion re-score, performed early so mixed/missing prompt or step
+        # provenance is fail-closed before partial replay state can be written.
+        # The returned trial objects are reused below rather than scored twice.
+        assert replay is not None
+        preflight_source = ReplaySource(args.replay_completions)
+        for model_id in model_ids:
+            preplayed_models[model_id] = _evaluate_model(
+                model_id,
+                args.seed,
+                args.n_tasks,
+                args.trials,
+                mode,
+                max_steps=args.max_steps,
+                replay=preflight_source,
+                trial_seed_base=replay_trial_seed_base,
+                unmetered=args.unmetered,
+                harness=harness_selection,
+                record_provenance=regime_metadata,
+            )
+        if preflight_source.problems or preflight_source.unserved():
+            raise SystemExit(
+                "replay does not reproduce the recorded run before output: "
+                f"{len(preflight_source.problems)} calls had no faithful record "
+                f"({preflight_source.problems[:3]}), "
+                f"{preflight_source.unserved()} recorded calls were never requested. "
+                "Check --seed, --n-tasks, --trials, --max-steps and --models."
+            )
     model_class: str | None
     if mode == RUNNER_REAL:
         model_class = (
@@ -722,24 +838,27 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     for model_id in model_ids:
         try:
-            tasks, results, summary = _evaluate_model(
-                model_id,
-                args.seed,
-                args.n_tasks,
-                args.trials,
-                mode,
-                max_steps=args.max_steps,
-                tracker=tracker,
-                base_url=base_url,
-                prices=prices,
-                sampling=sampling,
-                log=log,
-                replay=replay,
-                trial_seed_base=replay_trial_seed_base,
-                unmetered=args.unmetered,
-                harness=harness_selection,
-                record_provenance=regime_metadata,
-            )
+            if mode == RUNNER_REPLAY:
+                tasks, results, summary = preplayed_models[model_id]
+            else:
+                tasks, results, summary = _evaluate_model(
+                    model_id,
+                    args.seed,
+                    args.n_tasks,
+                    args.trials,
+                    mode,
+                    max_steps=args.max_steps,
+                    tracker=tracker,
+                    base_url=base_url,
+                    prices=prices,
+                    sampling=sampling,
+                    log=log,
+                    replay=replay,
+                    trial_seed_base=replay_trial_seed_base,
+                    unmetered=args.unmetered,
+                    harness=harness_selection,
+                    record_provenance=regime_metadata,
+                )
         except BudgetExceeded as exc:
             print(f"  ABORT before finishing {model_id}: {exc}")
             budget_abort_msg = (
@@ -801,7 +920,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         }
         for arm_id, (tasks, results) in arms.items()
     }
-    if replay is not None and (replay.problems or replay.unserved()):
+    if replay is not None and not preplayed_models and (replay.problems or replay.unserved()):
         # The harness records a runner exception as a provider failure, so an
         # unfaithful replay would otherwise be scored and written as a result.
         raise SystemExit(
@@ -1022,3 +1141,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"  ledger verify:                {ledger.verify()}")
     if tracker is not None:
         print(f"  spend:                        ${tracker.spent:.4f}")
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the CLI with replay provenance pinned for the whole implementation.
+
+    The ExitStack is entered inside argument validation only after the sibling
+    runconfig's prompt version has been exactly validated. It is unwound even
+    when argparse or a later fail-closed check raises SystemExit, so a replay
+    cannot leak its historical prompt pin into the caller's process.
+    """
+    with ExitStack() as provenance_stack:
+        _main_impl(argv, provenance_stack=provenance_stack)

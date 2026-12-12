@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from copy import deepcopy
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from lossbench.generate.prompt import PROMPT_VERSION_ENV
 from lossbench.metrics.severity_construct import (
     CANONICAL_COMPLETIONS_SHA256,
     EXPOSURE_ALIGNED_SENSITIVITY,
@@ -92,6 +94,7 @@ def test_severity_construct_artifact_regenerates_byte_exactly(tmp_path: Path) ->
         check=True,
         capture_output=True,
         text=True,
+        env={**os.environ, PROMPT_VERSION_ENV: "2"},
     )
     assert (out / "severity_construct.json").read_bytes() == ARTIFACT.read_bytes()
     assert (out / "severity_construct.md").read_bytes() == RENDERED.read_bytes()
