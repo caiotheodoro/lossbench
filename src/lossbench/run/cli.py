@@ -21,7 +21,10 @@ for real inference. A real run must name its models (--models), and must
 either set --max-cost with a sourced --price for every model or say
 --unmetered: a spend ceiling over an unpriced model never fires. Every completion
 is written to completions.jsonl, and --replay-completions re-scores a run from
-that file with zero calls (labelled `replay`, never H1 evidence).
+that file with zero calls (labelled `replay`, never H1 evidence). Replay
+requires the sibling runconfig.json, exactly validates and pins its recorded
+prompt version internally, and preflights stored prompt/call provenance before
+writing replay output state.
 
 Every run, stub or real, also scores three key-free arms on the same suite
 (lossbench.runners.floors): a modal-constant floor, an input-blind enumerator
