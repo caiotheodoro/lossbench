@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -12,20 +13,27 @@ _EXPORTER_PATH = _REPO_ROOT / "packaging" / "hf" / "exporter.py"
 _EVAL_YAML_PATH = _REPO_ROOT / "packaging" / "hf" / "eval.yaml"
 _PUBLISH_PATH = _REPO_ROOT / "packaging" / "hf" / "publish.py"
 
-_CARD_SECTIONS = [
-    "Overview",
-    "Tasks",
-    "Row format",
-    "License",
-    "Use boundaries",
-    "Severity taxonomy",
-    "Severity composition",
-    "Cost models",
-    "Coverage",
-    "Contamination policy",
-    "Reproducibility",
-    "Contact",
-]
+_CARD_SECTION_LEVELS = {
+    "Overview": 2,
+    "Quick Start": 2,
+    "Tasks": 2,
+    "Row format": 2,
+    "Top-level row fields": 3,
+    "Nested `initial_state` shapes": 3,
+    "Nested `gold` shapes": 3,
+    "Curation and annotation": 2,
+    "Bias and limitations": 2,
+    "License": 2,
+    "Use boundaries": 2,
+    "Severity taxonomy": 2,
+    "Severity composition": 2,
+    "Cost models": 2,
+    "Results": 2,
+    "Coverage": 2,
+    "Contamination policy": 2,
+    "Reproducibility": 2,
+    "Contact": 2,
+}
 
 
 def _load_exporter():
@@ -92,6 +100,7 @@ def _card() -> str:
         ),
         reproducibility_notes="Identical seeds reproduce byte-identical suites and results.",
         contact="LossBench team (lossbench@example.com)",
+        source_revision="483bb2b28f0f1cbefff1fbc218d7c542ec82764c",
     )
 
 
@@ -142,8 +151,12 @@ def test_validate_eval_yaml_rejects_missing(remove):
 
 def test_dataset_card_sections():
     card = _card()
-    for section in _CARD_SECTIONS:
-        assert f"## {section}" in card
+    headings = {
+        title: marks
+        for marks, title in re.findall(r"^(#{2,3}) (.+)$", card, flags=re.MULTILINE)
+    }
+    for section, level in _CARD_SECTION_LEVELS.items():
+        assert headings.get(section) == "#" * level
     assert "pluggable" in card
 
 

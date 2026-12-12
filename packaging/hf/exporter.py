@@ -12,6 +12,7 @@ is not in the tree.
 
 from __future__ import annotations
 
+import re
 import string
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,7 @@ def build_dataset_card(
     contamination_policy: str,
     reproducibility_notes: str,
     contact: str,
+    source_revision: str,
     results_table: str = "No model results published for this revision yet.",
     honest_limits: str = "- synthetic tasks; severity costs are contested inputs",
     coverage_note: str = (
@@ -79,9 +81,15 @@ def build_dataset_card(
     Severity composition, Cost models, Coverage, Contamination policy,
     Reproducibility, Contact.
     """
+    if not re.fullmatch(r"[0-9a-f]{40}", source_revision):
+        raise ValueError(
+            "source_revision must be the 40-character lowercase git commit SHA "
+            "whose source rendered the card"
+        )
     template = string.Template(_TEMPLATE_PATH.read_text(encoding="utf-8"))
     return template.substitute(
         benchmark_id=benchmark_id,
+        source_revision=source_revision,
         description=description,
         license_name=license_name,
         license_url=license_url,

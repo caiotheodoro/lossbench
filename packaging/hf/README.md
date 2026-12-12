@@ -118,12 +118,22 @@ uv run python packaging/hf/artifact_governance.py /tmp/lossbench-hf
    The archived `report.md` is the immutable historical artifact of its run;
    where its honest-limits text predates a correction, the card carries a dated
    erratum next to the table rather than editing the artifact.
-5. Requires the rendered dataset card to carry the license link, attribution,
+5. Validates publication metadata wiring before copying it: `pyproject.toml`
+   must carry the source license expression/file and readme, `CITATION.cff`
+   must match the package version/license/repository, `CHANGELOG.md` must
+   retain an Unreleased section and must not invent a release section for the
+   package version, `CONTRIBUTING.md` must carry evidence/publication
+   boundaries, and `metrics/definitions.md` must carry the complete shared
+   metric-contract fragments. Those exact bytes are copied into the staged
+   payload (with definitions under `metrics/`). Copying the changelog is a
+   provenance/audit wiring step, not a package-release or live-publication
+   claim. Requires the rendered dataset card to carry the license link, attribution,
    provenance, human-override, scanning and no-autonomous-money-movement
    boundary text; writes `artifact_governance.json`; validates its exact
    license, provenance and use boundaries; and scans every redistributed
    filename and every regular UTF-8 file in the
-   complete staged payload (including copied result artifacts and the manifest)
+   complete staged payload (including copied result artifacts, copied
+   publication documents and the manifest)
    for secret-shaped and PII-shaped content. JSONL rows are also parsed so
    malformed rows and Unicode-escape-obfuscated values fail closed, and finance
    entity fields must keep the reviewed synthetic fixture shape (uppercase
@@ -155,9 +165,14 @@ because POSIX cannot atomically replace one nonempty directory with another.
 ```
 lossbench-finance-v1/
 ├── README.md              # rendered dataset card
+├── CHANGELOG.md           # exact source change-log bytes; not a release claim
+├── CITATION.cff           # software citation metadata matching pyproject version/license
+├── CONTRIBUTING.md        # contribution and evidence boundaries
 ├── artifact_governance.json # scan/provenance/license/use-boundary contract
 ├── contamination_certificate.json
 ├── cost_models.json
+├── metrics/
+│   └── definitions.md     # shared metric contract consumed by cards/renderers
 ├── data/
 │   ├── eval.jsonl         # seed 7, 3,000 tasks (the measured split)
 │   └── train.jsonl        # seed 101, 1,500 tasks

@@ -2,7 +2,35 @@
 name = "lossbench"
 version = "0.1.0"
 description = "Expected-loss evaluation and control for agentic back-office systems"
+readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    {name = "LossBench contributors"},
+]
+maintainers = [
+    {name = "LossBench maintainers"},
+]
+keywords = [
+    "agent-evaluation",
+    "expected-loss",
+    "finance",
+    "benchmark",
+    "contamination",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "pydantic>=2.7",
     "numpy>=1.26",
@@ -58,6 +86,11 @@ pythonpath = ["src"]
 markers = [
     "frozen_experiment: guards a frozen protocol or its evidence; never weakened without a dated D-entry",
 ]
+
+[project.urls]
+Repository = "https://github.com/caiotheodoro/lossbench"
+Issues = "https://github.com/caiotheodoro/lossbench/issues"
+Changelog = "https://github.com/caiotheodoro/lossbench/blob/main/CHANGELOG.md"
 
 [project.scripts]
 lossbench = "lossbench.cli.main:cli"

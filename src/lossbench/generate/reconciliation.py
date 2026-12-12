@@ -106,6 +106,13 @@ def _is_weekend(d: date) -> bool:
     return d.weekday() >= 5
 
 
+def _date_text(value: Any) -> str:
+    """Return an exported calendar-date string, rejecting every other type."""
+    if not isinstance(value, str):
+        raise TypeError("canonical exported date fields must be strings")
+    return value
+
+
 def _token_overlap(a: str, b: str) -> float:
     ta = {t for t in a.replace(",", "").upper().split() if t}
     tb = {t for t in b.replace(",", "").upper().split() if t}
@@ -120,6 +127,22 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if statement is None:
         return {"verdict": "EXCEPTION", "exception_type": "MISSING_MESSAGE"}
     ledger = initial_state["ledger"]
+
+    # Validate the calendar-date fields used by this oracle before any semantic
+    # branch or equality shortcut; malformed input must not obtain a domain
+    # verdict merely because another rule would also have fired or two wrong
+    # values are equal.  statement.booking_date is a registered
+    # oracle-irrelevant field that the perturbation harness may remove, but if
+    # it is present it must still be an exact date string rather than pass
+    # through scalar conversion.
+    statement_value_date = _date_text(statement["value_date"])
+    ledger_value_date = _date_text(ledger["value_date"])
+    ledger_booking_date = _date_text(ledger["booking_date"])
+    vd = date.fromisoformat(statement_value_date)
+    date.fromisoformat(ledger_value_date)
+    bd = date.fromisoformat(ledger_booking_date)
+    if "booking_date" in statement:
+        date.fromisoformat(_date_text(statement["booking_date"]))
 
     ill_formed = False
     for side in (ledger, statement):
@@ -143,7 +166,16 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if diff > _TOLERANCE:
         return {"verdict": "EXCEPTION", "exception_type": "AMOUNT_MISMATCH"}
 
-    prior = set(initial_state.get("prior_bookings", []))
+    # Raw JSONL verifier semantics are type-exact: absence means no prior
+    # bookings, while an explicit null, tuple, scalar, or non-string element is
+    # malformed input.  HF/Arrow schema-unification noise belongs in the
+    # canonical admission adapter, not in this oracle decision procedure.
+    prior_value = initial_state.get("prior_bookings", [])
+    if not isinstance(prior_value, list) or not all(
+        isinstance(item, str) for item in prior_value
+    ):
+        raise TypeError("prior_bookings must be a list of strings when present")
+    prior = set(prior_value)
     if statement["reference"] in prior:
         return {"verdict": "EXCEPTION", "exception_type": "DUPLICATE"}
 
@@ -155,9 +187,7 @@ def compute_verdict_from_state(initial_state: dict[str, Any]) -> dict[str, Any]:
     if ledger["counterparty"] != statement["counterparty"]:
         return {"verdict": "EXCEPTION", "exception_type": "COUNTERPARTY_MISMATCH"}
 
-    if ledger["value_date"] != statement["value_date"]:
-        vd = date.fromisoformat(statement["value_date"])
-        bd = date.fromisoformat(ledger["booking_date"])
+    if ledger_value_date != statement_value_date:
         if _is_weekend(vd) or (vd - bd).days > 2:
             return {"verdict": "EXCEPTION", "exception_type": "VALUE_DATE_MISMATCH"}
 

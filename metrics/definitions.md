@@ -33,6 +33,69 @@ compatibility alias for `severity_weighted_loss_mean_per_trial`.
 secondary provenance only: it is the undivided sum over the same matrix, useful for auditing arithmetic,
 and is not headline, ranking, or cross-run-comparable loss.
 
+## Severity-weighted operational loss
+
+For one scored outcome on task `i`, realized operational loss is `0` when the
+outcome succeeds and `K(σ_i)` when it fails, where `σ_i` is that task's stored
+severity band and `K` is the explicitly selected cost profile. Batch loss is
+the sum of those per-outcome costs. Cost profiles are inputs with provenance,
+not hidden constants; a loss number without its cost-profile identity is
+incomplete. Review, judge, model, and execution costs enter total policy loss
+only when actually incurred under the declared accounting rule. The forward
+`review-cost-semantics-v1` false-positive review rule prices an explicit
+EXCEPTION verdict on a clean reconciliation MATCH task once at `c_human`; it
+does not rewrite frozen finance-v1 leaderboard losses.
+
+## pass@1, pass@k, and pass^k
+
+`pass@1` is success on the first trial of a task under a clean pass@1-eligible
+regime. `pass@k` (also serialized as `pass_at_k`) is best-of-k: the fraction of
+tasks with at least one successful outcome among the first `k` trials.
+`pass^k` (serialized as `pass_k`) is all-of-k reliability: the fraction of
+tasks whose first `k` trials all succeed. These are not interchangeable. For a
+complete matrix, all-of-k success implies first-trial success, and first-trial
+success is included in best-of-k success. At exactly one trial the three task
+fractions coincide. A retry-assisted, verifier-feedback, oracle-contaminated,
+replayed, or otherwise non-pass@1-eligible outcome must not be relabelled as
+pass@1, and an absent measurement is null/N/A rather than zero.
+
+## Expected calibration error provenance
+
+Expected calibration error (ECE) is computed only over outcomes carrying an
+explicit model-stated confidence/probability with the semantics declared by
+the harness. Missing confidence is not zero confidence, perfect calibration,
+or a default numeric value. A leaderboard row with incomplete confidence
+coverage must carry null/N/A or an explicit partial-provenance note plus the
+total outcome count and the number of confidence-bearing outcomes; it must not
+silently interpolate, impute, or round the missing mass into a measured ECE.
+The number of bins and the input semantic (confidence versus error
+probability) are part of the metric provenance. Control-plane P(error)
+calibration and benchmark stated-confidence calibration are separate inputs
+unless a versioned contract explicitly equates them.
+
+## Contamination measurement contract
+
+The exact train/eval boundary measurements are structural signatures, not
+semantic decontamination. `task_signature` covers the content fields including
+the prompt and catches verbatim copies. `answer_inclusive_signature` (the
+historical `content_signature`) covers domain plus whitespace-normalised
+`initial_state` and `gold`; it catches an answer-bearing copied case even when
+prompt formatting changes. `input_signature` covers domain plus
+whitespace-normalised `initial_state` only; it is deliberately broader and
+gold-independent, so overlap shows input reuse, not proof that the same answer
+key leaked. `template_signature` masks digits and is reported as a template
+reuse rate, never as pass/fail contamination proof.
+
+The near-duplicate measurement is `lossbench-input-state-minhash-v1` over
+canonical domain-plus-input-state text with 5-character shingles, 128
+permutations, coefficient seed 11, and threshold 0.8. It is a bounded
+finite-split measurement: high similarity can arise from shared generator
+schema and is not itself proof of copying, while a low count does not establish
+semantic decontamination, universal paraphrase detection, or knowledge about
+base-model pretraining data. Eval-set identity signatures are omitted from
+training exports. Because finance-v1 gold labels ship in plaintext, external
+submissions remain self-reported unless independently audited.
+
 ## Enforcement boundary
 
 Metric-version-2 writers must fail closed before paired comparisons when any
