@@ -236,6 +236,72 @@
       "context": "collapses that exact gap to $0 with CI [0, 0]",
       "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
       "json_pointer": "/profiles/usd_back_office_v1/exposure_aligned_sensitivity/pick_by_accuracy_vs_loss/ci95_per_1000_tasks/1"
+    },
+    {
+      "number": "0",
+      "context": "Phi parses and admits 0 of its 3,000",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/phi-4-mini-instruct-q4_k_m/parse_count"
+    },
+    {
+      "number": "3,000",
+      "context": "Phi parses and admits 0 of its 3,000",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/phi-4-mini-instruct-q4_k_m/rows"
+    },
+    {
+      "number": "0",
+      "context": "count 0 and rate 0.0",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/phi-4-mini-instruct-q4_k_m/unschema_verifier_correct"
+    },
+    {
+      "number": "0.0",
+      "context": "count 0 and rate 0.0",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/phi-4-mini-instruct-q4_k_m/unschema_verifier_correct_rate"
+    },
+    {
+      "number": "3,000",
+      "context": "Qwen parses and admits 3,000 of its",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/qwen2.5-7b-instruct-q4_k_m/parse_count"
+    },
+    {
+      "number": "3,000",
+      "context": "3,000 stored logical texts, with",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/qwen2.5-7b-instruct-q4_k_m/rows"
+    },
+    {
+      "number": "1,940",
+      "context": "count 1,940 and rate",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/qwen2.5-7b-instruct-q4_k_m/unschema_verifier_correct"
+    },
+    {
+      "number": "0.6466666666666666",
+      "context": "rate 0.6466666666666666",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/readings/raw_exact_whole_text_json_v1_posthoc/arms/qwen2.5-7b-instruct-q4_k_m/unschema_verifier_correct_rate"
+    },
+    {
+      "number": "0",
+      "context": "the Phi count of 0 does not strictly exceed",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/h1_gate/posthoc_gate_diagnostics/raw_exact_whole_text_json_v1_posthoc/arm_verifier_correct_counts/phi-4-mini-instruct-q4_k_m"
+    },
+    {
+      "number": "743",
+      "context": "count of 743, so the artifact emits only",
+      "path": "derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json",
+      "json_pointer": "/h1_gate/posthoc_gate_diagnostics/raw_exact_whole_text_json_v1_posthoc/modal_floor_pass_count"
+    },
+    {
+      "number": "309",
+      "context": "eval split prices 309 CRITICAL tasks",
+      "path": "derived-artifacts/dataset-composition-finance-v1/dataset_composition.json",
+      "json_pointer": "/splits/0/totals/CRITICAL"
     }
   ],
   "declared_numbers": [

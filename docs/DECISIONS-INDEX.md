@@ -88,3 +88,4 @@ are display facts, not renumbering or approval to edit history.
 | 79 | D079 | 2026-12-13 | authorize one isolated zero-inference finance-v2 prompt-v3 output-admission validator lane | 2181 | no |
 | 80 | D080 | 2026-12-13 | consumer CLI metrics/simulate output contract v2 | 2201 | no |
 | 81 | D081 | 2026-12-13 | freeze one zero-inference output-contract sensitivity documentation lane | 2311 | no |
+| 82 | D083 | 2026-12-13 | freeze one public output-contract-sensitivity alignment lane | 2329 | no |

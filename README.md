@@ -88,6 +88,29 @@ all 3,000 Qwen stored completions are bare JSON. The committed validity annex's 
 pass/fail readings nevertheless agree exactly on this run (`format_robust` is true and no format-only
 rescues exist); that agreement does not make the raw Phi texts strict JSON.
 
+The canonical parser-sensitivity documentation,
+`derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.md` and its machine
+source `derived-artifacts/output-contract-sensitivity-seed7/output_contract_sensitivity.json`, is
+zero-inference documentation over the stored logical decoded completion texts, not endpoint bytes and
+not a measurement. It labels both seed-7 model rows immutable `legacy_understamped_replay` evidence
+with `pass1_eligible` false and `headline_eligible` false; that labeling does not erase, replace, or
+regrade the committed historical H1 verdict **`not_observed`**. Under the post hoc
+`raw_exact_whole_text_json_v1_posthoc` reading, Phi parses and admits 0 of its 3,000 stored logical
+texts, with `unschema_verifier_correct` count 0 and rate 0.0; Qwen parses and admits 3,000 of its
+3,000 stored logical texts, with `unschema_verifier_correct` count 1,940 and rate 0.6466666666666666.
+Those are verifier-correctness consequences over stored logical text under that post hoc reading, not
+current-regime `pass@1`, not raw endpoint-byte behavior, and not model-capability evidence. For either
+post hoc strict reading, the Phi count of 0 does not strictly exceed the committed modal-floor pass
+count of 743, so the artifact emits only `diagnostic_ineligible_at_modal_floor_no_h1_test`: no H1
+test, verdict, rescue, bootstrap, interval, p-value, statistical reanalysis, or regrade occurred, and
+the only actual H1 result remains the copied historical **`not_observed`** verdict. The cheap lookup
+already passes above both model arms; the eval split prices 309 CRITICAL tasks in theory, yet both
+committed model arms have zero CRITICAL errors in the stored-outcome replay, so the CRITICAL
+error-loss tail is unexercised rather than validated. None of this is new inference, endpoint-byte
+custody, robustness, paraphrase, or adversarial evidence, current-regime `pass@1` or headline
+evidence, proof that either model generally can or cannot emit valid JSON, or a justification for
+retry, repair, schema recovery, parser replacement, or output-admission integration.
+
 The lookup table has no parameters and passes more tasks than either model. Of the
 two models, the more accurate one also has the lower loss under both cost profiles,
 so the pre-registered verdict is **`not_observed`**. The loss ranking did not diverge
