@@ -38,7 +38,7 @@ from lossbench.schema import (
     Severity,
 )
 from lossbench.util.strict_json import strict_json_loads
-from lossbench.util.yaml_config import YamlConfigError, load_yaml_model
+from lossbench.util.yaml_config import YamlConfigError, load_yaml_mapping, load_yaml_model
 
 _JSONL_BLANK_CHARS = frozenset(" \t\r")
 
@@ -347,6 +347,7 @@ def simulate(
     ReplayLab implementations.
     """
     policy_model = _load_policy(policy)
+    _validate_simulate_policy_threshold(policy_model, policy)
     profile = _load_profile(cost_model, cost_model_file)
     rows = _read_trace(trace)
     admitted = [
@@ -388,6 +389,31 @@ def simulate(
         "review_load_after": outcome.after_review_load,
     }
     click.echo(json.dumps(summary, sort_keys=True))
+
+
+def _validate_simulate_policy_threshold(policy_model: PolicyBundle, path: Path) -> None:
+    """Reject thresholds that cannot truthfully occupy the exact v2 output field."""
+    try:
+        raw = load_yaml_mapping(path, label="policy bundle")
+    except YamlConfigError as exc:
+        raise click.BadParameter(f"invalid policy bundle in {path}: {exc}") from exc
+    threshold = raw.get("escalation_threshold")
+    if (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, (int, float))
+        or not math.isfinite(threshold)
+        or not 0.0 <= threshold <= 1.0
+    ):
+        raise click.BadParameter(
+            f"invalid policy escalation_threshold in {path}: "
+            "must be a finite number in [0.0, 1.0]; no replay was performed"
+        )
+
+    if policy_model.escalation_threshold != float(threshold):
+        raise click.BadParameter(
+            f"invalid policy escalation_threshold in {path}: "
+            "changed during loading; no replay was performed"
+        )
 
 
 def _trace_error(path: Path, line_no: int, message: str) -> click.BadParameter:

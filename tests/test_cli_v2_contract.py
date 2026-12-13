@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -86,10 +87,10 @@ def _metrics(text: str):
     return runner.invoke(cli, ["metrics", "check"], input=text)
 
 
-def _write_policy(tmp_path: Path) -> Path:
+def _write_policy(tmp_path: Path, text: str = POLICY) -> Path:
     tmp_path.mkdir(parents=True, exist_ok=True)
     path = tmp_path / "policy.yaml"
-    path.write_text(POLICY)
+    path.write_text(text)
     return path
 
 
@@ -315,6 +316,59 @@ def test_metrics_lf_framing_does_not_split_unicode_line_separators_inside_string
     assert "line 1" in result.output
     assert "unknown cost profile" in result.output
     assert "malformed JSON" not in result.output
+
+
+
+@pytest.mark.parametrize(
+    "bad_threshold", ["2.0", "-0.1", ".nan", ".inf", "true", "\'0.5\'", "null"]
+)
+def test_simulate_invalid_policy_threshold_fails_before_replay(tmp_path: Path, bad_threshold: str):
+    policy_text = POLICY.replace(
+        "escalation_threshold: 0.95", f"escalation_threshold: {bad_threshold}"
+    )
+    policy = _write_policy(tmp_path, policy_text)
+    trace = _write_trace(tmp_path, _calibrated_fixture())
+    result = runner.invoke(
+        cli,
+        [
+            "simulate",
+            "--trace",
+            str(trace),
+            "--policy",
+            str(policy),
+            "--cost-model",
+            "reconciliation",
+        ],
+    )
+    assert result.exit_code == 1
+    assert not result.output.strip().startswith("{")
+    assert "threshold" in result.output or "policy" in result.output.lower()
+
+
+@pytest.mark.parametrize("threshold", ["0.0", "-0.0", "0.5", "1.0"])
+def test_simulate_valid_policy_threshold_boundaries_pass(tmp_path: Path, threshold: str):
+    policy_text = POLICY.replace(
+        "escalation_threshold: 0.95", f"escalation_threshold: {threshold}"
+    )
+    policy = _write_policy(tmp_path, policy_text)
+    trace = _write_trace(tmp_path, _calibrated_fixture())
+    result = runner.invoke(
+        cli,
+        [
+            "simulate",
+            "--trace",
+            str(trace),
+            "--policy",
+            str(policy),
+            "--cost-model",
+            "reconciliation",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert set(data) == SIMULATE_KEYS
+    assert data["threshold_before"] == float(threshold)
+    assert math.isfinite(data["threshold_before"])
 
 
 def test_simulate_exact_shape_regression_counts_and_provenance(tmp_path: Path):
