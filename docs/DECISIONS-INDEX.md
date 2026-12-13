@@ -85,3 +85,4 @@ are display facts, not renumbering or approval to edit history.
 | 76 | D076 | 2026-12-12 | correction-1 strict payment input-domain amendment | 2141 | no |
 | 77 | D077 | 2026-12-12 | correction-1 beneficiary discriminator arithmetic erratum | 2153 | no |
 | 78 | D078 | 2026-12-12 | finance-v2 prompt-v3 output-admission v2 governance freeze | 2163 | no |
+| 79 | D079 | 2026-12-13 | authorize one isolated zero-inference finance-v2 prompt-v3 output-admission validator lane | 2181 | no |
