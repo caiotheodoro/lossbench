@@ -47,22 +47,25 @@ def run_proxy(
         )
         text = response.choices[0].message.content or ""
         decision = DecisionKind.ALLOW
-        usage = getattr(response, "usage", None)
-        prompt_tokens = getattr(usage, "prompt_tokens", None)
-        completion_tokens = getattr(usage, "completion_tokens", None)
-        exact_usage = (
-            isinstance(prompt_tokens, int)
-            and not isinstance(prompt_tokens, bool)
-            and prompt_tokens >= 0
-            and isinstance(completion_tokens, int)
-            and not isinstance(completion_tokens, bool)
-            and completion_tokens >= 0
-        )
-        token_usage = (
-            {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
-            if exact_usage
-            else {}
-        )
+        try:
+            usage = getattr(response, "usage", None)
+            prompt_tokens = getattr(usage, "prompt_tokens", None)
+            completion_tokens = getattr(usage, "completion_tokens", None)
+            exact_usage = (
+                isinstance(prompt_tokens, int)
+                and not isinstance(prompt_tokens, bool)
+                and prompt_tokens >= 0
+                and isinstance(completion_tokens, int)
+                and not isinstance(completion_tokens, bool)
+                and completion_tokens >= 0
+            )
+            token_usage = (
+                {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
+                if exact_usage
+                else {}
+            )
+        except Exception:
+            token_usage = {}
     except Exception as exc:
         if recorder is None:
             raise RuntimeError("proxy API call failed and no recorder is attached") from exc

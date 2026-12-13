@@ -280,7 +280,88 @@ def test_proxy_missing_or_malformed_usage_records_empty(monkeypatch) -> None:
         return event_dump
 
     for usage in usages:
-        assert run_with_usage(usage)["token_usage"] == {}
+        event_dump = run_with_usage(usage)
+        assert event_dump["token_usage"] == {}
+        assert event_dump["decision"] == "ALLOW"
+
+
+def test_proxy_throwing_usage_preserves_successful_decision(monkeypatch) -> None:
+    """Malformed usage metadata is empty custody, not an API-call failure."""
+    from lossbench.record import proxy as proxy_module
+
+    class ThrowingUsage:
+        def __getattribute__(self, name):
+            if name in {"prompt_tokens", "completion_tokens"}:
+                raise RuntimeError("malformed lazy usage")
+            return object.__getattribute__(self, name)
+
+    class ThrowingUsageResponse:
+        class FakeMessage:
+            content = "successful provider text"
+
+        class FakeChoice:
+            message = None
+
+        FakeChoice.message = FakeMessage()
+        choices = [FakeChoice()]
+
+        @property
+        def usage(self):
+            raise RuntimeError("malformed usage object")
+
+    def run_with_response(response_type):
+        class FakeCompletions:
+            def __init__(self):
+                self.calls = 0
+
+            def create(self, **kwargs):
+                self.calls += 1
+                return response_type()
+
+        class FakeChat:
+            def __init__(self):
+                self.completions = FakeCompletions()
+
+        class FakeOpenAI:
+            instances = []
+
+            def __init__(self, base_url, api_key, max_retries):
+                assert max_retries == 0
+                self.chat = FakeChat()
+                self.instances.append(self)
+
+        monkeypatch.setattr(proxy_module, "OpenAI", FakeOpenAI)
+        recorder = TrajectoryRecorder()
+        event_dump, text = run_proxy(
+            "prompt",
+            base_url="http://localhost:8000/v1",
+            model_id="test-model",
+            api_key="sk-test",
+            recorder=recorder,
+            trajectory_id="traj-throwing-usage",
+            task_id="task-throwing-usage",
+            policy_id="p1",
+            cost_model_id="flat",
+        )
+        return event_dump, text, recorder, FakeOpenAI.instances[-1].chat.completions.calls
+
+    for response_type in (ThrowingUsageResponse,):
+        event_dump, text, recorder, calls = run_with_response(response_type)
+        assert event_dump["decision"] == "ALLOW"
+        assert event_dump["token_usage"] == {}
+        assert text == "successful provider text"
+        assert recorder.flush()[0].decision is DecisionKind.ALLOW
+        assert calls == 1
+
+    class FieldThrowingResponse(ThrowingUsageResponse):
+        usage = ThrowingUsage()
+
+    event_dump, text, recorder, calls = run_with_response(FieldThrowingResponse)
+    assert event_dump["decision"] == "ALLOW"
+    assert event_dump["token_usage"] == {}
+    assert text == "successful provider text"
+    assert recorder.flush()[0].decision is DecisionKind.ALLOW
+    assert calls == 1
 
 
 def test_trajectory_isolation() -> None:
