@@ -157,11 +157,14 @@ def test_proxy_hermetic(monkeypatch) -> None:
             self.completions = FakeCompletions()
 
     class FakeOpenAI:
+        instances = []
+
         def __init__(self, base_url, api_key, max_retries):
             assert base_url == "http://localhost:8000/v1"
             assert api_key == "sk-test"
             assert max_retries == 0
             self.chat = FakeChat()
+            self.instances.append(self)
 
     monkeypatch.setattr(proxy_module, "OpenAI", FakeOpenAI)
     recorder = TrajectoryRecorder()
@@ -183,6 +186,8 @@ def test_proxy_hermetic(monkeypatch) -> None:
     expected_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     assert event_dump["prompt_hash"] == expected_hash
     assert event_dump["input_snapshot_hash"] == expected_hash
+    assert len(FakeOpenAI.instances) == 1
+    assert FakeOpenAI.instances[0].chat.completions.calls == 1
     recorded = recorder.trajectory_events("traj-p")
     assert len(recorded) == 1
     assert recorded[0].decision is DecisionKind.ALLOW
