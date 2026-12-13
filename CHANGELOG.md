@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-13: proxy capture-recording hygiene
+
+- **Proxy capture no longer fabricates token usage or hidden retries.** The
+  OpenAI-compatible recording proxy now constructs its client with
+  `max_retries=0` and copies provider prompt/completion token counts only
+  when both are genuine non-negative integers. Missing, malformed,
+  wrong-typed, negative, boolean, or failure-path usage is recorded as an
+  empty `token_usage` object rather than character-derived estimates. This
+  is capture-recording hygiene only: it changes no stored measurement,
+  completion, scoring rule, H1/pass@1 evidence, claim status, or endpoint
+  eligibility, and the separately adjudicated CLI metrics/simulate defects
+  remain unresolved.
+
 ### 2026-12-12: publication metadata and dataset-card contract
 
 - **Package publication metadata is explicit.** `pyproject.toml` now wires
