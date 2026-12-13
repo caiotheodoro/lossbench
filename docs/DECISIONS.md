@@ -2197,3 +2197,113 @@ Written before any implementation byte, endpoint contact, model inference, train
 11. The lane is terminal at the four owned files, passing gates, and a handoff report. Constructor/schema/digest drift, discovery of a semantic defect, inability to satisfy the ownership ceiling, any need to edit forbidden files, or any request to integrate or measure is a stop condition, not a scope expansion.
 
 **Reversal.** None retroactively for frozen or committed measurement artifacts. A change to the frozen admission contract, ownership ceiling, topology, downstream boundary, test requirement, or validation requirement requires a later dated decision before affected implementation or outcomes are generated or inspected. This entry does not weaken frozen evidence, replay immutability, owner approval requirements, or the prohibition on treating replayed stored completions as new inference.
+
+## D080 (2026-12-13): consumer CLI metrics/simulate output contract v2
+
+Written before implementation as a consumer-contract and measurement-provenance decision. This entry changes no seed, task byte, prompt, verifier, stored completion, frozen harness byte, cost-profile numeric value, artifact, result ledger, measurement outcome, H1 verdict, claim status, proxy behavior, or external/publication state. It authorizes no release, endpoint contact, model inference, or owner-level scientific claim. The CLI remains a consumer convenience surface, not benchmark evidence.
+
+**Decision.**
+
+1. **Metric-name governance.** Every consumer-facing CLI output field that uses a LossBench metric name is governed by the same no-imputation and provenance principles as measurement renderers, even though CLI output is not itself a leaderboard row or benchmark evidence. The constant-confidence fallback is withdrawn for v2: missing confidence is never replaced by `1.0`, and correctness is never derived from `errors`. A diagnostic invented-confidence statistic is not emitted under `ece` or any other metric name.
+
+2. **`metrics check` elementary unit and estimand.** One positional element of an input `errors` array is one decision case; a JSONL line is serialization packaging only. Loss is pooled over all flattened cases. The v2 output carries both the undivided raw sum and `raw_sum / n_decision_cases`. There is no `n_cases` key and no line-mean key in v2.
+
+3. **`metrics check` input admission.** Each nonblank stdin line must be one strict JSON object. Blank lines are ignored, but input with no nonblank rows is an error. The closed key set is exactly `errors`, `severities`, `profile_id`, `confidences`, `correct`. For every line: `errors` is a nonempty array of strict JSON booleans; `severities` is an array of valid severity strings of exactly the same length; `profile_id` is a string accepted by `load_cost_profile`; all rows in one invocation use the byte-identical `profile_id` string; `confidences` and `correct` are either both absent or both present; when present they are arrays exactly as long as that same line's `errors`; every confidence is a nonboolean finite JSON number in `[0.0, 1.0]`; every correctness value is a strict JSON boolean. Unknown keys, empty case arrays, mixed profile ids, cross-line length cancellation, duplicate keys, malformed JSON, or any type/range violation reject the whole invocation with nonzero exit, no success JSON, and a diagnostic naming the original stdin line number.
+
+4. **`metrics check` ECE.** If every flattened case has an explicit validated confidence/correctness pair, `ece` is the numeric ECE over all pairs. If no case has confidence input, `ece` is `null` and `ece_status` is `not_measured_no_confidence`. If some but not all cases have confidence input, `ece` is `null` and `ece_status` is `not_measured_incomplete_confidence_coverage`; no numeric selected-subset ECE is emitted. Loss output remains available for valid input in all three cases.
+
+5. **`metrics check` exact v2 output.** Success stdout is exactly one JSON object with exactly these keys; sorted serialization order is retained but order is not semantic:
+
+   | key | exact type/meaning |
+   |---|---|
+   | `schema` | fixed string `lossbench-cli-metrics-output-v2` |
+   | `cost_profile_id` | string, the loaded profile's `id` |
+   | `confidence_semantics` | fixed string `explicit_confidence_in_correctness` |
+   | `n_input_lines` | integer `>= 1`, count of nonblank input lines |
+   | `n_decision_cases` | integer `>= 1`, sum of `len(errors)` |
+   | `n_confidence_cases` | integer in `[0, n_decision_cases]`, flattened cases with explicit validated pairs |
+   | `severity_weighted_loss_raw_sum` | finite nonnegative JSON number, pooled sum over all flattened cases |
+   | `severity_weighted_loss_mean_per_case` | finite nonnegative JSON number, raw sum divided by `n_decision_cases` |
+   | `ece` | finite JSON number in `[0, 1]` when measured, otherwise `null` |
+   | `ece_status` | exactly `measured`, `not_measured_no_confidence`, or `not_measured_incomplete_confidence_coverage` |
+   | `n_bins` | integer `10` |
+
+   No additional key is permitted. `n_cases` and `severity_weighted_loss` are deliberately absent rather than redefined.
+
+6. **`simulate` population rule.** Every admitted input row is simulated. There is no skipped-row success state. Uncalibrated but otherwise valid rows are included as rows with no estimate: they are not deleted, zeroed, or treated as calibrated. This is the already-ratified meaning of `None` in the shared fit/replay/escalation machinery, not an imputation. Successful output satisfies `n_input_rows == n_events_simulated` and `n_events_with_calibrated_probability + n_events_without_calibrated_probability == n_events_simulated`. Empty or whitespace-only traces fail closed because there is no population and no truthful zero-cost measurement.
+
+7. **`simulate` admission order and probability normalization.** The CLI must strict-parse each row, fold legacy top-level `error`/`severity` into a copy of `observed_outcome`, schema-validate the copy before any population classification, apply the raw-probability matrix below to the original JSON representations, copy at most one accepted canonical probability into in-memory `calibrated_probability`, schema-validate the normalized copy again, and only then fit/replay. Stored evidence is never rewritten.
+
+   A valid probability representation is a nonboolean finite JSON number in `[0.0, 1.0]`; strict JSON already excludes NaN/Infinity syntax. For the top-level optional nullable field `calibrated_probability`, key absence and explicit `null` both mean “no top-level estimate.” For `risk_features['calibrated_p']`, key absence means no canonical-risk estimate; an explicitly present `null` is malformed because canonical risk values are numeric. The exact matrix is:
+
+   | top-level representation | canonical-risk representation | admission |
+   |---|---|---|
+   | absent or null | absent | include as no estimate (`calibrated_probability=None`) |
+   | valid | absent | use top-level value |
+   | absent or null | valid | copy canonical value once into in-memory `calibrated_probability` |
+   | valid | valid and numerically equal after normalization | use that single value |
+   | valid | valid but numerically unequal | fatal conflicting calibrated-probability provenance |
+   | present non-null but boolean, string, wrong type, out of range, or otherwise invalid | any | fatal malformed calibrated-probability provenance |
+   | any | present but null, boolean, string, wrong type, out of range, or otherwise invalid | fatal malformed calibrated-probability provenance |
+
+   After admission there is one downstream source of truth: `DecisionEvent.calibrated_probability` as `float | None`. Fit and replay pass that value directly. `or 0.0`, default-zero conversion, and independent downstream rereads of raw `risk_features` are forbidden. The CLI need not synthesize `risk_features['calibrated_p']` when only the top-level field existed.
+
+8. **`simulate` outcome and severity admission.** After legacy folding, every row must carry `observed_outcome.error` as a strict boolean; missing, null, nonboolean, or malformed error labels reject the whole invocation rather than becoming clean cases. Severity is resolved only through the canonical `lookup_event_severity` contract: no severity key anywhere remains the documented LOW default; a present malformed, null, empty, non-string, or unknown severity fails before fitting/replay. Schema-invalid rows fail even if they also lack calibrated probability. Admission of all rows is atomic: any failure exits nonzero, names the trace path and line number, states that no replay was performed, and prints no success JSON.
+
+9. **`simulate` exact v2 output.** Success stdout is exactly one JSON object with exactly these keys; sorted serialization order is retained but order is not semantic:
+
+   | key | exact type/meaning |
+   |---|---|
+   | `schema` | fixed string `lossbench-cli-simulate-output-v2` |
+   | `cost_profile_id` | string, the loaded profile's `id` |
+   | `policy_id` | string from the input policy |
+   | `policy_revision` | string from the input policy, possibly empty |
+   | `expected_loss_guard` | boolean reporting the fit/replay mode actually used |
+   | `perfect_review_assumption` | boolean copied from the replay outcome |
+   | `review_miss_rate` | finite JSON number in `[0, 1]` used by the replay |
+   | `n_input_rows` | integer `>= 1`, count of nonblank input rows |
+   | `n_events_simulated` | integer equal to `n_input_rows` |
+   | `n_events_with_calibrated_probability` | nonnegative integer count of simulated rows with a validated estimate |
+   | `n_events_without_calibrated_probability` | nonnegative integer count of simulated rows with no estimate |
+   | `threshold_before` | finite JSON number in `[0, 1]`, input policy escalation threshold |
+   | `threshold_after` | finite JSON number in `[0, 1]`, fitted best threshold |
+   | `total_loss_before` | finite nonnegative JSON number, replay total cost at `threshold_before` |
+   | `total_loss_after` | finite nonnegative JSON number, replay total cost at `threshold_after` |
+   | `review_load_before` | finite JSON number in `[0, 1]` |
+   | `review_load_after` | finite JSON number in `[0, 1]` |
+
+   No additional key is permitted. `before` and `after` are deliberately absent because their v1 population semantics were defective and their names did not disclose total-cost meaning.
+
+10. **Unresolved guard boundary.** This entry does not resolve D001's open `expected_loss_guard` default question and does not authorize changing the fit/replay/engine default. The v2 CLI reports the mode actually used; selecting or changing that mode is separate governance.
+
+11. **Migration/compatibility.** This is a deliberate breaking consumer-contract migration permitted only in a future minor release under the repository's `0.x` authoring policy. Command names, options, strict JSONL input orientation, canonical cost profiles, and deterministic no-model replay remain. Exact v1 output-shape compatibility does not. The migration documentation must state: use `n_input_lines` only when line packaging was intended; use `n_decision_cases` for elementary cases; use `severity_weighted_loss_mean_per_case` or `severity_weighted_loss_raw_sum` instead of legacy `severity_weighted_loss`; numeric v1 fallback ECE has no measured-ECE migration; use `total_loss_before`/`total_loss_after` instead of `before`/`after`; exact-shape consumers must gate on `schema`. No dual v1/v2 output mode and no silent aliases are part of this lane. Because v1 metrics output depended on packaging and v1 simulate output could depend on silent deletion/zero injection, historical ad hoc outputs are not numerically migrated; they must be recomputed from original inputs under v2 if comparison is needed.
+
+12. **Explicit nonclaims.** No implementation under this entry may claim or imply any change to stored measurements, H1/pass@1/C4/C6/C10 or any other claim status, frozen artifacts/completions/seeds/harness bytes, scientific validity, model calibration in fact, human-review effectiveness, production readiness, tenant safety, external adoption, D001's guard default, the missing `lossbench record` CLI, proxy retry/token hygiene, optional Hugging Face dependency governance, or backward compatibility with v1 numeric output. Improved CLI provenance does not make CLI output benchmark evidence.
+
+13. **Maximum implementation ownership ceiling.** After this entry exists, the implementation lane may touch only: `src/lossbench/cli/commands.py` and at most one small CLI-private helper module under `src/lossbench/cli/`; focused CLI tests in one new conflict-avoiding module plus necessary exact-shape updates in `tests/test_p1_09_cli.py`; the README CLI example/wording; `CHANGELOG.md` Unreleased migration text; one narrow scope/consumer-contract paragraph in `metrics/definitions.md`; and narrowly factual stale CLI-behavior wording in `docs/IMPLEMENTATION.md`. `docs/DECISIONS-INDEX.md` may only be regenerated by its script when the decision-entry process requires it. The lane must not edit `schema.py`, replay/fit/policy scientific semantics, metric-library functions, cost profiles, runners, proxy code, artifact/evidence machinery, claims ledgers, publication surfaces, frozen protocols, stored completions, or generated reports by hand. It must not add dependencies, network access, endpoint calls, model inference, cloud/GPU use, a second replay implementation, schema fields, or elaborate multi-version output machinery.
+
+14. **Validation matrix required before acceptance.** Focused tests must pin at least the following exact behaviors; afterwards `make validate` must be run once and reported exactly as run. `make artifact-check` is a prudent non-mutating guard but is not evidence of scientific validity.
+
+   | area | required acceptance behavior |
+   |---|---|
+   | metrics exact shape | successful output has exactly the eleven v2 keys and no legacy `n_cases`/`severity_weighted_loss` keys |
+   | metrics known arithmetic | a multi-row fixture validates pooled raw sum and mean-per-case values exactly |
+   | packaging invariance | identical flattened cases packed as one line or several lines produce identical decision counts, loss values, confidence counts, ECE/status, profile id, and bin count; only `n_input_lines` changes |
+   | per-line shape | per-line confidence/correctness length mismatch, one array without the other, cross-line length cancellation, nonboolean errors/correctness, malformed confidence type/range, malformed severity, unknown keys, empty case arrays, duplicate keys, and malformed JSON are nonzero with line-numbered diagnostics and no success JSON |
+   | profile identity | mixed `profile_id` strings in one metrics invocation fail even when individually valid |
+   | ECE coverage | complete explicit coverage yields numeric ECE equal to direct library calculation; no confidence yields null/no-confidence status; partial line coverage yields null/incomplete status and correct counts; no fabricated constant-confidence number appears |
+   | empty metrics input | empty or whitespace-only stdin fails nonzero with no success JSON |
+   | simulate exact shape | successful output has exactly the seventeen v2 keys and the population/count invariants hold |
+   | simulate known regression | the existing calibrated ten-row fixture retains its canonical arithmetic under explicit v2 names, including threshold and review-load provenance |
+   | canonical copy-once | a risk-feature-only fixture produces exactly the same output as the equivalent top-level fixture; behavior proves no zero injection occurred |
+   | duplicated/conflicting probability | equal duplicated representations pass; numerically unequal valid representations fail before replay |
+   | malformed probability | present null in `risk_features['calibrated_p']`, booleans, strings, wrong types, and out-of-range values fail; strict-JSON NaN/Infinity and duplicate keys fail at parse time |
+   | no-estimate inclusion | otherwise valid rows with absent/null top-level probability and no canonical estimate are simulated, counted in `n_events_without_calibrated_probability`, and passed as `None`; they are neither skipped nor converted to zero |
+   | schema-before-population | a schema-invalid row fails even when it also has no calibrated probability |
+   | outcome labels | missing, null, or nonboolean post-folding `observed_outcome.error` fails rather than becoming a clean case |
+   | severity semantics | truly absent severity remains LOW; present null/malformed/unknown severity fails before numeric output through the canonical severity reader |
+   | empty simulate input | empty or whitespace-only trace fails nonzero with no success JSON |
+   | stdout discipline | every failure prints no leading/partial v2 success object; every success is exactly one JSON object |
+   | provenance exactness | output profile/policy/threshold/guard/review-assumption/miss-rate values exactly match the invocation and mode |
+
+15. **Terminal-rejection rule.** If implementation reveals that full-population unknown-risk-inclusive admission cannot be implemented using the existing canonical schema/fit/replay/escalation semantics, or that a committed evidence consumer is load-bearing on the defective v1 CLI behavior, the lane stops and reports. It must not expand into core scientific machinery, invent a compatibility shim, restore silent/accounted skipping, restore zero-risk conversion, or implement a narrower patch merely because it is easier. A maintainer who wants fail-closed calibrated-only input or counted skipping instead must write a different explicit dated decision before implementation.
