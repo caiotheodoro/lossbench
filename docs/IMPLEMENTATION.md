@@ -27,7 +27,7 @@ Executor: 30 parallel agents, orchestrated from this document and the contract r
 3. `risk_features["calibrated_p"]` is the canonical calibrated-risk key for policy decisions (P1.6 contract). CLI `decide` delegates to `PolicyEngine` and never re-implements policy logic.
 4. Stub runner lookups: `task_id` param takes precedence over exact prompt match (generated tasks share one prompt).
 5. `make install` injects `sitecustomize.py` into the venv: hardened python>=3.11.14 (uv-managed) skips `.pth` files with the macOS hidden flag that uv sets, silently breaking editable installs. sitecustomize is processed at startup and immune to uv re-syncs.
-6. CLI `simulate` delegates to the canonical `ReplayLab` + `fit_escalation_threshold`; total cost includes review cost (`escalate_cost` per escalated case), so `before`/`after` are total-cost figures, not business-loss-only. Trace records may carry legacy top-level `error`/`severity`; they are folded into `observed_outcome` on load.
+6. CLI `simulate` delegates to the canonical `ReplayLab` + `fit_escalation_threshold`; total cost includes review cost (`escalate_cost` per escalated case), so the v2 `total_loss_before`/`total_loss_after` fields are total-cost figures, not business-loss-only. Trace records may carry legacy top-level `error`/`severity`; they are folded into `observed_outcome` on load.
 7. `generate_suite` dispatches all three domains; domain gold dicts are full verifier outcomes (payment_repair gold carries `repair`/`repair_safe`; settlement gold carries `exposure_class`).
 8. Task IDs are domain-prefixed (`{domain}:{seed}:{index}`) so suites from different domains share one ledger without event-id collisions.
 9. Harness event/trace/trajectory IDs include the model id (`evt-{model}-{task}-{seed}-{step}`); trials run with `seed + trial` so multi-model, multi-trial workloads fit one audit ledger.
@@ -37,7 +37,7 @@ Executor: 30 parallel agents, orchestrated from this document and the contract r
     - Signature spaces unified: generator and contamination monitor hash the same canonical dict (stored `task.signature` == monitor computation).
     - Engine rule 3 is severity-aware: ESCALATE iff `p >= tau` OR `p·K(σ) > escalate_cost` (Bayes guard; the flagship fix — a CRITICAL case at p=0.3 escalates). ROUTE `expected_loss` now includes the routed tier cost.
     - Harness events carry `observed_outcome.severity`, the `error` marker, and `risk_features.calibrated_p` — the benchmark→control pipeline is no longer severed.
-    - CLI `simulate`: reads the canonical `risk_features['calibrated_p']` fallback, reports line numbers on validation errors, skips uncalibrated rows, no double-parse; dead `_event_fields` deleted.
+    - CLI `simulate` row loading was later superseded by D080: canonical calibrated probability is copied once at admission, malformed rows fail atomically with line numbers, and otherwise valid uncalibrated rows are simulated as no-estimate rows rather than skipped.
     - ReplayLab: DENY-decided events carry no business loss (denied actions never execute); per-case diffs show actual decisions, not "AUTO".
     - `missed_high_loss_rate` denominator gated on errors; sensitivity analysis never counts exact ties as crossovers.
     - AuditLedger: `UNIQUE(seq)` + BEGIN/COMMIT/ROLLBACK transaction + per-ledger lock; `export_jsonl` emits chain fields for external verification.
