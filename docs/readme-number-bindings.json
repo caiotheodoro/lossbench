@@ -185,6 +185,57 @@
       "context": "21 consistency checks then implemented",
       "path": "experiments/vnext_hidden_v1/validation/model_pilot_v1_phi4mini/validation_report.json",
       "json_key_count_pointer": "/checks"
+    },
+    {
+      "number": "0.7350",
+      "context": "cheap lookup passes **0.7350**",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json",
+      "json_pointer": "/comparator/cheap_lookup/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "0.6890",
+      "context": "phi-4-mini **0.6890**",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json",
+      "json_pointer": "/strict/arms/phi-4-mini-instruct-q4_k_m/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "0.6467",
+      "context": "qwen2.5-7b **0.6467**",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json",
+      "json_pointer": "/strict/arms/qwen2.5-7b-instruct-q4_k_m/pass_rate",
+      "rounded_decimals": 4
+    },
+    {
+      "number": "3,000",
+      "context": "all 3,000 Phi stored completions",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/format_audit.json",
+      "json_pointer": "/arms/phi-4-mini-instruct-q4_k_m/n"
+    },
+    {
+      "number": "3,000",
+      "context": "all 3,000 Qwen stored completions",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/format_audit.json",
+      "json_pointer": "/arms/qwen2.5-7b-instruct-q4_k_m/n"
+    },
+    {
+      "number": "0",
+      "context": "collapses that exact gap to $0 with CI [0, 0]",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/exposure_aligned_sensitivity/pick_by_accuracy_vs_loss/usd_per_1000_tasks"
+    },
+    {
+      "number": "0",
+      "context": "collapses that exact gap to $0 with CI [0, 0]",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/exposure_aligned_sensitivity/pick_by_accuracy_vs_loss/ci95_per_1000_tasks/0"
+    },
+    {
+      "number": "0",
+      "context": "collapses that exact gap to $0 with CI [0, 0]",
+      "path": "derived-artifacts/stakes-usd-seed7/stakes.json",
+      "json_pointer": "/profiles/usd_back_office_v1/exposure_aligned_sensitivity/pick_by_accuracy_vs_loss/ci95_per_1000_tasks/1"
     }
   ],
   "declared_numbers": [
@@ -217,6 +268,12 @@
       "context": "Apache 2.0",
       "declaration": "license version identifier, not a measured result",
       "path": "LICENSE"
+    },
+    {
+      "number": "0",
+      "context": "bare strict JSON parses 0/3,000",
+      "declaration": "direct-inspection unit count derived from the committed completion rows: every Phi row starts with a Markdown JSON fence, so json.loads succeeds on zero bare inputs; no stored aggregate field is invented",
+      "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/completions.jsonl"
     }
   ],
   "declared_identifier_patterns": [
@@ -246,6 +303,10 @@
     },
     {
       "pattern": "phi-4-mini",
+      "declaration": "model-arm identifier; its measurements are bound in the generated artifact table or explicit prose bindings"
+    },
+    {
+      "pattern": "qwen2\\.5-7b",
       "declaration": "model-arm identifier; its measurements are bound in the generated artifact table or explicit prose bindings"
     },
     {

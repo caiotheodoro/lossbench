@@ -48,6 +48,12 @@ accuracy/loss divergence; see the H1 status below before citing the claim.
   Library, CLI, HTTP service, LangGraph middleware, and DeepSeek Harness
   plugin bridge, all over an append-only, hash-chained audit ledger.
 
+Control-plane qualification: in the committed offline seed-7 workload, loss-aware routing is worse
+than cost-only routing under all three tested profiles (`loss_aware_beats_cost_only` is false for
+reconciliation, principal-risk, and USD back-office). That is workload-specific offline evidence,
+not live routing evidence, not broad superiority evidence, and not evidence that loss-aware routing
+cannot help under another workload.
+
 > [!WARNING]
 > Not for production use. Tenant HTTP surfaces now fail closed unless the app
 > uses constructor-injected bearer authentication and receives a valid credential
@@ -76,6 +82,12 @@ Pass rate on the seed-7 suite, single shot, one generation per task. Every numbe
 | qwen2.5-7b | yes | 0.6467 | 3,465.4 | 303,397.0 |
 | modal constant | no | 0.2477 | 23,474.8 | 31,617,079.0 |
 
+The cheap lookup passes **0.7350**, above phi-4-mini **0.6890** and qwen2.5-7b **0.6467**.
+Those published model pass values depend on the existing extraction-lenient parser and are not raw strict-JSON compliance: all 3,000 Phi stored completions are Markdown-fenced and bare strict JSON parses 0/3,000 of them;
+all 3,000 Qwen stored completions are bare JSON. The committed validity annex's strict and lenient
+pass/fail readings nevertheless agree exactly on this run (`format_robust` is true and no format-only
+rescues exist); that agreement does not make the raw Phi texts strict JSON.
+
 The lookup table has no parameters and passes more tasks than either model. Of the
 two models, the more accurate one also has the lower loss under both cost profiles,
 so the pre-registered verdict is **`not_observed`**. The loss ranking did not diverge
@@ -87,6 +99,11 @@ validity annex's comparator and not a reference arm of the run.
 
 Not measured: any stronger model, or a second suite seed. The full status of the
 claim follows.
+
+Control-plane result boundary: on the same stored seed-7 workload, the offline related-work
+head-to-head finds loss-aware routing worse than cost-only routing under all three tested profiles.
+That result is workload-specific offline evidence, not live routing evidence, broad superiority
+evidence, or evidence that loss-aware routing cannot help under another workload.
 
 ## The core claim (tested once on two local models; not observed)
 
@@ -127,7 +144,10 @@ provenance rather than uniform empirical support), between the lookup table
 (highest pass rate among the
 deployable candidates) and phi-4-mini (lowest loss)
 (`derived-artifacts/stakes-usd-seed7/stakes.json`,
-`profiles.usd_back_office_v1.pick_by_accuracy_vs_loss`). That pair includes a
+`profiles.usd_back_office_v1.pick_by_accuracy_vs_loss`). The same artifact's post hoc exposure-aligned
+severity construct sensitivity collapses that exact gap to $0 with CI [0, 0]; the relabeling is not
+a correction, not new inference, and not a new H1 verdict. It is construct-sensitivity evidence
+bounding the stakes interpretation. That pair includes a
 model-free arm, so it is outside the H1 rule, and the figure is post hoc.
 
 ### After the measurement
