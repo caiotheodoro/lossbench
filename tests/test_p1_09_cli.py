@@ -87,8 +87,11 @@ def test_metrics_check_known_value():
     result = runner.invoke(cli, ["metrics", "check"], input="\n".join([line] * 3) + "\n")
     assert result.exit_code == 0
     data = json.loads(result.output)
-    assert data["severity_weighted_loss"] == 20.0
-    assert "ece" in data
+    assert data["severity_weighted_loss_raw_sum"] == 60.0
+    assert data["severity_weighted_loss_mean_per_case"] == 20.0 / 3
+    assert data["n_decision_cases"] == 9
+    assert data["ece"] is None
+    assert data["ece_status"] == "not_measured_no_confidence"
     assert "n_bins" in data
 
 
@@ -136,14 +139,9 @@ def test_simulate_empty_trace(tmp_path: Path):
     result = _invoke_simulate(
         "--trace", str(trace), "--policy", str(policy), "--cost-model", "reconciliation"
     )
-    assert result.exit_code == 0
-    data = json.loads(result.output)
-    assert data == {
-        "before": 0.0,
-        "after": 0.0,
-        "review_load_before": 0.0,
-        "review_load_after": 0.0,
-    }
+    assert result.exit_code == 1
+    assert "no replay was performed" in result.output
+    assert not result.output.strip().startswith("{")
 
 
 def test_simulate_threshold_effect(tmp_path: Path):
@@ -164,10 +162,11 @@ def test_simulate_threshold_effect(tmp_path: Path):
     )
     assert result.exit_code == 0
     data = json.loads(result.output)
-    assert set(data) == {"before", "after", "review_load_before", "review_load_after"}
-    assert data["before"] > data["after"]
-    assert data["before"] == 50.0
-    assert data["after"] == 5.0
+    assert data["schema"] == "lossbench-cli-simulate-output-v2"
+    assert "before" not in data and "after" not in data
+    assert data["total_loss_before"] > data["total_loss_after"]
+    assert data["total_loss_before"] == 50.0
+    assert data["total_loss_after"] == 5.0
     assert data["review_load_before"] == 0.0
     assert data["review_load_after"] == 0.5
 

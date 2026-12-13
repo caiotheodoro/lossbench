@@ -5,6 +5,12 @@ cards, leaderboard consumers, and publication renderers. It defines comparison
 semantics only; it is not a measurement and does not re-score any frozen
 artifact.
 
+The consumer CLI is not a leaderboard row or benchmark evidence, but D080
+brings CLI fields that use LossBench metric names under the same no-imputation
+and provenance principles: `metrics check` reports flattened decision-case raw
+and mean loss with explicit confidence coverage, and `simulate` reports
+full-population replay totals under schema-labelled v2 output contracts.
+
 ## Contract `lossbench-same-sample-metrics-v1`
 
 For a run with `k` scored trials per task, the scored trial set is the complete

@@ -273,11 +273,13 @@ decision = engine.decide(DecisionRequest(
 ```sh
 lossbench version
 lossbench costs list
-lossbench metrics check < results.jsonl          # loss + ECE summary
+lossbench metrics check < results.jsonl          # pooled loss + explicit-coverage ECE
 lossbench decide --request req.json --policy pol.yaml --cost-model reconciliation
 lossbench decide --request req.json --policy pol.yaml --cost-model-file custom_costs.yaml
 lossbench simulate --trace traces.jsonl --policy pol.yaml --cost-model reconciliation
-#   {"before": 50.0, "after": 5.0, "review_load_before": 0.0, "review_load_after": 0.5}
+# Successful metrics/simulate output is one schema-labelled v2 JSON object.
+# Simulate is full-population and reports total_loss_before/total_loss_after;
+# exact-shape consumers should gate on the schema field.
 ```
 
 ```

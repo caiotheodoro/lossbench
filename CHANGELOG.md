@@ -5,6 +5,34 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### 2026-12-13: consumer CLI metrics/simulate contract v2
+
+- **The `metrics check` and `simulate` CLI outputs are deliberately breaking
+  schema-labelled v2 contracts.** `metrics check` treats one element of an
+  input `errors` array as one decision case, pools loss over all flattened
+  cases, and emits exactly the eleven `lossbench-cli-metrics-output-v2` keys.
+  It never substitutes constant confidence for missing confidence: complete
+  explicit confidence/correctness coverage is required for numeric ECE, while
+  absent or incomplete coverage is reported through `ece: null` and
+  `ece_status`. `simulate` admits rows atomically, copies one validated
+  calibrated-probability representation into the in-memory event, includes
+  otherwise valid rows with no estimate under the canonical unknown-risk
+  semantics, and emits exactly the seventeen
+  `lossbench-cli-simulate-output-v2` keys.
+- **Migration.** Use `n_input_lines` only when input line packaging was
+  intended; use `n_decision_cases` for elementary cases. Use
+  `severity_weighted_loss_mean_per_case` or `severity_weighted_loss_raw_sum`
+  instead of legacy `severity_weighted_loss`. Numeric v1 fallback ECE has no
+  measured-ECE migration. Use `total_loss_before` and `total_loss_after`
+  instead of `before` and `after`. Exact-shape consumers must gate on
+  `schema`. There is no dual v1/v2 output mode and there are no silent
+  aliases. Because v1 metrics output depended on line packaging and v1
+  simulate output could depend on silent deletion or zero injection,
+  historical ad hoc outputs are not numerically migrated; recompute them from
+  original inputs under v2 when comparison is needed. This consumer CLI
+  correction changes no stored measurement, scientific result, claim status,
+  release state, endpoint behavior, or benchmark evidence.
+
 ### 2026-12-13: proxy capture-recording hygiene
 
 - **Proxy capture no longer fabricates token usage or hidden retries.** The
