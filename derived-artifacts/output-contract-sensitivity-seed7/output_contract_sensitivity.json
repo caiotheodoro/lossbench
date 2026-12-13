@@ -1,0 +1,371 @@
+{
+  "coverage": {
+    "all_rows_seed": 1,
+    "all_rows_step": 0,
+    "all_tasks_in_regenerated_manifest": true,
+    "completion_rows": 6000,
+    "duplicate_arm_task_rows": 0,
+    "expected_row_keys": [
+      "arm",
+      "cost",
+      "error",
+      "failed_attempt_charge",
+      "finish_reason",
+      "prompt_sha256",
+      "provider_model",
+      "seed",
+      "step",
+      "task_id",
+      "text",
+      "text_was_string",
+      "token_usage",
+      "usage_reported"
+    ],
+    "missing_arm_task_rows": 0,
+    "one_row_per_arm_task": true,
+    "prompt_hash_mismatches": 0,
+    "prompt_sha256_binding": "all_rows_match_regenerated_prompt_v2",
+    "rows_per_arm": {
+      "phi-4-mini-instruct-q4_k_m": 3000,
+      "qwen2.5-7b-instruct-q4_k_m": 3000
+    },
+    "server_calls": {
+      "response_content_byte_fields_present": false,
+      "rows": 12000,
+      "top_level_keys": [
+        "at",
+        "cache",
+        "cpu_s",
+        "key",
+        "loadavg_1m",
+        "max_tokens",
+        "model",
+        "session",
+        "temperature",
+        "threads",
+        "usage",
+        "wall_s"
+      ],
+      "use": "row count and top-level key inventory only; no endpoint-byte custody analysis"
+    },
+    "unique_arm_task_pairs": 6000,
+    "unknown_task_rows": 0
+  },
+  "custody_boundary": {
+    "custody_unit": "stored logical decoded completion text",
+    "endpoint_response_bytes_available": false,
+    "raw_output_meaning": "raw exact whole-text JSON admission of stored logical completion text only",
+    "server_calls_use": "schema inventory only"
+  },
+  "decision": "D081",
+  "h1_gate": {
+    "committed_historical_h1": {
+      "modal_floor_pass_count": 743,
+      "modal_floor_pass_rate": 0.2476666666666667,
+      "modal_floor_reference_arm": "modal_constant",
+      "pair": [
+        "qwen2.5-7b-instruct-q4_k_m",
+        "phi-4-mini-instruct-q4_k_m"
+      ],
+      "provenance": "copied committed intervals.json values; the only actual H1 result",
+      "source_file": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/intervals.json",
+      "source_sha256": "ebe3d5e1cd2edce50398b83de405e1f90fff451464bc485eba2384dd7b4968e4",
+      "status": "tested",
+      "verdict": "not_observed",
+      "verdict_reason": "no profile has Holm-adjusted p_flip < alpha"
+    },
+    "posthoc_gate_diagnostics": {
+      "oracle_free_contract_v1_posthoc": {
+        "arm_verifier_correct_counts": {
+          "phi-4-mini-instruct-q4_k_m": 0,
+          "qwen2.5-7b-instruct-q4_k_m": 1940
+        },
+        "basis": "first dispositive modal-floor gate only; strict pass-count inequality; no H1 test performed",
+        "blocking_arms": [
+          "phi-4-mini-instruct-q4_k_m"
+        ],
+        "label": "diagnostic_ineligible_at_modal_floor_no_h1_test",
+        "modal_floor_pass_count": 743,
+        "strictly_exceeds_modal_floor": {
+          "phi-4-mini-instruct-q4_k_m": false,
+          "qwen2.5-7b-instruct-q4_k_m": true
+        }
+      },
+      "raw_exact_whole_text_json_v1_posthoc": {
+        "arm_verifier_correct_counts": {
+          "phi-4-mini-instruct-q4_k_m": 0,
+          "qwen2.5-7b-instruct-q4_k_m": 1940
+        },
+        "basis": "first dispositive modal-floor gate only; strict pass-count inequality; no H1 test performed",
+        "blocking_arms": [
+          "phi-4-mini-instruct-q4_k_m"
+        ],
+        "label": "diagnostic_ineligible_at_modal_floor_no_h1_test",
+        "modal_floor_pass_count": 743,
+        "strictly_exceeds_modal_floor": {
+          "phi-4-mini-instruct-q4_k_m": false,
+          "qwen2.5-7b-instruct-q4_k_m": true
+        }
+      }
+    }
+  },
+  "legacy_regime": {
+    "basis": "immutable finance-v1 seed-7 legacy replay; parser sensitivity cannot restamp it",
+    "headline_eligible": false,
+    "measurement_status": "legacy_understamped_replay",
+    "pass1_eligible": false
+  },
+  "nonclaims": [
+    "not robustness, perturbation, paraphrase, adversarial-transform, repetition, hidden-signal, severity-tail, or hidden-state evidence",
+    "not new inference, a fresh generation, an endpoint measurement, a model rerun, or endpoint-byte custody analysis",
+    "not raw HTTP response-byte analysis",
+    "not a new H1 verdict, H1 regrade, H1 rescue, bootstrap, statistical test, or confirmatory measurement",
+    "not current-regime pass@1 or headline evidence",
+    "not proof that either model generally can or cannot emit valid JSON",
+    "not evidence about strong models, model-family ordering, external finance validity, production readiness, human/expert agreement, calibrated USD, or economically useful deployment",
+    "not prompt-v3 exact-byte admission evidence",
+    "not a justification for retry, repair, schema recovery, parser replacement, output-admission integration, or robustness-lane substitution",
+    "not a mutation, weakening, or reinterpretation of frozen evidence",
+    "lenient extraction never upgrades strict evidence",
+    "raw strict admission never erases the historical protocol context",
+    "parser sensitivity never restamps immutable legacy evidence"
+  ],
+  "provenance": {
+    "deterministic_documentation": true,
+    "generated_markdown_source": "this JSON object only",
+    "measurement_tuning_use": "forbidden",
+    "model_or_endpoint_contacted": false,
+    "stored_inputs_mutated": false,
+    "zero_inference": true
+  },
+  "readings": {
+    "historical_extraction_v2": {
+      "arms": {
+        "phi-4-mini-instruct-q4_k_m": {
+          "answer_admission_count": 3000,
+          "answer_admission_count_rate": 1.0,
+          "historical_extraction_verifier_correct": 2067,
+          "historical_extraction_verifier_correct_rate": 0.689,
+          "parse_count": 3000,
+          "parse_count_rate": 1.0,
+          "rows": 3000
+        },
+        "qwen2.5-7b-instruct-q4_k_m": {
+          "answer_admission_count": 3000,
+          "answer_admission_count_rate": 1.0,
+          "historical_extraction_verifier_correct": 1940,
+          "historical_extraction_verifier_correct_rate": 0.6466666666666666,
+          "parse_count": 3000,
+          "parse_count_rate": 1.0,
+          "rows": 3000
+        }
+      },
+      "d011_representation_lenient_crosscheck": {
+        "format_audit_pass_counts_equal_lenient_by_arm": {
+          "phi-4-mini-instruct-q4_k_m": true,
+          "qwen2.5-7b-instruct-q4_k_m": true
+        },
+        "format_only_rescued": {
+          "phi-4-mini-instruct-q4_k_m": 0,
+          "qwen2.5-7b-instruct-q4_k_m": 0
+        },
+        "format_robust": true,
+        "no_answer_counts": {
+          "phi-4-mini-instruct-q4_k_m": 0,
+          "qwen2.5-7b-instruct-q4_k_m": 0
+        },
+        "note": "committed D011 representation-lenient diagnostic agreement copied as a cross-check only",
+        "source_files": [
+          "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json",
+          "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/format_audit.json"
+        ],
+        "source_sha256": [
+          "411163292934ee1aa53ee4d422b1723a44402c492ea759e6e156ff9526a552c8",
+          "7c703f8e14585740f38867667b7fc1a976e743ea50d39e2caae8a7be29a400c7"
+        ],
+        "strict_lenient_pass_rates_equal_in_committed_annex_by_arm": {
+          "phi-4-mini-instruct-q4_k_m": true,
+          "qwen2.5-7b-instruct-q4_k_m": true
+        }
+      },
+      "reading": "frozen extraction parser plus D008 answer predicate, scored by the existing domain verifier"
+    },
+    "oracle_free_contract_v1_posthoc": {
+      "arms": {
+        "phi-4-mini-instruct-q4_k_m": {
+          "contract_admission_count": 0,
+          "contract_admission_count_rate": 0.0,
+          "contract_verifier_correct": 0,
+          "contract_verifier_correct_rate": 0.0,
+          "exact_json_parse_failure_count": 3000,
+          "first_contract_failure_reason_counts": {},
+          "parse_count": 0,
+          "parse_count_rate": 0.0,
+          "rows": 3000
+        },
+        "qwen2.5-7b-instruct-q4_k_m": {
+          "contract_admission_count": 2989,
+          "contract_admission_count_rate": 0.9963333333333333,
+          "contract_verifier_correct": 1940,
+          "contract_verifier_correct_rate": 0.6466666666666666,
+          "exact_json_parse_failure_count": 0,
+          "first_contract_failure_reason_counts": {
+            "invalid_declared_value": 11
+          },
+          "parse_count": 3000,
+          "parse_count_rate": 1.0,
+          "rows": 3000
+        }
+      },
+      "reading": "raw exact parse followed by the existing canonical oracle-free output contract; post hoc arithmetic only"
+    },
+    "raw_exact_whole_text_json_v1_posthoc": {
+      "arms": {
+        "phi-4-mini-instruct-q4_k_m": {
+          "admission_count": 0,
+          "admission_count_rate": 0.0,
+          "parse_count": 0,
+          "parse_count_rate": 0.0,
+          "rows": 3000,
+          "unschema_verifier_correct": 0,
+          "unschema_verifier_correct_rate": 0.0
+        },
+        "qwen2.5-7b-instruct-q4_k_m": {
+          "admission_count": 3000,
+          "admission_count_rate": 1.0,
+          "parse_count": 3000,
+          "parse_count_rate": 1.0,
+          "rows": 3000,
+          "unschema_verifier_correct": 1940,
+          "unschema_verifier_correct_rate": 0.6466666666666666
+        }
+      },
+      "reading": "duplicate-key/nonfinite-rejecting strict JSON over the entire stored logical text; root object required; no schema admission"
+    }
+  },
+  "schema": "lossbench.output-contract-sensitivity-doc.v1",
+  "source": {
+    "implementation_base_commit": "cbbfc4742e003912fd4d90376744028a9fc363a4",
+    "input_files": [
+      {
+        "bytes": 3401798,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/completions.jsonl",
+        "sha256": "d8f7c002849a4f3c404030e640617000413ddd0d10f854f51e8dc00600cf677f"
+      },
+      {
+        "bytes": 5333,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/h1_validity.json",
+        "sha256": "411163292934ee1aa53ee4d422b1723a44402c492ea759e6e156ff9526a552c8"
+      },
+      {
+        "bytes": 728,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/format_audit.json",
+        "sha256": "7c703f8e14585740f38867667b7fc1a976e743ea50d39e2caae8a7be29a400c7"
+      },
+      {
+        "bytes": 45439,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/intervals.json",
+        "sha256": "ebe3d5e1cd2edce50398b83de405e1f90fff451464bc485eba2384dd7b4968e4"
+      },
+      {
+        "bytes": 1944,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/runconfig.json",
+        "sha256": "f1bfdf04b77feb188bcbca5ed42c541ceb7cc58d05ca9c62f9f93619c3644c24"
+      },
+      {
+        "bytes": 4644722,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/server_calls.jsonl",
+        "sha256": "7d8843520b23a12145d565a07aaa8e082f1cd3c6dafd5693c90dc15d222a6279"
+      },
+      {
+        "bytes": 2820,
+        "path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1/artifact_manifest.json",
+        "sha256": "d14816f0a17d13448728418b0ae7fbe190d0cfee551be4a72c8a2db972159553"
+      }
+    ],
+    "scientific_module_files": [
+      {
+        "bytes": 16400,
+        "path": "src/lossbench/eval/harness.py",
+        "sha256": "d4b58448ca31d1d6a3cf798aa0e22a1ad864055a21687f640a9e230e90e9a8ae"
+      },
+      {
+        "bytes": 20847,
+        "path": "src/lossbench/eval/oracle_free_harness.py",
+        "sha256": "55d537e233411b197f66005be4cfeae52a203bfd1d3eda1220909f324afe5e7d"
+      },
+      {
+        "bytes": 1646,
+        "path": "src/lossbench/util/strict_json.py",
+        "sha256": "80ecf83ab75981eedc820820b2a11f9604ee5914fcab9138f7c557c1cd4af619"
+      },
+      {
+        "bytes": 3229,
+        "path": "src/lossbench/generate/__init__.py",
+        "sha256": "4854dfa45896d2e3d63de4ee2b30906b8af36b91b52a942b0d8a239607fdc7a6"
+      },
+      {
+        "bytes": 19441,
+        "path": "src/lossbench/generate/prompt.py",
+        "sha256": "f029ca81364e4ba58cc9b14d46cd77ef6d65f29521823cc69165fc1b85cf7be8"
+      },
+      {
+        "bytes": 15391,
+        "path": "src/lossbench/generate/reconciliation.py",
+        "sha256": "4b18b8624941a4b19aaaadb7f11c101081ea25f648c085d9877b4dad7fbdd24e"
+      },
+      {
+        "bytes": 15081,
+        "path": "src/lossbench/generate/payment_repair.py",
+        "sha256": "2f978df489f8382f2f24e4a826ad53a0a5d591dca9c7fd78fbc1762077967fae"
+      },
+      {
+        "bytes": 13040,
+        "path": "src/lossbench/generate/settlement.py",
+        "sha256": "02d29e9e60bec9749bcdb8b14138d448af6be67fbd27bc701e46285b1d1ced68"
+      },
+      {
+        "bytes": 15882,
+        "path": "src/lossbench/extensions.py",
+        "sha256": "8116b998b88a7a731fc48ffabaf38dd76742056bbc1d195a41b273294ed1c669"
+      },
+      {
+        "bytes": 6156,
+        "path": "src/lossbench/schema.py",
+        "sha256": "64886c58eecbb17801f7e1ef5f3b2fa6bbcbe9c0f1f04f4aab01c22e6b000b75"
+      },
+      {
+        "bytes": 28955,
+        "path": "src/lossbench/metrics/h1.py",
+        "sha256": "fe29f10c052f915c1a2d9958da56ed34c7faff616951b578ae93deb1f6ede284"
+      },
+      {
+        "bytes": 6128,
+        "path": "src/lossbench/scoring/format_audit.py",
+        "sha256": "9461a39eea530c5c20abec957d8dab3a1bbd48e3f4280adbecf59ab5e1fbcf11"
+      },
+      {
+        "bytes": 11204,
+        "path": "src/lossbench/scoring/h1_validity.py",
+        "sha256": "21b00148e3991bc28f7e4e58d3e095822d89a629196f7a98b6a7dd0e440cba24"
+      }
+    ],
+    "source_artifact_path": "artifacts/2026-12-05T003713-openai_compat-seed7-steps1"
+  },
+  "status": "generated_zero_inference_documentation_only",
+  "suite": {
+    "domains": [
+      "reconciliation",
+      "payment_repair",
+      "settlement"
+    ],
+    "n_tasks": 3000,
+    "prompt_version": 2,
+    "seed": 7,
+    "suite_identity": "finance-v1",
+    "task_manifest_hash_definition": "SHA-256 of UTF-8 canonical JSON for regenerated task objects in generation order",
+    "task_manifest_sha256": "3b4dd40ae1ec1fe08ebb2758b72ac538e81a028759e9557de15ab212084f4760",
+    "task_order_hash_definition": "SHA-256 of UTF-8 canonical JSON list of regenerated task ids in generation order",
+    "task_order_sha256": "ebeae800d9b5bc5095242355855a1eb906f4d334694f06e5bc175e854746668e"
+  }
+}
